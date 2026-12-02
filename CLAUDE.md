@@ -83,10 +83,17 @@ The backend modules are all in `backend/app/`:
 | `rules.py`, `detection.py`                    | The transaction registry and the rules that read it                             |
 | `message_rules.py`, `message_detection.py`    | The message registry and the rules that read it                                 |
 | `explainer.py`                                | The explanation layer. Each engine describes its own subject, so the explainer never needs to know which engine produced the flags |
+| `llm.py`                                      | Which language model writes explanations and answers (Claude, Gemini, or Ollama for local development) |
+| `limits.py`                                   | Per-visitor and daily budgets for model calls. Scoring never spends one          |
 | `ask.py`                                      | The query interface's tools and tool-use loop                                   |
 | `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`)                        |
-| `repository.py`                               | Data access                                                                     |
+| `repository.py`                               | The `TransactionRepository` protocol the API depends on, and the in-memory store |
+| `sql_repository.py`                           | The SQL store (SQLite): customers, transactions, assessments and flags tables. Chosen with `STORAGE=sqlite` (default) or `memory`; both must return identical results |
+| `evaluate.py`                                 | The evaluation harness (`evaluate`, `sweep`): episode recall and false positives on seeded synthetic data |
 | `main.py`                                     | The API routes                                                                  |
+
+Tests live in `backend/tests/`: `test_sql_repository.py` checks that the two stores agree, and
+`stress/` covers extreme input, model misbehaviour, budgets and load without a model key.
 
 ## Running it locally
 
@@ -97,10 +104,17 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
+
+# Reproduce the detector's numbers (threshold sweep over five seeded datasets)
+python -m app.evaluate
+
+# Tests (pytest is a dev dependency, not in requirements.txt)
+pip install pytest && python -m pytest tests
 ```
 
-An `ANTHROPIC_API_KEY` in `backend/.env` is optional. Without one, detection works exactly the
-same and explanations fall back to their deterministic form.
+A language-model key in `backend/.env` (`GEMINI_API_KEY`, or `ANTHROPIC_API_KEY`) is optional.
+Without one, detection works exactly the same and explanations fall back to their deterministic
+form.
 
 To run the frontend:
 
