@@ -12,15 +12,20 @@ and a future Postgres store can swap it.
 
 from __future__ import annotations
 
+import logging
 import os
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import lru_cache
-from typing import Any, Literal, Mapping, Optional
+from typing import Annotated, Any, Literal, Mapping, Optional
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.responses import JSONResponse
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from .ask import AskUnavailable
 from .ask import answer as answer_question
@@ -33,21 +38,46 @@ from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
 from .models import Category, FraudFlag, RiskAssessment, RiskLevel, Transaction, UserProfile
 from .repository import InMemoryRepository, TransactionRepository
+from .sql_repository import SqliteRepository
 from .rules import MAX_SCORE, RuleConfig
 
 load_dotenv()
+
+# uvicorn configures this logger before importing the app, so its INFO lines
+# reach the console locally and Render's log stream in production.
+logger = logging.getLogger("uvicorn.error")
+
+
+def parse_origins(raw: Optional[str]) -> list[str]:
+    """ALLOWED_ORIGINS as a list: comma-separated, whitespace stripped, empties
+    dropped. Unset, or set to nothing but commas and spaces, means any origin."""
+    origins = [origin.strip() for origin in (raw or "").split(",") if origin.strip()]
+    return origins or ["*"]
+
+
+# Locally the default is permissive; deployments set ALLOWED_ORIGINS explicitly.
+_origins = parse_origins(os.environ.get("ALLOWED_ORIGINS"))
+# Optional pattern for origins that are not known in advance, such as Vercel's
+# per-branch and per-deployment preview addresses. Matched against the whole origin.
+_origin_regex = os.environ.get("ALLOWED_ORIGIN_REGEX") or None
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Logged at startup so a CORS failure can be checked against what the server
+    # actually parsed, not what the dashboard was believed to say.
+    logger.info("CORS allowed origins: %s", _origins)
+    logger.info("CORS allowed origin pattern: %s", _origin_regex or "none")
+    yield
+
 
 app = FastAPI(
     title="FinShield",
     version="0.1.0",
     description="Transaction risk assessment. Scores are produced by a deterministic rules engine.",
+    lifespan=lifespan,
 )
 
-# Locally the default is permissive; deployments set ALLOWED_ORIGINS explicitly.
-_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
-# Optional pattern for origins that are not known in advance, such as Vercel's
-# per-branch and per-deployment preview addresses. Matched against the whole origin.
-_origin_regex = os.environ.get("ALLOWED_ORIGIN_REGEX") or None
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
@@ -61,8 +91,29 @@ app.add_middleware(
 
 
 @lru_cache(maxsize=1)
-def _default_repository() -> InMemoryRepository:
-    return InMemoryRepository.from_generated()
+def _default_repository() -> TransactionRepository:
+    """The store chosen by ``STORAGE``: ``sqlite`` (the default) keeps the data in
+    SQL tables; ``memory`` keeps it in Python lists and dicts. Both hold the same
+    generated dataset and return the same results. ``SQLITE_PATH`` optionally
+    puts the SQLite database in a file instead of memory."""
+    storage = os.environ.get("STORAGE", "sqlite").strip().lower()
+    if storage == "memory":
+        return InMemoryRepository.from_generated()
+    if storage == "sqlite":
+        return SqliteRepository.from_generated(path=os.environ.get("SQLITE_PATH", ":memory:"))
+    raise RuntimeError(f"Unknown STORAGE {storage!r}: use 'sqlite' or 'memory'.")
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say where each problem is and why, never the rejected value.
+
+    FastAPI's default response echoes every bad value. A ``NaN`` or half of a
+    surrogate pair cannot be written as JSON, so echoing one turns a 422 into a
+    500; and an oversized value would be sent straight back to the client.
+    """
+    problems = [{"loc": list(error.get("loc", ())), "msg": error.get("msg", "")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": problems})
 
 
 def get_repository() -> TransactionRepository:
@@ -197,7 +248,9 @@ class TransactionView(BaseModel):
 # Where an explanation came from: "model", or why the deterministic fallback was
 # used ("no_indicators", "no_api_key", "model_unavailable"). An enum like
 # ``risk_level``: the client maps it to display text through a fixed lookup.
-ExplanationSource = Literal["model", "no_indicators", "no_api_key", "model_unavailable", "rate_limited"]
+ExplanationSource = Literal[
+    "model", "no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited"
+]
 
 
 def explanation_source(written: Explanation) -> ExplanationSource:
@@ -211,6 +264,16 @@ def explanation_source(written: Explanation) -> ExplanationSource:
 _EXPLANATION_CACHE: dict[tuple[str, str, str], Explanation] = {}
 _EXPLANATION_CACHE_MAX = 10_000
 
+# One lock per cache key, so readers who open the same transaction at the same
+# moment wait for the first explanation instead of each calling the model.
+_EXPLANATION_LOCKS: dict[tuple[str, str, str], threading.Lock] = {}
+_EXPLANATION_LOCKS_GUARD = threading.Lock()
+
+
+def _explanation_lock(key: tuple[str, str, str]) -> threading.Lock:
+    with _EXPLANATION_LOCKS_GUARD:
+        return _EXPLANATION_LOCKS.setdefault(key, threading.Lock())
+
 
 def _explain(
     http_request: Request,
@@ -222,19 +285,27 @@ def _explain(
     """``explain``, with the cache for stored transactions and the demo's model
     budget. A budget is only spent when the model would actually be called."""
     key = (cache_id, llm.provider(), llm.model_name()) if cache_id else None
-    if key is not None and key in _EXPLANATION_CACHE:
+    if key is None:
+        return _explain_now(http_request, subject, assessment, rules)
+    if key in _EXPLANATION_CACHE:
         return _EXPLANATION_CACHE[key]
 
+    with _explanation_lock(key):
+        if key in _EXPLANATION_CACHE:  # written while this request waited
+            return _EXPLANATION_CACHE[key]
+        written = _explain_now(http_request, subject, assessment, rules)
+        if written.source == "model":
+            if len(_EXPLANATION_CACHE) >= _EXPLANATION_CACHE_MAX:
+                _EXPLANATION_CACHE.clear()
+            _EXPLANATION_CACHE[key] = written
+    return written
+
+
+def _explain_now(http_request: Request, subject: Any, assessment: RiskAssessment, rules: Any) -> Explanation:
     allow = True
     if assessment.flags and llm.is_configured():
         allow = limits.EXPLANATIONS.take(limits.visitor(http_request)) is None
-    written = explain(subject, assessment, rules, allow_model=allow)
-
-    if key is not None and written.source == "model":
-        if len(_EXPLANATION_CACHE) >= _EXPLANATION_CACHE_MAX:
-            _EXPLANATION_CACHE.clear()
-        _EXPLANATION_CACHE[key] = written
-    return written
+    return explain(subject, assessment, rules, allow_model=allow)
 
 
 class TransactionDetail(TransactionView):
@@ -309,27 +380,55 @@ class Reference(BaseModel):
     cities: list[CityOption]
 
 
+def _encodable(text: str) -> str:
+    """Refuse text that cannot be written as UTF-8, such as half of an emoji's
+    surrogate pair sent as a JSON escape. It would otherwise fail later, when a
+    rule or the response tries to encode it."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("contains a character that is not valid text") from None
+    return text
+
+
+Text = Annotated[str, AfterValidator(_encodable)]
+
+
 class AnalyzeRequest(BaseModel):
-    """A transaction to score. ``is_fraud`` is deliberately absent and rejected."""
+    """A transaction to score. ``is_fraud`` is deliberately absent and rejected.
 
-    model_config = ConfigDict(extra="forbid")
+    Numbers must be finite (Python's JSON parser accepts ``NaN`` and
+    ``Infinity``) and coordinates must be on Earth: a score built from anything
+    else would be meaningless.
+    """
 
-    user_id: str
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    user_id: Text = Field(max_length=64)
     amount: float = Field(gt=0)
-    merchant: str
+    merchant: Text = Field(max_length=200)
     category: Category
     timestamp: datetime
-    city: str
-    state: str
-    latitude: float
-    longitude: float
-    transaction_id: str = "unassigned"
+    city: Text = Field(max_length=100)
+    state: Text = Field(max_length=100)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    transaction_id: Text = Field("unassigned", max_length=64)
+
+    @field_validator("timestamp")
+    @classmethod
+    def _local_time(cls, value: datetime) -> datetime:
+        # Stored history is local time without an offset; the two cannot be compared.
+        if value.tzinfo is not None:
+            raise ValueError("give the local time without a time-zone offset")
+        return value
 
 
 class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    question: str = Field(min_length=1, max_length=500)
+    # Room for a pasted message (up to 20,000 characters, as on /analyze-message) and a question.
+    question: Text = Field(min_length=1, max_length=21_000)
 
 
 class ToolArgumentView(BaseModel):
@@ -363,6 +462,12 @@ class AnalyzeResponse(BaseModel):
 
 
 # --- Routes --------------------------------------------------------------------
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    """What this service is, for anyone who opens the API's address in a browser."""
+    return {"service": app.title, "version": app.version, "docs": "/docs"}
 
 
 @app.get("/health")
@@ -407,7 +512,7 @@ class AnalyzeMessageRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: str = Field(min_length=1, max_length=20_000)
+    text: Text = Field(min_length=1, max_length=20_000)
 
 
 @app.post("/analyze-message", response_model=AnalyzeResponse)
@@ -525,6 +630,10 @@ _ASK_UNAVAILABLE = {
         "Set GEMINI_API_KEY on the server."
     ),
     "model_unavailable": "The question could not be answered because the language model could not be reached.",
+    "model_rejected": (
+        "The answer was withheld because its wording did not meet FinShield's rules. "
+        "Try asking the question another way."
+    ),
 }
 
 
@@ -579,6 +688,14 @@ def ask(
 
 @app.get("/stats", response_model=Stats)
 def stats(repo: TransactionRepository = Depends(get_repository)) -> Stats:
+    return _stats_for(repo)
+
+
+# Stores are read-only once built, so a store's figures never change. Computing
+# them reads every assessment, which on the SQL store means thousands of queries
+# behind one lock, so they are computed once per store and reused.
+@lru_cache(maxsize=4)
+def _stats_for(repo: TransactionRepository) -> Stats:
     transactions = repo.list_transactions(limit=None)
 
     risk_levels = {level: 0 for level in RiskLevel}

@@ -71,8 +71,30 @@ def system_prompt(subject: ExplanationSubject) -> str:
 
 # no_indicators: nothing fired, so the model is not asked. no_api_key: no key is
 # configured. model_unavailable: the SDK is missing, the call failed, or the reply
-# did not parse. rate_limited: the demo's model budget is spent for now.
-FallbackReason = Literal["no_indicators", "no_api_key", "model_unavailable", "rate_limited"]
+# did not parse. model_rejected: the reply broke a writing rule (see
+# ``writing_violation``). rate_limited: the demo's model budget is spent for now.
+FallbackReason = Literal["no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited"]
+
+
+# The prompt tells the model never to render a verdict or show an identifier.
+# These patterns check that it obeyed before its words reach a reader. They
+# allow "fraud operations" and "consistent with phishing patterns"; they catch
+# "fraudulent", "this is fraud" and "card_testing".
+_VERDICT_RE = re.compile(
+    r"\b(fraudulent|fraudster|scammer)\b|\b(is|was|are|were)\s+(an?\s+)?(fraud|scam|phishing)\b",
+    re.IGNORECASE,
+)
+_IDENTIFIER_RE = re.compile(r"\b[a-z][a-z0-9]*_[a-z0-9_]+\b")
+
+
+def writing_violation(text: str) -> Optional[str]:
+    """Which writing rule ``text`` breaks, or ``None``. Used on everything a
+    model writes for a reader: explanations and answers to questions."""
+    if _VERDICT_RE.search(text):
+        return "verdict"
+    if _IDENTIFIER_RE.search(text):
+        return "identifier"
+    return None
 
 
 class Explanation(BaseModel):
@@ -221,6 +243,10 @@ def explain(
         return _fallback(subject, assessment, rules)
 
     body, step = parsed
+    violation = writing_violation(f"{body} {step}")
+    if violation is not None:
+        logger.warning("Explanation for %s broke the %s rule; using fallback", assessment.transaction_id, violation)
+        return _fallback(subject, assessment, rules, "model_rejected")
     return Explanation(
         transaction_id=assessment.transaction_id,
         explanation=body,
