@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .detection import category_label, compound_multiplier
 from . import llm
-from .explainer import _client, indicator_label
+from .explainer import _client, indicator_label, writing_violation
 from .models import RiskAssessment, RiskLevel, Transaction
 from .repository import TransactionRepository
 from .rules import COMPOUND_BONUS_PER_FLAG, COMPOUND_MAX_MULTIPLIER, COMPOUND_MIN_FLAGS, MAX_SCORE
@@ -487,6 +487,9 @@ def _run_tool(repo: TransactionRepository, name: str, raw_input: Any) -> tuple[s
         return f"Invalid arguments: {problems}", True
     except ToolError as err:
         return str(err), True
+    except Exception:  # A failed lookup is reported to the model, never a crash.
+        logger.warning("Tool %s failed", name, exc_info=True)
+        return "The lookup failed because of a server error. Say that this data could not be retrieved.", True
 
 
 _ID_RE = re.compile(r"\btxn_\d+\b")
@@ -509,9 +512,18 @@ _TOO_MANY_LOOKUPS = (
 
 
 def _final(text: str, seen_ids: set[str], calls: list[ToolCall]) -> Answer:
-    """The answer text with its citations taken out and returned separately."""
+    """The answer text with its citations taken out and returned separately.
+
+    Raises ``AskUnavailable("model_rejected")`` when the answer breaks a writing
+    rule: it renders a verdict or shows an identifier.
+    """
     cited = list(dict.fromkeys(i for i in _ID_RE.findall(text) if i in seen_ids))
-    return Answer(text=_strip_citations(text), transaction_ids=cited, calls=calls)
+    answer = _strip_citations(text)
+    violation = writing_violation(answer)
+    if violation is not None:
+        logger.warning("Answer broke the %s rule; withheld", violation)
+        raise AskUnavailable("model_rejected")
+    return Answer(text=answer, transaction_ids=cited, calls=calls)
 
 
 def answer(question: str, repo: TransactionRepository) -> Answer:

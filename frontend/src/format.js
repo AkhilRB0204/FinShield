@@ -71,6 +71,8 @@ const EXPLANATION_SOURCES = {
   no_indicators:
     "Assembled from the detector output. No indicators were triggered, so there was nothing for the model to explain.",
   model_unavailable: "Assembled from the detector output, because the language model could not be reached.",
+  model_rejected:
+    "Assembled from the detector output, because the language model's wording did not meet FinShield's rules.",
   rate_limited:
     "Assembled from the detector output, because the demo's language model budget is used up for now. The score is unaffected.",
 };

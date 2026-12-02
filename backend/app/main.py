@@ -13,14 +13,17 @@ and a future Postgres store can swap it.
 from __future__ import annotations
 
 import os
+import threading
 from datetime import datetime
 from functools import lru_cache
-from typing import Any, Literal, Mapping, Optional
+from typing import Annotated, Any, Literal, Mapping, Optional
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.responses import JSONResponse
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from .ask import AskUnavailable
 from .ask import answer as answer_question
@@ -73,6 +76,18 @@ def _default_repository() -> TransactionRepository:
     if storage == "sqlite":
         return SqliteRepository.from_generated(path=os.environ.get("SQLITE_PATH", ":memory:"))
     raise RuntimeError(f"Unknown STORAGE {storage!r}: use 'sqlite' or 'memory'.")
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say where each problem is and why, never the rejected value.
+
+    FastAPI's default response echoes every bad value. A ``NaN`` or half of a
+    surrogate pair cannot be written as JSON, so echoing one turns a 422 into a
+    500; and an oversized value would be sent straight back to the client.
+    """
+    problems = [{"loc": list(error.get("loc", ())), "msg": error.get("msg", "")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": problems})
 
 
 def get_repository() -> TransactionRepository:
@@ -207,7 +222,9 @@ class TransactionView(BaseModel):
 # Where an explanation came from: "model", or why the deterministic fallback was
 # used ("no_indicators", "no_api_key", "model_unavailable"). An enum like
 # ``risk_level``: the client maps it to display text through a fixed lookup.
-ExplanationSource = Literal["model", "no_indicators", "no_api_key", "model_unavailable", "rate_limited"]
+ExplanationSource = Literal[
+    "model", "no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited"
+]
 
 
 def explanation_source(written: Explanation) -> ExplanationSource:
@@ -221,6 +238,16 @@ def explanation_source(written: Explanation) -> ExplanationSource:
 _EXPLANATION_CACHE: dict[tuple[str, str, str], Explanation] = {}
 _EXPLANATION_CACHE_MAX = 10_000
 
+# One lock per cache key, so readers who open the same transaction at the same
+# moment wait for the first explanation instead of each calling the model.
+_EXPLANATION_LOCKS: dict[tuple[str, str, str], threading.Lock] = {}
+_EXPLANATION_LOCKS_GUARD = threading.Lock()
+
+
+def _explanation_lock(key: tuple[str, str, str]) -> threading.Lock:
+    with _EXPLANATION_LOCKS_GUARD:
+        return _EXPLANATION_LOCKS.setdefault(key, threading.Lock())
+
 
 def _explain(
     http_request: Request,
@@ -232,19 +259,27 @@ def _explain(
     """``explain``, with the cache for stored transactions and the demo's model
     budget. A budget is only spent when the model would actually be called."""
     key = (cache_id, llm.provider(), llm.model_name("default")) if cache_id else None
-    if key is not None and key in _EXPLANATION_CACHE:
+    if key is None:
+        return _explain_now(http_request, subject, assessment, rules)
+    if key in _EXPLANATION_CACHE:
         return _EXPLANATION_CACHE[key]
 
+    with _explanation_lock(key):
+        if key in _EXPLANATION_CACHE:  # written while this request waited
+            return _EXPLANATION_CACHE[key]
+        written = _explain_now(http_request, subject, assessment, rules)
+        if written.source == "model":
+            if len(_EXPLANATION_CACHE) >= _EXPLANATION_CACHE_MAX:
+                _EXPLANATION_CACHE.clear()
+            _EXPLANATION_CACHE[key] = written
+    return written
+
+
+def _explain_now(http_request: Request, subject: Any, assessment: RiskAssessment, rules: Any) -> Explanation:
     allow = True
     if assessment.flags and llm.is_configured():
         allow = limits.EXPLANATIONS.take(limits.visitor(http_request)) is None
-    written = explain(subject, assessment, rules, allow_model=allow)
-
-    if key is not None and written.source == "model":
-        if len(_EXPLANATION_CACHE) >= _EXPLANATION_CACHE_MAX:
-            _EXPLANATION_CACHE.clear()
-        _EXPLANATION_CACHE[key] = written
-    return written
+    return explain(subject, assessment, rules, allow_model=allow)
 
 
 class TransactionDetail(TransactionView):
@@ -319,27 +354,54 @@ class Reference(BaseModel):
     cities: list[CityOption]
 
 
+def _encodable(text: str) -> str:
+    """Refuse text that cannot be written as UTF-8, such as half of an emoji's
+    surrogate pair sent as a JSON escape. It would otherwise fail later, when a
+    rule or the response tries to encode it."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("contains a character that is not valid text") from None
+    return text
+
+
+Text = Annotated[str, AfterValidator(_encodable)]
+
+
 class AnalyzeRequest(BaseModel):
-    """A transaction to score. ``is_fraud`` is deliberately absent and rejected."""
+    """A transaction to score. ``is_fraud`` is deliberately absent and rejected.
 
-    model_config = ConfigDict(extra="forbid")
+    Numbers must be finite (Python's JSON parser accepts ``NaN`` and
+    ``Infinity``) and coordinates must be on Earth: a score built from anything
+    else would be meaningless.
+    """
 
-    user_id: str
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    user_id: Text = Field(max_length=64)
     amount: float = Field(gt=0)
-    merchant: str
+    merchant: Text = Field(max_length=200)
     category: Category
     timestamp: datetime
-    city: str
-    state: str
-    latitude: float
-    longitude: float
-    transaction_id: str = "unassigned"
+    city: Text = Field(max_length=100)
+    state: Text = Field(max_length=100)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    transaction_id: Text = Field("unassigned", max_length=64)
+
+    @field_validator("timestamp")
+    @classmethod
+    def _local_time(cls, value: datetime) -> datetime:
+        # Stored history is local time without an offset; the two cannot be compared.
+        if value.tzinfo is not None:
+            raise ValueError("give the local time without a time-zone offset")
+        return value
 
 
 class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    question: str = Field(min_length=1, max_length=500)
+    question: Text = Field(min_length=1, max_length=500)
 
 
 class ToolArgumentView(BaseModel):
@@ -417,7 +479,7 @@ class AnalyzeMessageRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: str = Field(min_length=1, max_length=20_000)
+    text: Text = Field(min_length=1, max_length=20_000)
 
 
 @app.post("/analyze-message", response_model=AnalyzeResponse)
@@ -535,6 +597,10 @@ _ASK_UNAVAILABLE = {
         "Set GEMINI_API_KEY (or ANTHROPIC_API_KEY) on the server."
     ),
     "model_unavailable": "The question could not be answered because the language model could not be reached.",
+    "model_rejected": (
+        "The answer was withheld because its wording did not meet FinShield's rules. "
+        "Try asking the question another way."
+    ),
 }
 
 
@@ -589,6 +655,14 @@ def ask(
 
 @app.get("/stats", response_model=Stats)
 def stats(repo: TransactionRepository = Depends(get_repository)) -> Stats:
+    return _stats_for(repo)
+
+
+# Stores are read-only once built, so a store's figures never change. Computing
+# them reads every assessment, which on the SQL store means thousands of queries
+# behind one lock, so they are computed once per store and reused.
+@lru_cache(maxsize=4)
+def _stats_for(repo: TransactionRepository) -> Stats:
     transactions = repo.list_transactions(limit=None)
 
     risk_levels = {level: 0 for level in RiskLevel}
