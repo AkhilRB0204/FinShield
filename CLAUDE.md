@@ -83,7 +83,7 @@ The backend modules are all in `backend/app/`:
 | `rules.py`, `detection.py`                    | The transaction registry and the rules that read it                             |
 | `message_rules.py`, `message_detection.py`    | The message registry and the rules that read it                                 |
 | `explainer.py`                                | The explanation layer. Each engine describes its own subject, so the explainer never needs to know which engine produced the flags |
-| `llm.py`                                      | Which language model writes explanations and answers (Claude, Gemini, or Ollama for local development) |
+| `llm.py`                                      | Which language model writes explanations and answers (Gemini, or Ollama for local development) |
 | `limits.py`                                   | Per-visitor and daily budgets for model calls. Scoring never spends one          |
 | `ask.py`                                      | The query interface's tools and tool-use loop                                   |
 | `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`)                        |
@@ -112,7 +112,7 @@ python -m app.evaluate
 pip install pytest && python -m pytest tests
 ```
 
-A language-model key in `backend/.env` (`GEMINI_API_KEY`, or `ANTHROPIC_API_KEY`) is optional.
+A `GEMINI_API_KEY` in `backend/.env` is optional.
 Without one, detection works exactly the same and explanations fall back to their deterministic
 form.
 
