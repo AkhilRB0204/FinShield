@@ -16,7 +16,7 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Mapping, Optional
 
@@ -71,6 +71,75 @@ async def lifespan(_: FastAPI):
     yield
 
 
+# Every request body FinShield accepts is a flat JSON object. Anything nested
+# deeper than this is refused before parsing, so a pathological body cannot
+# reach the JSON parser's recursion limit or the validators.
+MAX_JSON_DEPTH = 32
+
+
+def _nested_deeper_than(body: bytes, limit: int) -> bool:
+    """Whether ``body``'s brackets nest deeper than ``limit``, ignoring brackets
+    inside strings. A byte scan: the body is not parsed."""
+    depth = 0
+    in_string = escaped = False
+    for byte in body:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif byte == 0x5C:  # backslash
+                escaped = True
+            elif byte == 0x22:  # closing quote
+                in_string = False
+        elif byte == 0x22:
+            in_string = True
+        elif byte in (0x5B, 0x7B):  # [ {
+            depth += 1
+            if depth > limit:
+                return True
+        elif byte in (0x5D, 0x7D):  # ] }
+            depth -= 1
+    return False
+
+
+class _JsonDepthLimit:
+    """ASGI middleware: a 400 for request bodies nested deeper than ``MAX_JSON_DEPTH``.
+
+    Reads the body once, checks it, and replays it to the app unchanged.
+    """
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+        chunks = []
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        if _nested_deeper_than(body, MAX_JSON_DEPTH):
+            response = JSONResponse(status_code=400, content={"detail": "The request body is nested too deeply."})
+            await response(scope, receive, send)
+            return
+
+        replayed = False
+
+        async def replay():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
 app = FastAPI(
     title="FinShield",
     version="0.1.0",
@@ -78,6 +147,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Added before CORS so CORS wraps it: a 400 for a too-deep body still carries
+# the CORS headers the browser needs to read it.
+app.add_middleware(_JsonDepthLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
@@ -111,8 +183,14 @@ async def _validation_error(request: Request, exc: RequestValidationError) -> JS
     FastAPI's default response echoes every bad value. A ``NaN`` or half of a
     surrogate pair cannot be written as JSON, so echoing one turns a 422 into a
     500; and an oversized value would be sent straight back to the client.
+
+    A body that is not valid JSON at all is a 400; valid JSON of the wrong shape
+    is a 422.
     """
-    problems = [{"loc": list(error.get("loc", ())), "msg": error.get("msg", "")} for error in exc.errors()]
+    errors = exc.errors()
+    if any(error.get("type") == "json_invalid" for error in errors):
+        return JSONResponse(status_code=400, content={"detail": "The request body is not valid JSON."})
+    problems = [{"loc": list(error.get("loc", ())), "msg": error.get("msg", "")} for error in errors]
     return JSONResponse(status_code=422, content={"detail": problems})
 
 
@@ -400,6 +478,9 @@ class AnalyzeRequest(BaseModel):
     Numbers must be finite (Python's JSON parser accepts ``NaN`` and
     ``Infinity``) and coordinates must be on Earth: a score built from anything
     else would be meaningless.
+
+    Timestamps are naive UTC. One sent with an offset ("Z", "-05:00") is converted
+    to UTC and the offset dropped; one without an offset is taken to be UTC.
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -408,7 +489,13 @@ class AnalyzeRequest(BaseModel):
     amount: float = Field(gt=0)
     merchant: Text = Field(max_length=200)
     category: Category
-    timestamp: datetime
+    timestamp: datetime = Field(
+        description=(
+            "When the transaction happened. FinShield works in naive UTC: a time with an offset "
+            "(\"Z\" or \"-05:00\") is converted to UTC and the offset dropped; a time without "
+            "one is taken to be UTC already."
+        )
+    )
     city: Text = Field(max_length=100)
     state: Text = Field(max_length=100)
     latitude: float = Field(ge=-90, le=90)
@@ -417,11 +504,15 @@ class AnalyzeRequest(BaseModel):
 
     @field_validator("timestamp")
     @classmethod
-    def _local_time(cls, value: datetime) -> datetime:
-        # Stored history is local time without an offset; the two cannot be compared.
-        if value.tzinfo is not None:
-            raise ValueError("give the local time without a time-zone offset")
-        return value
+    def _naive_utc(cls, value: datetime) -> datetime:
+        # Stored history is naive and read as UTC, so every incoming time is made
+        # naive UTC here, at the boundary, before it is compared with that history.
+        if value.tzinfo is None:
+            return value
+        try:
+            return value.astimezone(timezone.utc).replace(tzinfo=None)
+        except OverflowError:  # e.g. 0001-01-01T00:00:00+05:00 falls before year 1 in UTC
+            raise ValueError("is out of range once converted to UTC") from None
 
 
 class AskRequest(BaseModel):

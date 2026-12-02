@@ -84,10 +84,14 @@ def test_analyze_unknown_customer_is_404(client, risky_payload):
     assert response.json()["detail"]
 
 
-@pytest.mark.parametrize("body", ["", "{", "[]", "null", '{"amount": }', "\xff\xfe"])
-def test_analyze_malformed_body(client, body):
+@pytest.mark.parametrize(
+    "body, status",
+    [("{", 400), ('{"amount": }', 400), ("\xff\xfe", 400), ("", 422), ("[]", 422), ("null", 422)],
+)
+def test_analyze_malformed_body(client, body, status):
+    """Not JSON at all is a 400; missing or wrongly shaped JSON is a 422."""
     response = client.post("/analyze", content=body.encode("latin-1"), headers={"Content-Type": "application/json"})
-    assert response.status_code == 422
+    assert response.status_code == status
 
 
 @pytest.mark.parametrize("merchant", NASTY_STRINGS, ids=range(len(NASTY_STRINGS)))
