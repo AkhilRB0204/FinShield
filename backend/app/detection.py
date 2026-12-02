@@ -242,7 +242,15 @@ def rule_geographic_anomaly(
         if fastest is None or mph > fastest[0]:
             fastest = (mph, leg, hours, t)
 
-    if fastest is not None and fastest[0] > p["max_travel_mph"]:
+    impossible = fastest is not None and fastest[0] > p["max_travel_mph"]
+    if not impossible:
+        # A recent travel purchase makes being away from home expected.
+        grace_start = txn.timestamp - timedelta(days=p["travel_grace_days"])
+        travel = set(p["travel_categories"])
+        if any(t.timestamp >= grace_start and t.category.value in travel for t in prior):
+            return None
+
+    if impossible:
         mph, leg, hours, t = fastest
         return _flag(
             "geographic_anomaly",
@@ -267,6 +275,8 @@ def rule_round_amount(
     cfg = rules["round_amount"]
     p = cfg.params
     if txn.amount < p["min_amount"] or not txn.amount.is_integer():
+        return None
+    if txn.category.value in p["exempt_categories"]:
         return None
     dollars = int(txn.amount)
     for multiple, severity in p["tiers"]:
@@ -380,7 +390,7 @@ def assess(
         for name, rule in RULE_FUNCTIONS.items()
         if name in rules and (flag := rule(txn, profile, prior, rules)) is not None
     ]
-    return assessment_from_flags(txn.transaction_id, flags)
+    return assessment_from_flags(txn.transaction_id, flags, rules)
 
 
 def assess_all(

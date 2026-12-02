@@ -9,10 +9,17 @@ The numbers live in ``rules.py``.
 
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Iterable, Mapping, Optional
 
 from .models import FraudFlag, RiskAssessment
-from .rules import COMPOUND_BONUS_PER_FLAG, COMPOUND_MAX_MULTIPLIER, COMPOUND_MIN_FLAGS, MAX_SCORE, RuleConfig
+from .rules import (
+    COMPOUND_BONUS_PER_FLAG,
+    COMPOUND_MAX_MULTIPLIER,
+    COMPOUND_MIN_FLAGS,
+    MAX_SCORE,
+    UNCORROBORATED_MAX_SCORE,
+    RuleConfig,
+)
 
 
 def flag(name: str, cfg: RuleConfig, severity: float, detail: str) -> FraudFlag:
@@ -27,12 +34,28 @@ def compound_multiplier(flag_count: int) -> float:
     return min(COMPOUND_MAX_MULTIPLIER, 1.0 + bonus)
 
 
-def assessment_from_flags(subject_id: str, flags: Iterable[FraudFlag]) -> RiskAssessment:
+def score_cap(flags: Iterable[FraudFlag], rules: Optional[Mapping[str, RuleConfig]] = None) -> float:
+    """The most these flags may score: ``MAX_SCORE``, or ``UNCORROBORATED_MAX_SCORE``
+    when every flag comes from a rule that only describes the purchase itself
+    (``RuleConfig.corroborates`` is false). Rules missing from ``rules`` count as
+    corroborating, and without a registry nothing is held back."""
+    flags = list(flags)
+    if rules is None or not flags:
+        return MAX_SCORE
+    if any(rules.get(f.rule) is None or rules[f.rule].corroborates for f in flags):
+        return MAX_SCORE
+    return UNCORROBORATED_MAX_SCORE
+
+
+def assessment_from_flags(
+    subject_id: str, flags: Iterable[FraudFlag], rules: Optional[Mapping[str, RuleConfig]] = None
+) -> RiskAssessment:
     """Score a set of flags. ``flags`` should be in registry order: the result
-    lists them most points first, and ties keep that order."""
+    lists them most points first, and ties keep that order. ``rules`` is the
+    registry the flags came from, for the cap on uncorroborated scores."""
     ranked = sorted(flags, key=lambda f: f.points, reverse=True)
     raw = sum(f.points for f in ranked)
-    score = min(MAX_SCORE, raw * compound_multiplier(len(ranked)))
+    score = min(score_cap(ranked, rules), raw * compound_multiplier(len(ranked)))
     return RiskAssessment(
         transaction_id=subject_id,
         risk_score=score,

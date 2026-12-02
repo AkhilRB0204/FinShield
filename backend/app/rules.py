@@ -22,6 +22,10 @@ class RuleConfig:
     params: dict[str, Any] = field(default_factory=dict)
     # What the rule looks for, in one plain sentence. Read by the query interface.
     description: str = ""
+    # Whether the rule is an independent risk signal. False for rules that only
+    # describe the purchase itself (its size, category or roundness): a score
+    # built from those alone is held at UNCORROBORATED_MAX_SCORE.
+    corroborates: bool = True
 
 
 # --- Scoring -------------------------------------------------------------------
@@ -37,6 +41,12 @@ COMPOUND_MIN_FLAGS = 3
 COMPOUND_MAX_MULTIPLIER = 1.30
 
 MAX_SCORE = 100.0
+
+# The most a transaction can score when no corroborating rule fired: one large or
+# unusual purchase, at home, at a usual hour, with nothing else going on. It stays
+# reviewable (above REVIEW_THRESHOLD) but only a combination of signals reaches
+# high (50) or critical (75).
+UNCORROBORATED_MAX_SCORE = 45.0
 
 # --- Rule thresholds -------------------------------------------------------------
 
@@ -59,6 +69,7 @@ RULES: dict[str, RuleConfig] = {
         # while ordinary anomalies (3 to 9 standard deviations) still score 10 to 30.
         weight=50.0,
         label="Amount anomaly",
+        corroborates=False,
         description=(
             "An amount far above this customer's usual spending, measured in standard deviations from their "
             "average or against the largest amount they have spent before."
@@ -116,6 +127,7 @@ RULES: dict[str, RuleConfig] = {
     "category_mismatch": RuleConfig(
         weight=20.0,
         label="Category mismatch",
+        corroborates=False,
         description=(
             "A purchase category the customer does not usually buy in, with added severity for high-risk categories."
         ),
@@ -140,17 +152,25 @@ RULES: dict[str, RuleConfig] = {
             "travel_lookback_hours": 12.0,
             "max_travel_mph": MAX_TRAVEL_MPH,
             "impossible_travel_severity": 1.0,
+            # A purchase in one of these categories makes transactions elsewhere in
+            # the following days expected: the distance from home is not flagged.
+            # Travel faster than max_travel_mph is still flagged.
+            "travel_categories": ["travel"],
+            "travel_grace_days": 7,
         },
     ),
     "round_amount": RuleConfig(
         weight=10.0,
         label="Round amount",
+        corroborates=False,
         description=(
             "An amount that is an exact multiple of a round figure, such as 50, 100 or 500 dollars."
         ),
         params={
             # Below this, round amounts are everyday purchases, not a signal.
             "min_amount": 100.0,
+            # Bills come in round amounts as a matter of course.
+            "exempt_categories": ["utilities"],
             # [multiple, severity], checked in order; the first exact multiple wins.
             "tiers": [[500, 1.0], [100, 0.7], [50, 0.4]],
         },

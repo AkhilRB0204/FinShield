@@ -361,7 +361,7 @@ def assess_message(text: str, rules: Registry = MESSAGE_RULES) -> RiskAssessment
         for name, rule in RULE_FUNCTIONS.items()
         if name in rules and (flag := rule(text, rules)) is not None
     ]
-    return assessment_from_flags(message_id(text), flags)
+    return assessment_from_flags(message_id(text), flags, rules)
 
 
 # --- Explanation subject ---------------------------------------------------------

@@ -23,6 +23,8 @@ DAY = HISTORY_START + timedelta(days=HISTORY_DAYS)  # the scenario day, after th
 ATLANTA = ("Atlanta", "GA", 33.7490, -84.3880)
 DENVER = ("Denver", "CO", 39.7392, -104.9903)
 SEATTLE = ("Seattle", "WA", 47.6062, -122.3321)
+PHILADELPHIA = ("Philadelphia", "PA", 39.9526, -75.1652)
+MIAMI = ("Miami", "FL", 25.7617, -80.1918)
 
 EVERYDAY = [Category.GROCERIES, Category.RESTAURANTS, Category.GAS, Category.RETAIL, Category.TRAVEL]
 
@@ -148,6 +150,45 @@ def impossible_travel(rules=None) -> list[Result]:
     ], rules=rules)
 
 
+# --- A modest spender's ordinary large purchases --------------------------------------------
+
+
+def philadelphia_customer() -> UserProfile:
+    """Averages $45, on groceries, restaurants and gas only."""
+    return profile(
+        user_id="user_901",
+        avg=45.0,
+        std=18.0,
+        categories=[Category.GROCERIES, Category.RESTAURANTS, Category.GAS],
+        home=PHILADELPHIA,
+    )
+
+
+def philadelphia_electronics(rules=None) -> list[Result]:
+    """A $1,200 laptop at home, in the early afternoon."""
+    customer = philadelphia_customer()
+    return run(customer, [
+        spend(customer, 1200.00, Category.ELECTRONICS, at(13, 0), "Best Buy", PHILADELPHIA)
+    ], rules=rules)
+
+
+def philadelphia_trip(rules=None) -> list[Result]:
+    """A $340 flight booked at home, then a $410 Miami hotel two days later."""
+    customer = philadelphia_customer()
+    return run(customer, [
+        spend(customer, 340.00, Category.TRAVEL, at(10, 0), "Delta Air Lines", PHILADELPHIA),
+        spend(customer, 410.00, Category.TRAVEL, at(15, 0, days=2), "Marriott", MIAMI),
+    ], rules=rules)
+
+
+def philadelphia_utilities(rules=None) -> list[Result]:
+    """A $1,000 utilities payment at home, mid-morning."""
+    customer = philadelphia_customer()
+    return run(customer, [
+        spend(customer, 1000.00, Category.UTILITIES, at(11, 0), "Electric Co-op", PHILADELPHIA)
+    ], rules=rules)
+
+
 SCENARIOS = {
     "legit $1,200 electronics (regular buyer)": legit_electronics_regular_buyer,
     "$1,200 electronics (low spender)": electronics_from_a_low_spender,
@@ -156,4 +197,7 @@ SCENARIOS = {
     "account takeover": account_takeover,
     "card testing": card_testing,
     "impossible travel": impossible_travel,
+    "Philadelphia: $1,200 electronics": philadelphia_electronics,
+    "Philadelphia: flight then Miami hotel": philadelphia_trip,
+    "Philadelphia: $1,000 utilities": philadelphia_utilities,
 }

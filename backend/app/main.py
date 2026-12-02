@@ -39,7 +39,8 @@ from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
 from .models import Category, FraudFlag, RiskAssessment, RiskLevel, Transaction, UserProfile
 from .repository import InMemoryRepository, TransactionRepository
 from .sql_repository import SqliteRepository
-from .rules import MAX_SCORE, RuleConfig
+from .rules import MAX_SCORE, UNCORROBORATED_MAX_SCORE, RuleConfig
+from .scoring import score_cap
 
 load_dotenv()
 
@@ -234,21 +235,37 @@ class ScoreBreakdown(BaseModel):
     compound_bonus: float
     # indicator_points * compound_multiplier, before the cap.
     uncapped_score: float
+    # The most this assessment may score: MAX_SCORE, or less when no corroborating
+    # signal fired. ``capped`` is whether the cap took effect.
+    cap: float
     capped: bool
+    # Why a cap below the maximum applies, for display; None otherwise.
+    cap_reason: Optional[str] = None
+    # The full length of the score scale, for drawing the bar.
     max_score: float
     review_threshold: float
 
     @classmethod
-    def of(cls, assessment: RiskAssessment, review_threshold: float) -> "ScoreBreakdown":
+    def of(
+        cls, assessment: RiskAssessment, review_threshold: float, rules: Optional[Mapping[str, RuleConfig]] = None
+    ) -> "ScoreBreakdown":
         points = sum(f.points for f in assessment.flags)
         multiplier = compound_multiplier(len(assessment.flags))
         uncapped = points * multiplier
+        cap = score_cap(assessment.flags, rules)
         return cls(
             indicator_points=points,
             compound_multiplier=multiplier,
             compound_bonus=uncapped - points,
             uncapped_score=uncapped,
-            capped=uncapped > MAX_SCORE,
+            cap=cap,
+            capped=uncapped > cap,
+            cap_reason=(
+                f"Held at {UNCORROBORATED_MAX_SCORE:g} because only the purchase itself stands out: "
+                "a higher score needs another signal, such as an unusual place, hour or pace."
+                if cap < MAX_SCORE and uncapped > cap
+                else None
+            ),
             max_score=MAX_SCORE,
             review_threshold=review_threshold,
         )
@@ -280,7 +297,7 @@ class AssessmentView(BaseModel):
             flagged_for_review=assessment.risk_score >= review_threshold,
             indicators=[IndicatorView.of(f, rules) for f in assessment.flags],
             indicators_not_triggered=not_triggered(assessment, rules),
-            breakdown=ScoreBreakdown.of(assessment, review_threshold),
+            breakdown=ScoreBreakdown.of(assessment, review_threshold, rules),
         )
 
 
@@ -743,7 +760,7 @@ def get_transaction(
         **base.model_dump(),
         indicators=[IndicatorView.of(f, repo.rules) for f in assessment.flags],
         indicators_not_triggered=not_triggered(assessment, repo.rules),
-        breakdown=ScoreBreakdown.of(assessment, repo.review_threshold),
+        breakdown=ScoreBreakdown.of(assessment, repo.review_threshold, repo.rules),
     )
     if explanation:
         written = _explain(

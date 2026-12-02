@@ -6,7 +6,8 @@ import "./ScoreBar.css";
  * The score as segments, one per triggered indicator in API order, then the
  * compound bonus. `start` and `width` are fractions of `max_score`. Every figure
  * comes from the API; when the score is capped, each segment shrinks by the same
- * factor so the bar ends exactly at `max_score`, while `points` stays the true,
+ * factor so the bar ends exactly at the cap (`cap`, which is `max_score` or lower
+ * when only the purchase itself stands out), while `points` stays the true,
  * unscaled value used in labels.
  */
 export function scoreSegments(indicators, breakdown) {
@@ -22,7 +23,7 @@ export function scoreSegments(indicators, breakdown) {
         `${formatPoints(breakdown.indicator_points)} points are multiplied by ${multiplier}.`,
     });
   }
-  const scale = breakdown.capped ? breakdown.max_score / breakdown.uncapped_score : 1;
+  const scale = breakdown.capped ? breakdown.cap / breakdown.uncapped_score : 1;
   let start = 0;
   return parts.map((part) => {
     const width = (part.points * scale) / breakdown.max_score;
@@ -78,7 +79,8 @@ export default function ScoreBar({ segments, breakdown, level, onHighlight }) {
       </div>
       {breakdown.capped && (
         <p className="score-bar-note">
-          Capped at {breakdown.max_score} from {formatPoints(breakdown.uncapped_score)}
+          Capped at {breakdown.cap} from {formatPoints(breakdown.uncapped_score)}
+          {breakdown.cap_reason && <>. {breakdown.cap_reason}</>}
         </p>
       )}
       <ul className="visually-hidden">
