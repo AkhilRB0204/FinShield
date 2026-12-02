@@ -60,6 +60,9 @@ class ParsedMessage:
 
 
 _HEADER_RE = re.compile(r"^([A-Za-z][A-Za-z-]*):[ \t]*(.*)$")
+# Only these open a header block. Any other "Word: text" line, such as
+# "Urgent: please wire $5,000 today.", is content and must be screened.
+_HEADER_NAMES = frozenset({"from", "reply-to", "to", "cc", "subject", "date", "sender"})
 _ANCHOR_RE = re.compile(r"""<a\s[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""", re.IGNORECASE | re.DOTALL)
 _MARKDOWN_LINK_RE = re.compile(r"\[([^\]\n]+)\]\(([^)\s]+)\)")
 _BARE_URL_RE = re.compile(r"""(?:https?://|www\.)[^\s<>"'()\[\]]+""", re.IGNORECASE)
@@ -103,16 +106,18 @@ def _links(text: str) -> tuple[Link, ...]:
 
 @lru_cache(maxsize=64)
 def parse_message(text: str) -> ParsedMessage:
-    """Split leading email-style headers (From, Reply-To, Subject) from the body.
+    """Split leading email headers from the body.
 
-    Headers are optional: text that does not open with a header line is all body.
+    Only known header names count (From, Reply-To, To, Cc, Subject, Date and
+    Sender, in any case). Headers are optional: the body starts at the first line
+    that is not one of them, so text that opens with anything else is all body.
     """
     headers: dict[str, str] = {}
     lines = text.strip("\n").splitlines()
     i = 0
     while i < len(lines):
         match = _HEADER_RE.match(lines[i])
-        if not match:
+        if not match or match.group(1).lower() not in _HEADER_NAMES:
             break
         headers[match.group(1).lower()] = match.group(2).strip()
         i += 1
