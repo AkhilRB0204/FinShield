@@ -10,8 +10,14 @@ from __future__ import annotations
 import json
 import math
 import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
+
+from app.detection import assess_all
+from app.generator import CITIES, generate_dataset
+from app.main import KNOWN_CITY_RADIUS_MILES, MAX_AMOUNT
 
 from .conftest import PHISHING
 
@@ -254,3 +260,131 @@ def test_transactions_hostile_customer_ids(client, user_id):
 def test_transaction_detail_hostile_ids(client, path):
     response = client.get(f"/transactions/{path}")
     assert response.status_code in (404, 422), response.text[:300]
+
+
+# --- Remaining validation and polish -----------------------------------------------------
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+@pytest.mark.parametrize(
+    "offset, status",
+    [(timedelta(hours=-1), 200), (timedelta(hours=12), 200), (timedelta(hours=23), 200),
+     (timedelta(days=1, hours=1), 422), (timedelta(days=365), 422)],
+    ids=["past-hour", "12h-ahead", "23h-ahead", "25h-ahead", "next-year"],
+)
+def test_analyze_rejects_timestamps_more_than_a_day_ahead(client, risky_payload, offset, status):
+    when = (_utc_now() + offset).isoformat(timespec="seconds")
+    response = client.post("/analyze", json={**risky_payload, "timestamp": when})
+    assert response.status_code == status, response.text
+
+
+def test_future_check_applies_after_converting_to_utc(client, risky_payload):
+    """23:00 at -10:00 is 09:00 UTC the next day: the offset decides whether it is in the future."""
+    tomorrow = _utc_now().date() + timedelta(days=1)
+    response = client.post("/analyze", json={**risky_payload, "timestamp": f"{tomorrow}T23:00:00-10:00"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"].endswith("more than a day in the future")
+
+
+@pytest.mark.parametrize("field", ["merchant", "city", "state"])
+@pytest.mark.parametrize("value", ["", "   ", "\t\n"])
+def test_analyze_requires_merchant_city_and_state(client, risky_payload, field, value):
+    response = client.post("/analyze", json={**risky_payload, field: value})
+    assert response.status_code == 422
+    assert ["body", field] in [problem["loc"] for problem in response.json()["detail"]]
+
+
+def test_analyze_amount_cap(client, risky_payload):
+    assert client.post("/analyze", json={**risky_payload, "amount": MAX_AMOUNT}).status_code == 200
+    assert client.post("/analyze", json={**risky_payload, "amount": MAX_AMOUNT + 0.01}).status_code == 422
+
+
+def _home(client) -> tuple[str, str, str]:
+    customer = client.get("/users").json()[0]
+    return customer["user_id"], customer["home_city"], customer["home_state"]
+
+
+def _coords(city: str, state: str) -> tuple[float, float]:
+    return next((lat, lon) for c, s, lat, lon in CITIES if (c, s) == (city, state))
+
+
+def test_known_city_with_far_coordinates_is_rejected(client, risky_payload):
+    """The bug: a home-city purchase with coordinates thousands of miles away produced
+    "... in Atlanta, GA is 5,376 miles from the customer's home in Atlanta, GA"."""
+    user_id, city, state = _home(client)
+    far = next((lat, lon) for c, s, lat, lon in CITIES if (c, s) != (city, state))
+    response = client.post("/analyze", json={
+        **risky_payload, "user_id": user_id, "city": city, "state": state, "latitude": far[0], "longitude": far[1],
+    })
+    assert response.status_code == 422
+    message = response.json()["detail"][0]["msg"]
+    assert f"miles from {city}, {state}" in message and "leave them out" in message
+
+
+def test_known_city_with_nearby_coordinates_is_accepted(client, risky_payload):
+    user_id, city, state = _home(client)
+    lat, lon = _coords(city, state)
+    nearby = {"latitude": lat + 0.3, "longitude": lon - 0.3}  # about 26 miles
+    response = client.post("/analyze", json={**risky_payload, "user_id": user_id, "city": city, "state": state, **nearby})
+    assert response.status_code == 200, response.text
+    assert KNOWN_CITY_RADIUS_MILES == 50.0
+
+
+def test_known_city_coordinates_are_derived_when_left_out(client, risky_payload):
+    user_id, city, state = _home(client)
+    body = {k: v for k, v in risky_payload.items() if k not in ("latitude", "longitude")}
+    response = client.post("/analyze", json={**body, "user_id": user_id, "city": city.upper(), "state": state.lower()})
+    assert response.status_code == 200, response.text
+    indicators = [i["indicator"] for i in response.json()["assessment"]["indicators"]]
+    assert "Geographic anomaly" not in indicators, "a purchase in the home city is not far from home"
+
+
+@pytest.mark.parametrize(
+    "change, status",
+    [
+        ({"city": "Springfield", "state": "IL", "latitude": 39.78, "longitude": -89.65}, 200),
+        ({"city": "Springfield", "state": "IL", "latitude": None, "longitude": None}, 422),
+        ({"latitude": 25.76, "longitude": None}, 422),
+    ],
+    ids=["unknown-city-with-coordinates", "unknown-city-without", "one-coordinate"],
+)
+def test_coordinates_for_unknown_cities(client, risky_payload, change, status):
+    body = {**risky_payload, **change}
+    body = {k: v for k, v in body.items() if v is not None}
+    assert client.post("/analyze", json=body).status_code == status
+
+
+def test_ask_without_a_model_hides_configuration_from_visitors(client, caplog):
+    with caplog.at_level("WARNING"):
+        response = client.post("/ask", json={"question": "How many transactions are flagged?"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Questions are temporarily unavailable."
+    for secret in ("GEMINI", "API", "key", "configured", "LLM"):
+        assert secret not in response.text
+    assert any("GEMINI_API_KEY" in record.getMessage() for record in caplog.records), "operators need the detail in the log"
+
+
+def test_dataset_ends_yesterday():
+    today = datetime.now(timezone.utc).date()
+    _, transactions = generate_dataset(days=90)
+    assert transactions[-1].timestamp.date() <= today - timedelta(days=1)
+    assert transactions[0].timestamp.date() >= today - timedelta(days=90)
+    assert all(t.timestamp < datetime.combine(today, datetime.min.time()) for t in transactions)
+
+
+def test_dataset_scores_do_not_depend_on_the_date():
+    p1, t1 = generate_dataset(today=date(2026, 1, 1))
+    p2, t2 = generate_dataset(today=date(2027, 6, 15))
+    assert {b.timestamp - a.timestamp for a, b in zip(t1, t2)} == {timedelta(days=530)}
+    assert [(t.transaction_id, t.amount, t.category) for t in t1] == [(t.transaction_id, t.amount, t.category) for t in t2]
+    assert [a.model_dump() for a in assess_all(t1, p1)] == [a.model_dump() for a in assess_all(t2, p2)]
+
+
+def test_dev_requirements_include_the_test_tools():
+    lines = (Path(__file__).resolve().parents[2] / "requirements-dev.txt").read_text().splitlines()
+    assert "-r requirements.txt" in lines
+    assert any(line.startswith("pytest==") for line in lines)
+    assert any(line.startswith("httpx==") for line in lines)

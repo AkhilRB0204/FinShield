@@ -86,7 +86,7 @@ The backend modules are all in `backend/app/`:
 | `llm.py`                                      | Which language model writes explanations and answers (Gemini, or Ollama for local development) |
 | `limits.py`                                   | Per-visitor and daily budgets for model calls. Scoring never spends one          |
 | `ask.py`                                      | The query interface's tools and tool-use loop                                   |
-| `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`)                        |
+| `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`). Its 90 days end yesterday; the same seed gives the same scores on any day, only the dates move |
 | `repository.py`                               | The `TransactionRepository` protocol the API depends on, and the in-memory store |
 | `sql_repository.py`                           | The SQL store (SQLite): customers, transactions, assessments and flags tables. Chosen with `STORAGE=sqlite` (default) or `memory`; both must return identical results |
 | `evaluate.py`                                 | The evaluation harness (`evaluate`, `sweep`): episode recall and false positives on seeded synthetic data |
@@ -108,8 +108,8 @@ uvicorn app.main:app --reload
 # Reproduce the detector's numbers (threshold sweep over five seeded datasets)
 python -m app.evaluate
 
-# Tests (pytest is a dev dependency, not in requirements.txt)
-pip install pytest && python -m pytest tests
+# Tests: requirements-dev.txt adds pytest and httpx (FastAPI's TestClient needs it)
+pip install -r requirements-dev.txt && python -m pytest tests
 ```
 
 A `GEMINI_API_KEY` in `backend/.env` is optional.

@@ -12,11 +12,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.detection import assess_all
-from app.generator import START_DATE, _legit_history, _txn
+from app.generator import _legit_history, _txn
 from app.models import Category, RiskAssessment, Transaction, UserProfile
 
 HISTORY_DAYS = 30
-DAY = START_DATE + timedelta(days=HISTORY_DAYS)  # the scenario day, after the history
+# Scenarios use fixed dates of their own, so they read the same on any day.
+HISTORY_START = datetime(2025, 1, 1)
+DAY = HISTORY_START + timedelta(days=HISTORY_DAYS)  # the scenario day, after the history
 
 ATLANTA = ("Atlanta", "GA", 33.7490, -84.3880)
 DENVER = ("Denver", "CO", 39.7392, -104.9903)
@@ -73,7 +75,7 @@ class Result:
 
 def run(customer: UserProfile, story: list[Transaction], seed: int = 7, rules=None) -> list[Result]:
     """Score ``story`` after 30 days of the customer's ordinary history."""
-    history = _legit_history(random.Random(seed), customer, HISTORY_DAYS, 2.5)
+    history = _legit_history(random.Random(seed), customer, HISTORY_DAYS, 2.5, HISTORY_START)
     everything = history + story
     for i, t in enumerate(everything):
         everything[i] = t.model_copy(update={"transaction_id": f"txn_{i:06d}"})

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import math
 import random
-from datetime import datetime, timedelta
-from typing import Callable
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Callable, Optional
 
 from .models import Category, Transaction, UserProfile
 
@@ -58,7 +58,15 @@ TYPICAL_CATEGORY_POOL: list[Category] = [
 
 CARD_TESTING_MERCHANTS = ["Online Donation Portal", "Digital Goods Store", "App Store Purchase", "Parking Meter Pay"]
 
-START_DATE = datetime(2025, 1, 1)
+def dataset_start(days: int, today: Optional[date] = None) -> datetime:
+    """Midnight on the first day of a ``days``-long dataset that ends yesterday.
+
+    ``today`` defaults to the current UTC date, so the demo's history is always
+    recent. Shifting the dates by whole days changes no score: every rule works
+    on time differences, hours of the day and amounts, never on the calendar date.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    return datetime.combine(today - timedelta(days=days), time())
 EARTH_RADIUS_MILES = 3958.8
 GEO_MIN_DISTANCE_MILES = 1000.0
 
@@ -154,13 +162,13 @@ def _legit_transaction(rng: random.Random, profile: UserProfile, day: datetime) 
 
 
 def _legit_history(
-    rng: random.Random, profile: UserProfile, days: int, txns_per_day: float
+    rng: random.Random, profile: UserProfile, days: int, txns_per_day: float, start: datetime
 ) -> list[Transaction]:
     base = int(txns_per_day)
     extra_prob = txns_per_day - base
     history: list[Transaction] = []
     for d in range(days):
-        day = START_DATE + timedelta(days=d)
+        day = start + timedelta(days=d)
         count = base + (1 if rng.random() < extra_prob else 0)
         history.extend(_legit_transaction(rng, profile, day) for _ in range(count))
     history.sort(key=lambda t: t.timestamp)
@@ -289,8 +297,13 @@ def generate_dataset(
     txns_per_user_per_day: float = 2.5,
     fraud_user_rate: float = 0.30,
     seed: int = 42,
+    today: Optional[date] = None,
 ) -> tuple[list[UserProfile], list[Transaction]]:
     """Generate user profiles and a time-ordered transaction stream.
+
+    The ``days`` of history end yesterday (``today`` defaults to the current UTC
+    date). The same seed gives the same customers, amounts and scores on any day;
+    only the dates move.
 
     A ``fraud_user_rate`` share of users each get exactly one injected fraud
     episode. Patterns are assigned round-robin over a seeded shuffle so all four
@@ -301,7 +314,8 @@ def generate_dataset(
 
     rng = random.Random(seed)
     profiles = [_make_profile(rng, i + 1) for i in range(n_users)]
-    histories = {p.user_id: _legit_history(rng, p, days, txns_per_user_per_day) for p in profiles}
+    start = dataset_start(days, today)
+    histories = {p.user_id: _legit_history(rng, p, days, txns_per_user_per_day, start) for p in profiles}
 
     fraud_users = rng.sample(profiles, round(n_users * fraud_user_rate))
     patterns = list(FRAUD_PATTERNS)
@@ -310,7 +324,7 @@ def generate_dataset(
     injected: list[Transaction] = []
     for i, profile in enumerate(fraud_users):
         # Keep the first third of the window as clean history before any episode.
-        day = START_DATE + timedelta(days=rng.randint(days // 3, days - 1))
+        day = start + timedelta(days=rng.randint(days // 3, days - 1))
         pattern = patterns[i % len(patterns)]
         injected.extend(pattern(rng, profile, day, histories[profile.user_id]))
 

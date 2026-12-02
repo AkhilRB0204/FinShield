@@ -16,7 +16,7 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Mapping, Optional
 
@@ -25,14 +25,14 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .ask import AskUnavailable
 from .ask import answer as answer_question
 from .detection import assess, category_label, compound_multiplier, transaction_subject
 from . import limits, llm
 from .explainer import Explanation, explain, indicator_label
-from .generator import CITIES
+from .generator import CITIES, haversine_miles
 from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
@@ -472,6 +472,16 @@ def _encodable(text: str) -> str:
 Text = Annotated[str, AfterValidator(_encodable)]
 
 
+# How far ahead of now a transaction's time may be. Allows for clock skew and
+# time zones, but not for a transaction that has not happened yet.
+MAX_FUTURE = timedelta(days=1)
+# A transaction placed in a city FinShield knows must have coordinates this close
+# to it, so an explanation never measures a city's distance from itself.
+KNOWN_CITY_RADIUS_MILES = 50.0
+KNOWN_CITIES = {(city.casefold(), state.casefold()): (lat, lon) for city, state, lat, lon in CITIES}
+MAX_AMOUNT = 1_000_000
+
+
 class AnalyzeRequest(BaseModel):
     """A transaction to score. ``is_fraud`` is deliberately absent and rejected.
 
@@ -480,13 +490,18 @@ class AnalyzeRequest(BaseModel):
     else would be meaningless.
 
     Timestamps are naive UTC. One sent with an offset ("Z", "-05:00") is converted
-    to UTC and the offset dropped; one without an offset is taken to be UTC.
+    to UTC and the offset dropped; one without an offset is taken to be UTC. A time
+    more than a day in the future is refused.
+
+    Coordinates may be left out for a city FinShield knows, and are then taken
+    from it. When they are given for a known city, they must be within
+    ``KNOWN_CITY_RADIUS_MILES`` of it.
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     user_id: Text = Field(max_length=64)
-    amount: float = Field(gt=0)
+    amount: float = Field(gt=0, le=MAX_AMOUNT)
     merchant: Text = Field(max_length=200)
     category: Category
     timestamp: datetime = Field(
@@ -498,21 +513,50 @@ class AnalyzeRequest(BaseModel):
     )
     city: Text = Field(max_length=100)
     state: Text = Field(max_length=100)
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
     transaction_id: Text = Field("unassigned", max_length=64)
+
+    @field_validator("merchant", "city", "state")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be empty")
+        return value
 
     @field_validator("timestamp")
     @classmethod
     def _naive_utc(cls, value: datetime) -> datetime:
         # Stored history is naive and read as UTC, so every incoming time is made
         # naive UTC here, at the boundary, before it is compared with that history.
-        if value.tzinfo is None:
-            return value
-        try:
-            return value.astimezone(timezone.utc).replace(tzinfo=None)
-        except OverflowError:  # e.g. 0001-01-01T00:00:00+05:00 falls before year 1 in UTC
-            raise ValueError("is out of range once converted to UTC") from None
+        if value.tzinfo is not None:
+            try:
+                value = value.astimezone(timezone.utc).replace(tzinfo=None)
+            except OverflowError:  # e.g. 0001-01-01T00:00:00+05:00 falls before year 1 in UTC
+                raise ValueError("is out of range once converted to UTC") from None
+        if value > datetime.now(timezone.utc).replace(tzinfo=None) + MAX_FUTURE:
+            raise ValueError("is more than a day in the future")
+        return value
+
+    @model_validator(mode="after")
+    def _coordinates_match_city(self) -> "AnalyzeRequest":
+        known = KNOWN_CITIES.get((self.city.casefold(), self.state.casefold()))
+        if self.latitude is None or self.longitude is None:
+            if self.latitude is not None or self.longitude is not None:
+                raise ValueError("give both latitude and longitude, or neither")
+            if known is None:
+                raise ValueError("give latitude and longitude, or a city FinShield knows")
+            self.latitude, self.longitude = known
+            return self
+        if known is not None:
+            distance = haversine_miles(known[0], known[1], self.latitude, self.longitude)
+            if distance > KNOWN_CITY_RADIUS_MILES:
+                raise ValueError(
+                    f"the coordinates are {distance:,.0f} miles from {self.city}, {self.state}; give "
+                    f"coordinates within {KNOWN_CITY_RADIUS_MILES:g} miles of it, or leave them out"
+                )
+        return self
 
 
 class AskRequest(BaseModel):
@@ -716,10 +760,9 @@ def get_transaction(
 
 
 _ASK_UNAVAILABLE = {
-    "no_api_key": (
-        "Questions need a language model, and none is configured. "
-        "Set GEMINI_API_KEY on the server."
-    ),
+    # Visitors see only that questions are unavailable; the configuration detail
+    # is logged for the operator (see ``ask``).
+    "no_api_key": "Questions are temporarily unavailable.",
     "model_unavailable": "The question could not be answered because the language model could not be reached.",
     "model_rejected": (
         "The answer was withheld because its wording did not meet FinShield's rules. "
@@ -755,6 +798,11 @@ def ask(
         result = answer_question(request.question, repo)
     except AskUnavailable as err:
         reason = str(err)
+        if reason == "no_api_key":
+            logger.warning(
+                "Question refused: no language model is configured (LLM_PROVIDER=%s). Set GEMINI_API_KEY.",
+                llm.provider(),
+            )
         raise HTTPException(status_code=503, detail=_ASK_UNAVAILABLE.get(reason, _ASK_UNAVAILABLE["model_unavailable"]))
 
     transactions = []
