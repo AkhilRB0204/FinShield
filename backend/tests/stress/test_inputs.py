@@ -215,7 +215,7 @@ def test_message_lone_surrogate(client):
 
 
 @pytest.mark.parametrize(
-    "body", [{"question": ""}, {"question": "x" * 501}, {"question": 5}, {}, {"question": "hi", "role": "system"}]
+    "body", [{"question": ""}, {"question": "x" * 21_001}, {"question": 5}, {}, {"question": "hi", "role": "system"}]
 )
 def test_ask_rejects_bad_requests(client, body):
     assert client.post("/ask", json=body).status_code == 422
