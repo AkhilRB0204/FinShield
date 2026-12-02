@@ -50,6 +50,22 @@ def _z_score(txn: Transaction, profile: UserProfile) -> Optional[float]:
     return (txn.amount - profile.avg_amount) / profile.std_amount
 
 
+def _on_curve(points: list[list[float]], x: float) -> float:
+    """Severity at ``x`` on a registry curve of [x, severity] points: linear
+    between points, flat before the first and after the last."""
+    if x <= points[0][0]:
+        return points[0][1]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return points[-1][1]
+
+
+def _days(value: float) -> str:
+    """A day count for display, without a trailing ".0"."""
+    return f"{round(value, 1):g}"
+
+
 # --- Explanation subject -------------------------------------------------------
 
 TRANSACTION_ACTIONS: dict[RiskLevel, str] = {
@@ -89,17 +105,29 @@ def rule_amount_anomaly(
     cfg = rules["amount_anomaly"]
     p = cfg.params
     z = _z_score(txn, profile)
-    if z is None or z < p["z_threshold"]:
+    above_average = z is not None and z >= p["z_threshold"]
+
+    largest = max(t.amount for t in prior) if len(prior) >= p["min_history"] else None
+    multiple = txn.amount / largest if largest else None
+    beyond_largest = multiple is not None and multiple >= p["max_multiple"]
+    if not above_average and not beyond_largest:
         return None
-    severity = min(1.0, (z - p["z_threshold"]) / p["severity_ramp"] + p["base_severity"])
-    return _flag(
-        "amount_anomaly",
-        cfg,
-        severity,
-        f"The amount of {_money(txn.amount)} is {z:.2f} standard deviations above this customer's "
-        f"average of {_money(profile.avg_amount)} (standard deviation {_money(profile.std_amount)}), "
-        f"at or above the threshold of {p['z_threshold']:g}.",
-    )
+
+    sentences = []
+    if above_average:
+        sentences.append(
+            f"The amount of {_money(txn.amount)} is {z:.2f} standard deviations above this customer's "
+            f"average of {_money(profile.avg_amount)} (standard deviation {_money(profile.std_amount)}), "
+            f"at or above the threshold of {p['z_threshold']:g}."
+        )
+    if beyond_largest:
+        sentences.append(
+            f"{'It' if above_average else f'The amount of {_money(txn.amount)}'} is {multiple:.1f} times "
+            f"the largest amount this customer has spent before ({_money(largest)}), at or above "
+            f"{p['max_multiple']:g} times."
+        )
+    severity = 1.0 if beyond_largest else _on_curve(p["severity_curve"], z)
+    return _flag("amount_anomaly", cfg, severity, " ".join(sentences))
 
 
 def rule_micro_amount(
@@ -252,6 +280,70 @@ def rule_round_amount(
     return None
 
 
+def rule_daily_spend_spike(
+    txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
+) -> Optional[FraudFlag]:
+    """The trailing window's total against the customer's usual day. Catches slow
+    drains where every purchase is unremarkable on its own."""
+    cfg = rules["daily_spend_spike"]
+    p = cfg.params
+    if not prior:
+        return None
+    window_start = txn.timestamp - timedelta(hours=p["window_hours"])
+    history_days = (window_start - prior[0].timestamp).total_seconds() / 86_400
+    days = min(p["baseline_days"], history_days)
+    if days < p["min_baseline_days"]:
+        return None
+    baseline_start = window_start - timedelta(days=days)
+    usual_day = sum(t.amount for t in prior if baseline_start <= t.timestamp < window_start) / days
+    if usual_day <= 0:
+        return None
+
+    in_window = [t for t in prior if t.timestamp >= window_start]
+    window_total = txn.amount + sum(t.amount for t in in_window)
+    ratio = window_total / usual_day
+    if ratio < p["ratio_threshold"] or window_total - usual_day < p["min_excess"]:
+        return None
+    if max([txn.amount] + [t.amount for t in in_window]) > p["max_single_share"] * window_total:
+        return None
+    count = len(in_window) + 1
+    noun = "transaction" if count == 1 else "transactions"
+    return _flag(
+        "daily_spend_spike",
+        cfg,
+        _on_curve(p["severity_curve"], ratio),
+        f"{_money(window_total)} was spent across {count} {noun} in the {p['window_hours']:g} hours up to and "
+        f"including this one, {ratio:.1f} times this customer's usual daily spend of {_money(usual_day)} "
+        f"(averaged over the previous {_days(days)} days).",
+    )
+
+
+def rule_new_category_burst(
+    txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
+) -> Optional[FraudFlag]:
+    """Several purchases outside the customer's usual categories in a short time,
+    the shape of an account takeover at ordinary amounts."""
+    cfg = rules["new_category_burst"]
+    p = cfg.params
+    usual = set(profile.typical_categories)
+    if txn.category in usual:
+        return None
+    window_start = txn.timestamp - timedelta(hours=p["window_hours"])
+    outside = [t for t in prior if t.timestamp >= window_start and t.category not in usual] + [txn]
+    if len(outside) < p["min_count"]:
+        return None
+    labels = list(dict.fromkeys(category_label(t.category) for t in outside))
+    severity = min(1.0, p["base_severity"] + p["severity_step"] * (len(outside) - p["min_count"]))
+    return _flag(
+        "new_category_burst",
+        cfg,
+        severity,
+        f"{len(outside)} transactions within {p['window_hours']:g} hours, including this one, were in "
+        f"categories this customer does not usually buy in ({', '.join(labels)}), at or above the "
+        f"threshold of {p['min_count']:g}.",
+    )
+
+
 RULE_FUNCTIONS: dict[str, Rule] = {
     "amount_anomaly": rule_amount_anomaly,
     "micro_amount": rule_micro_amount,
@@ -260,6 +352,8 @@ RULE_FUNCTIONS: dict[str, Rule] = {
     "category_mismatch": rule_category_mismatch,
     "geographic_anomaly": rule_geographic_anomaly,
     "round_amount": rule_round_amount,
+    "daily_spend_spike": rule_daily_spend_spike,
+    "new_category_burst": rule_new_category_burst,
 }
 
 

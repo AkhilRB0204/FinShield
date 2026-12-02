@@ -47,21 +47,29 @@ MICRO_AMOUNT_CEILING = 12.0
 
 # --- Registry --------------------------------------------------------------------
 
-# The weights deliberately sum above 100 (160.0 in total). A transaction tripping
+# The weights deliberately sum above 100 (235.0 in total). A transaction tripping
 # every rule saturates and is clamped to MAX_SCORE rather than landing at some
 # arbitrary point below it.
+#
+# A "curve" param is a list of [x, severity] points: severity is interpolated
+# linearly between them and held flat beyond the first and last.
 RULES: dict[str, RuleConfig] = {
     "amount_anomaly": RuleConfig(
-        weight=30.0,
+        # Weighted so that an extreme amount alone reaches 50 points (high risk),
+        # while ordinary anomalies (3 to 9 standard deviations) still score 10 to 30.
+        weight=50.0,
         label="Amount anomaly",
         description=(
-            "An amount far above this customer's usual spending, measured in standard deviations from their average."
+            "An amount far above this customer's usual spending, measured in standard deviations from their "
+            "average or against the largest amount they have spent before."
         ),
         params={
             "z_threshold": 3.0,
-            # severity = min(1.0, (z - z_threshold) / severity_ramp + base_severity)
-            "severity_ramp": 9.0,
-            "base_severity": 0.35,
+            "severity_curve": [[3.0, 0.2], [9.0, 0.6], [20.0, 1.0]],
+            # Full severity also when the amount is at least this many times the
+            # customer's largest earlier transaction, once they have enough history.
+            "max_multiple": 10.0,
+            "min_history": 10,
         },
     ),
     "micro_amount": RuleConfig(
@@ -141,9 +149,47 @@ RULES: dict[str, RuleConfig] = {
             "An amount that is an exact multiple of a round figure, such as 50, 100 or 500 dollars."
         ),
         params={
-            "min_amount": 50.0,
+            # Below this, round amounts are everyday purchases, not a signal.
+            "min_amount": 100.0,
             # [multiple, severity], checked in order; the first exact multiple wins.
             "tiers": [[500, 1.0], [100, 0.7], [50, 0.4]],
+        },
+    ),
+    "daily_spend_spike": RuleConfig(
+        weight=25.0,
+        label="Daily spend spike",
+        description=(
+            "Far more spent in the last 24 hours than this customer usually spends in a day, even when each "
+            "purchase looks ordinary on its own."
+        ),
+        params={
+            "window_hours": 24,
+            # The usual day is the average daily total over this many days before the window.
+            "baseline_days": 30,
+            "min_baseline_days": 7,
+            # Fires when the window total is at least ratio_threshold times the usual
+            # day and at least min_excess dollars above it.
+            "ratio_threshold": 2.5,
+            "min_excess": 100.0,
+            # A drain is many ordinary purchases. When one transaction is more than
+            # this share of the window's total, the spike is that one purchase,
+            # which amount anomaly already scores.
+            "max_single_share": 0.5,
+            "severity_curve": [[2.5, 0.4], [6.0, 1.0]],
+        },
+    ),
+    "new_category_burst": RuleConfig(
+        weight=30.0,
+        label="New category burst",
+        description=(
+            "Several purchases in categories this customer does not usually buy in, close together in time."
+        ),
+        params={
+            "window_hours": 6,
+            "min_count": 2,
+            # severity = min(1.0, base_severity + severity_step * (count - min_count))
+            "base_severity": 0.5,
+            "severity_step": 0.25,
         },
     ),
 }
