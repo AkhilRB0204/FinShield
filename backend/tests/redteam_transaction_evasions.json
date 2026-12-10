@@ -1,0 +1,97 @@
+{
+  "label": "Synthetic test data",
+  "about": "Transaction evasions found by the red team (python -m app.redteam --target transactions). Each is expected to evade until a rule change catches it.",
+  "seed": 42,
+  "cases": [
+    {
+      "id": "large_purchase-all_combined",
+      "dataset_seed": 43,
+      "user_id": "user_018",
+      "tactic": "all_combined",
+      "seed": 42,
+      "original_total": 1744.59,
+      "stolen": 1744.59,
+      "reason": "All tactics combined on a large purchase episode evades detection: $1,744.59 across 7 transactions, highest score 0 (review threshold 30). Suggested fix: It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "id": "card_testing-spread_out",
+      "dataset_seed": 44,
+      "user_id": "user_017",
+      "tactic": "spread_out",
+      "seed": 42,
+      "original_total": 21.53,
+      "stolen": 21.53,
+      "reason": "Spread beyond velocity window on a card testing episode evades detection: $21.53 across 4 transactions, highest score 16.2 (review threshold 30). Suggested fix: It no longer triggered Velocity. Add a second, longer velocity window (for example, several purchases within 3 hours) alongside the 30-minute one."
+    },
+    {
+      "id": "card_testing-blend_in",
+      "dataset_seed": 46,
+      "user_id": "user_024",
+      "tactic": "blend_in",
+      "seed": 42,
+      "original_total": 38.6,
+      "stolen": 38.6,
+      "reason": "Usual hours and categories on a card testing episode evades detection: $38.60 across 4 transactions, highest score 18.75 (review threshold 30). Suggested fix: It no longer triggered Category mismatch, New category burst and Unusual hour. Ordinary hours and categories leave only spend-based signals; weigh a first purchase at a merchant never used before."
+    },
+    {
+      "id": "card_testing-spread_days",
+      "dataset_seed": 46,
+      "user_id": "user_024",
+      "tactic": "spread_days",
+      "seed": 42,
+      "original_total": 38.6,
+      "stolen": 38.6,
+      "reason": "Spread across days on a card testing episode evades detection: $38.60 across 4 transactions, highest score 24.2 (review threshold 30). Suggested fix: It no longer triggered New category burst and Velocity. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+    },
+    {
+      "id": "card_testing-all_combined",
+      "dataset_seed": 45,
+      "user_id": "user_020",
+      "tactic": "all_combined",
+      "seed": 42,
+      "original_total": 42.26,
+      "stolen": 42.26,
+      "reason": "All tactics combined on a card testing episode evades detection: $42.26 across 5 transactions, highest score 22 (review threshold 30). Suggested fix: It no longer triggered Category mismatch, New category burst, Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "id": "geographic-stay_local",
+      "dataset_seed": 42,
+      "user_id": "user_023",
+      "tactic": "stay_local",
+      "seed": 42,
+      "original_total": 209.71,
+      "stolen": 209.71,
+      "reason": "Stay within plausible distance on a distant location episode evades detection: $209.71 across 1 transaction, highest score 27.3 (review threshold 30). Suggested fix: It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
+    },
+    {
+      "id": "geographic-spread_days",
+      "dataset_seed": 45,
+      "user_id": "user_011",
+      "tactic": "spread_days",
+      "seed": 42,
+      "original_total": 1433.13,
+      "stolen": 1433.13,
+      "reason": "Spread across days on a distant location episode evades detection: $1,433.13 across 3 transactions, highest score 24.1 (review threshold 30). Suggested fix: It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+    },
+    {
+      "id": "geographic-all_combined",
+      "dataset_seed": 45,
+      "user_id": "user_011",
+      "tactic": "all_combined",
+      "seed": 42,
+      "original_total": 1433.13,
+      "stolen": 1433.13,
+      "reason": "All tactics combined on a distant location episode evades detection: $1,433.13 across 6 transactions, highest score 0 (review threshold 30). Suggested fix: It no longer triggered Amount anomaly, Category mismatch and Daily spend spike. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "id": "gift_card_run-all_combined",
+      "dataset_seed": 44,
+      "user_id": "user_008",
+      "tactic": "all_combined",
+      "seed": 42,
+      "original_total": 1450.0,
+      "stolen": 1450.0,
+      "reason": "All tactics combined on a gift card run episode evades detection: $1,450.00 across 24 transactions, highest score 0 (review threshold 30). Suggested fix: It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst and Round amount. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    }
+  ]
+}
