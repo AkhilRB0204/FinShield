@@ -10,6 +10,10 @@ Scoring is shared with the transaction engine (``scoring.py``), so the compound
 multiplier and the maximum score are the ones in ``rules.py``. Phrases are
 matched case-insensitively as whole words; a space matches any run of
 whitespace.
+
+Before any rule reads a message, parsing removes ``ZERO_WIDTH_CHARACTERS`` and
+turns ``HOMOGLYPHS`` into the Latin letters they imitate inside words that mix
+the two alphabets, so phrases and brand names match however they are disguised.
 """
 
 from __future__ import annotations
@@ -36,9 +40,43 @@ IMPERSONATED_BRANDS = [
     "dropbox",
     "fedex",
     "coinbase",
+    # Toll and postal services, the usual subjects of toll and delivery text scams.
+    # "ups" is left out: as a whole domain part it also appears in "sign-ups" and "start-ups".
+    "usps",
+    "dhl",
+    "royalmail",
+    "ezpass",
+    "sunpass",
+    "fastrak",
 ]
 
-# The weights sum to 125.0, above the 100-point maximum, as in the transaction
+# Invisible characters inserted to break up words ("pay​pal") so that filters
+# miss them. Removed before matching; see the "disguised_text" rule.
+ZERO_WIDTH_CHARACTERS = ["​", "‌", "‍", "⁠", "﻿"]
+
+# Cyrillic letters that look like Latin ones, and the Latin letter each imitates.
+# Applied only inside words that also contain Latin letters, so text written in
+# Cyrillic is left as it is.
+HOMOGLYPHS = {
+    "а": "a",  # а
+    "е": "e",  # е
+    "о": "o",  # о
+    "р": "p",  # р
+    "с": "c",  # с
+    "х": "x",  # х
+    "у": "y",  # у
+    "і": "i",  # і
+    "А": "A",  # А
+    "Е": "E",  # Е
+    "О": "O",  # О
+    "Р": "P",  # Р
+    "С": "C",  # С
+}
+
+# The currencies the crypto rule recognizes.
+_CRYPTO_ASSETS = ["bitcoin", "btc", "usdt", "tether", "ethereum", "eth", "crypto", "cryptocurrency"]
+
+# The weights sum to 180.0, above the 100-point maximum, as in the transaction
 # registry: a message tripping every rule saturates rather than landing short.
 MESSAGE_RULES: dict[str, RuleConfig] = {
     "urgency": RuleConfig(
@@ -129,7 +167,9 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         "payment details",
                         "send payment",
                         "make a payment",
-                        "bitcoin",
+                        # A changed account is the scam-pattern rule's, which needs pressure
+                        # alongside it. Cryptocurrency is the "crypto_request" rule's: a mention of
+                        # Bitcoin is not a request for payment in it.
                     ],
                 },
             ],
@@ -164,8 +204,17 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "rb.gy",
             ],
             "brands": IMPERSONATED_BRANDS,
-            # Character swaps used to imitate a name, undone before comparing.
-            "substitutions": {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"},
+            # Character swaps used to imitate a name, undone before comparing. Domains are
+            # lower-cased first, so only the lower-case look-alike letters can occur.
+            "substitutions": {
+                **{c: latin for c, latin in HOMOGLYPHS.items() if c.islower()},
+                "0": "o",
+                "1": "l",
+                "3": "e",
+                "5": "s",
+                "rn": "m",
+                "vv": "w",
+            },
             # At most this many findings are described; the severity counts them all.
             "max_details": 3,
         },
@@ -224,11 +273,17 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
         label="Known scam pattern",
         description=(
             "The structure of a known scam: an invoice with changed bank details, an executive "
-            "asking for an urgent wire, or an account-suspension notice asking the reader to act."
+            "asking for an urgent wire, an account-suspension notice asking the reader to act, "
+            "an unpaid toll or failed delivery asking for payment or a click, or a change of "
+            "bank account pressed with urgency or a refusal to talk by phone."
         ),
         params={
             "severity": 1.0,
             # A structure matches when every group has at least one phrase in the message.
+            # A structure with "link_satisfies_group" also counts a link in the message as
+            # a match for that group (counted from 0), unless the link opens one of
+            # "brands"' own sites.
+            "brands": IMPERSONATED_BRANDS,
             "structures": [
                 {
                     "name": "an invoice redirect",
@@ -291,7 +346,178 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         ],
                     ],
                 },
+                {
+                    "name": "a toll or delivery payment demand",
+                    "link_satisfies_group": 1,
+                    "groups": [
+                        [
+                            "unpaid toll",
+                            "unpaid tolls",
+                            "outstanding toll",
+                            "outstanding tolls",
+                            "toll balance",
+                            "toll violation",
+                            "toll charges",
+                            "e-zpass",
+                            "ezpass",
+                            "sunpass",
+                            "fastrak",
+                            "package could not be delivered",
+                            "parcel could not be delivered",
+                            "shipment could not be delivered",
+                            "unable to deliver your package",
+                            "delivery attempt failed",
+                            "redelivery fee",
+                            "redelivery charge",
+                        ],
+                        [
+                            "pay now",
+                            "pay the",
+                            "pay your",
+                            "pay a",
+                            "pay online",
+                            "make a payment",
+                            "submit payment",
+                            "complete payment",
+                            "payment required",
+                            "payment is required",
+                            "settle",
+                            "late fee",
+                            "late fees",
+                            "penalty",
+                            "redelivery fee",
+                            "redelivery charge",
+                            "card number",
+                            "card details",
+                        ],
+                    ],
+                },
+                {
+                    "name": "a change of bank account under pressure",
+                    "groups": [
+                        [
+                            "changed our bank",
+                            "changed our banking",
+                            "new bank account",
+                            "new bank details",
+                            "new banking details",
+                            "updated bank details",
+                            "updated banking details",
+                            "updated bank account",
+                            "new account for payment",
+                            "new account for payments",
+                            "wire to the new account",
+                            "transfer to the new account",
+                            "pay into the new account",
+                            "bank details have changed",
+                            "banking details have changed",
+                            "bank account has changed",
+                        ],
+                        [
+                            "don't call",
+                            "do not call",
+                            "email only",
+                            "only by email",
+                            "only via email",
+                            "can't take calls",
+                            "cannot take calls",
+                            "unable to take calls",
+                            "keep this confidential",
+                            "urgent",
+                            "urgently",
+                            "immediately",
+                            "asap",
+                            "as soon as possible",
+                            "right away",
+                            "by end of day",
+                        ],
+                    ],
+                },
             ],
+        },
+    ),
+    "crypto_request": RuleConfig(
+        weight=35.0,
+        label="Cryptocurrency request",
+        description=(
+            "A request to pay or verify with cryptocurrency, a crypto ATM or a wallet address, "
+            "or a promise of guaranteed or doubled returns."
+        ),
+        params={
+            "severities": {
+                "payment_request": 1.0,
+                "wallet_address": 1.0,
+                # A returns promise counts fully only alongside a cryptocurrency mention;
+                # alone it may be an ordinary savings advertisement.
+                "promise_with_crypto": 1.0,
+                "promise_alone": 0.6,
+            },
+            "assets": _CRYPTO_ASSETS,
+            # A payment request is one of these verbs followed, within "max_gap" words
+            # that are all "connector_words" or amounts ("$500", "0.05"), by an asset:
+            # "pay the fee in bitcoin", "send 0.05 BTC", "verify your account with USDT".
+            "verbs": ["send", "pay", "deposit", "transfer", "verify"],
+            "connector_words": [
+                "the", "this", "that", "a", "an", "your", "my", "me", "us", "it", "them",
+                "fee", "fine", "amount", "balance", "payment", "deposit", "small",
+                "account", "identity", "wallet",
+                "in", "with", "via", "using", "through", "as", "of", "worth",
+                "usd", "dollars",
+            ],
+            "max_gap": 5,
+            # Requests that need no verb.
+            "request_phrases": [
+                "crypto atm",
+                "bitcoin atm",
+                "btc atm",
+                "cryptocurrency atm",
+                "coin atm",
+                "verify your wallet",
+                "validate your wallet",
+                "connect your wallet",
+                "sync your wallet",
+                "wallet verification",
+                "to this wallet",
+                "to the wallet address",
+                "to the following wallet",
+                "wallet address below",
+            ],
+            # Regular expressions, matched case-sensitively (Bitcoin's legacy format is).
+            "wallet_patterns": [
+                {"name": "a Bitcoin wallet address", "pattern": r"\bbc1[ac-hj-np-z02-9]{39,59}\b"},
+                {"name": "a Bitcoin wallet address", "pattern": r"\b[13][a-km-zA-HJ-NP-Z1-9]{25,34}\b"},
+                {"name": "an Ethereum wallet address", "pattern": r"\b0x[0-9a-fA-F]{40}\b"},
+            ],
+            "promise_phrases": [
+                "guaranteed returns",
+                "guaranteed return",
+                "guaranteed profit",
+                "guaranteed profits",
+                "guaranteed daily profit",
+                "risk-free returns",
+                "risk-free profit",
+                "double your crypto",
+                "double your bitcoin",
+                "double your money",
+                "double your investment",
+                "triple your investment",
+            ],
+        },
+    ),
+    "disguised_text": RuleConfig(
+        weight=20.0,
+        label="Disguised text",
+        description=(
+            "Invisible characters inside words, or words that mix in look-alike letters from "
+            "another alphabet, which are used to slip words past filters."
+        ),
+        params={
+            "severities": {
+                "zero_width": 1.0,
+                "mixed_alphabet": 1.0,
+            },
+            # At most this many disguised words are quoted.
+            "max_details": 3,
         },
     ),
 }

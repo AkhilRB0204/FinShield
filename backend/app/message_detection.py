@@ -23,7 +23,7 @@ from functools import lru_cache
 from typing import Callable, Mapping, Optional
 from urllib.parse import urlsplit
 
-from .message_rules import MESSAGE_RULES, REVIEW_THRESHOLD
+from .message_rules import HOMOGLYPHS, MESSAGE_RULES, REVIEW_THRESHOLD, ZERO_WIDTH_CHARACTERS
 from .models import ExplanationSubject, FraudFlag, RiskAssessment, RiskLevel
 from .rules import RuleConfig
 from .scoring import assessment_from_flags
@@ -52,6 +52,11 @@ class ParsedMessage:
     subject: str
     body: str
     links: tuple[Link, ...]
+    # Words that had zero-width characters inside them, as they read once those are removed.
+    zero_width_words: tuple[str, ...] = ()
+    # Words that mixed Latin letters with look-alikes from another alphabet, as they read
+    # once those are turned into the Latin letters they imitate.
+    mixed_alphabet_words: tuple[str, ...] = ()
 
     @property
     def content(self) -> str:
@@ -71,13 +76,56 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _ADDRESS_TEXT_RE = re.compile(r"^\s*(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?\s*$", re.IGNORECASE)
 _IPV4_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
 
+_ZERO_WIDTH_TABLE = {ord(c): None for c in ZERO_WIDTH_CHARACTERS}
+_ZERO_WIDTH_CLASS = "[" + "".join(ZERO_WIDTH_CHARACTERS) + "]"
+# A zero-width character between two Latin letters or digits breaks up a word. Elsewhere,
+# such as between the parts of an emoji or in scripts that use them, it is ordinary.
+_ZERO_WIDTH_IN_WORD_RE = re.compile(rf"[A-Za-z0-9]{_ZERO_WIDTH_CLASS}+[A-Za-z0-9]")
+_HOMOGLYPH_TABLE = {ord(c): latin for c, latin in HOMOGLYPHS.items()}
+_WORD_RE = re.compile(r"\w+")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+
+
+def _dedupe(items: list[str]) -> tuple[str, ...]:
+    """Non-empty items in order of first appearance, ignoring case when comparing."""
+    first: dict[str, str] = {}
+    for item in items:
+        if item:
+            first.setdefault(item.lower(), item)
+    return tuple(first.values())
+
+
+def _zero_width_words(text: str) -> tuple[str, ...]:
+    words = [
+        re.sub(r"^\W+|\W+$", "", token.translate(_ZERO_WIDTH_TABLE))
+        for token in text.split()
+        if _ZERO_WIDTH_IN_WORD_RE.search(token)
+    ]
+    return _dedupe(words)
+
+
+def _is_mixed(word: str) -> bool:
+    return bool(_LATIN_RE.search(word)) and any(c in HOMOGLYPHS for c in word)
+
+
+def _unmix(text: str) -> str:
+    """Turn look-alike letters into Latin ones inside words that mix the two alphabets."""
+    return _WORD_RE.sub(lambda m: m.group(0).translate(_HOMOGLYPH_TABLE) if _is_mixed(m.group(0)) else m.group(0), text)
+
 
 def _host(url: str) -> str:
     target = url if re.match(r"^[a-z][a-z0-9+.-]*://", url, re.IGNORECASE) else f"http://{url}"
     try:
-        return (urlsplit(target).hostname or "").lower().rstrip(".")
+        host = (urlsplit(target).hostname or "").lower().rstrip(".")
     except ValueError:
         return ""
+    if "xn--" in host:
+        # Internationalized names arrive encoded ("xn--pypal-4ve.com"); compare what they show.
+        try:
+            host = host.encode("ascii").decode("idna")
+        except UnicodeError:
+            pass
+    return host
 
 
 def _links(text: str) -> tuple[Link, ...]:
@@ -111,7 +159,13 @@ def parse_message(text: str) -> ParsedMessage:
     Only known header names count (From, Reply-To, To, Cc, Subject, Date and
     Sender, in any case). Headers are optional: the body starts at the first line
     that is not one of them, so text that opens with anything else is all body.
+
+    Zero-width characters are removed first. Look-alike letters are then turned
+    into Latin ones in the sender name, subject and body, but not in links or
+    addresses, where the suspicious-link rule needs to see them as written.
     """
+    zero_width_words = _zero_width_words(text)
+    text = text.translate(_ZERO_WIDTH_TABLE)
     headers: dict[str, str] = {}
     lines = text.strip("\n").splitlines()
     i = 0
@@ -127,13 +181,16 @@ def parse_message(text: str) -> ParsedMessage:
 
     sender_name, sender_address = parseaddr(headers.get("from", ""))
     _, reply_to = parseaddr(headers.get("reply-to", ""))
+    mixed = [m.group(0).translate(_HOMOGLYPH_TABLE) for m in _WORD_RE.finditer(text) if _is_mixed(m.group(0))]
     return ParsedMessage(
-        sender_name=sender_name.strip(),
+        sender_name=_unmix(sender_name.strip()),
         sender_address=sender_address.strip().lower(),
         reply_to=reply_to.strip().lower(),
-        subject=headers.get("subject", ""),
-        body=body,
+        subject=_unmix(headers.get("subject", "")),
+        body=_unmix(body),
         links=_links(text),
+        zero_width_words=zero_width_words,
+        mixed_alphabet_words=_dedupe(mixed),
     )
 
 
@@ -168,11 +225,14 @@ def _find(text: str, phrases: list[str]) -> list[str]:
     return found
 
 
+def _join(items: list[str]) -> str:
+    if len(items) <= 2:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + f" and {items[-1]}"
+
+
 def _quote_list(items: list[str]) -> str:
-    quoted = [f'"{item}"' for item in items]
-    if len(quoted) <= 2:
-        return " and ".join(quoted)
-    return ", ".join(quoted[:-1]) + f" and {quoted[-1]}"
+    return _join([f'"{item}"' for item in items])
 
 
 def _domain(address: str) -> str:
@@ -204,15 +264,19 @@ def _imitated_brand(host: str, p: Mapping) -> Optional[str]:
 
     A brand counts when it is a whole hyphen-separated part of the site name
     ("paypa1-secure.com") or a whole subdomain label ("paypal.com.verify.net"),
-    after undoing character swaps. Names that merely start with a brand
-    ("microsoftonline.com", "amazonaws.com") are left alone.
+    after undoing character swaps and look-alike letters. Neighbouring parts are
+    also read joined, so "e-zpass-pay.com" imitates "ezpass" and
+    "wells-fargo-login.com" imitates "wellsfargo". Names that merely start with a
+    brand ("microsoftonline.com", "amazonaws.com") are left alone.
     """
     registrable = _registrable(host)
     site = registrable.split(".")[0]
     if site in p["brands"]:
         return None
     subdomains = host[: -len(registrable)].rstrip(".").split(".") if host != registrable else []
-    candidates = [*re.split(r"[-_]", site), *subdomains]
+    parts = [part for part in re.split(r"[-_]", site) if part]
+    joined = ["".join(parts[i:j]) for i in range(len(parts)) for j in range(i + 2, len(parts) + 1)]
+    candidates = [*parts, *joined, *subdomains]
     normalized = {_normalize(label, p["substitutions"]) for label in candidates if label}
     for brand in p["brands"]:
         if brand in normalized:
@@ -277,9 +341,14 @@ def rule_suspicious_link(text: str, rules: Registry = MESSAGE_RULES) -> Optional
                 f'The link "{link.url}" uses the URL shortener "{link.host}", which hides where it leads.',
             ))
         elif (brand := _imitated_brand(link.host, p)) is not None:
+            other_alphabet = (
+                " It is written with look-alike letters from another alphabet."
+                if any(ord(c) > 127 for c in link.host)
+                else ""
+            )
             findings.append((
                 severities["lookalike_domain"],
-                f'The link domain "{link.host}" imitates the name "{brand}" but is not its website.',
+                f'The link domain "{link.host}" imitates the name "{brand}" but is not its website.{other_alphabet}',
             ))
 
     if not findings:
@@ -325,16 +394,119 @@ def rule_sender_anomaly(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
 
 def rule_scam_structure(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["scam_structure"]
-    content = parse_message(text).content
+    message = parse_message(text)
+    content = message.content
+    # Links that can stand in for a group: any link except to a listed brand's own site.
+    outside_links = [
+        link for link in message.links
+        if _registrable(link.host).split(".")[0] not in cfg.params.get("brands", [])
+    ]
     sentences = []
     for structure in cfg.params["structures"]:
-        evidence = [_find(content, group) for group in structure["groups"]]
+        link_group = structure.get("link_satisfies_group")
+        evidence: list[Optional[str]] = []
+        for i, group in enumerate(structure["groups"]):
+            found = _find(content, group)
+            if found:
+                evidence.append(f'"{found[0]}"')
+            elif i == link_group and outside_links:
+                evidence.append(f'a link to "{outside_links[0].host}"')
+            else:
+                evidence.append(None)
         if all(evidence):
-            quoted = _quote_list([found[0] for found in evidence])
-            sentences.append(f"The message follows the pattern of {structure['name']}, combining {quoted}.")
+            sentences.append(f"The message follows the pattern of {structure['name']}, combining {_join(evidence)}.")
     if not sentences:
         return None
     return _flag("scam_structure", cfg, cfg.params["severity"], " ".join(sentences))
+
+
+@lru_cache(maxsize=32)
+def _crypto_payment_re(verbs: tuple[str, ...], connectors: tuple[str, ...], assets: tuple[str, ...], max_gap: int) -> re.Pattern[str]:
+    def alternation(words: tuple[str, ...]) -> str:
+        return "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+
+    amount = r"[$€£]?\d[\d,.]*"
+    return re.compile(
+        rf"(?<!\w)(?:{alternation(verbs)})(?:\s+(?:(?:{alternation(connectors)})(?!\w)|{amount})){{0,{max_gap}}}"
+        rf"\s+(?:{alternation(assets)})(?!\w)",
+        re.IGNORECASE,
+    )
+
+
+def _short_address(address: str) -> str:
+    return address if len(address) <= 16 else f"{address[:8]}…{address[-6:]}"
+
+
+def rule_crypto_request(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
+    cfg = rules["crypto_request"]
+    p = cfg.params
+    severities = p["severities"]
+    content = parse_message(text).content
+
+    payment_re = _crypto_payment_re(tuple(p["verbs"]), tuple(p["connector_words"]), tuple(p["assets"]), p["max_gap"])
+    requests = list(_dedupe([
+        *_find(content, p["request_phrases"]),
+        *(" ".join(m.group(0).split()) for m in payment_re.finditer(content)),
+    ]))
+    wallets = list(_dedupe([
+        f'{wallet["name"]} ("{_short_address(m.group(0))}")'
+        for wallet in p["wallet_patterns"]
+        for m in re.finditer(wallet["pattern"], content)
+    ]))
+    promises = _find(content, p["promise_phrases"])
+
+    findings: list[tuple[float, str]] = []
+    if requests:
+        findings.append((
+            severities["payment_request"],
+            f"The message asks for payment or verification in cryptocurrency: {_quote_list(requests)}.",
+        ))
+    if wallets:
+        findings.append((severities["wallet_address"], f"The message includes {_join(wallets)}."))
+    if promises:
+        crypto_context = bool(requests or wallets or _find(content, p["assets"]))
+        findings.append((
+            severities["promise_with_crypto" if crypto_context else "promise_alone"],
+            f"The message promises {_quote_list(promises)}"
+            + (" in connection with cryptocurrency." if crypto_context else "."),
+        ))
+    if not findings:
+        return None
+    return _flag(
+        "crypto_request",
+        cfg,
+        max(severity for severity, _ in findings),
+        " ".join(sentence for _, sentence in findings),
+    )
+
+
+def rule_disguised_text(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
+    cfg = rules["disguised_text"]
+    p = cfg.params
+    message = parse_message(text)
+    limit = p["max_details"]
+
+    findings: list[tuple[float, str]] = []
+    if message.zero_width_words:
+        findings.append((
+            p["severities"]["zero_width"],
+            f"The message hides invisible characters inside {_quote_list(list(message.zero_width_words[:limit]))}, "
+            "which can stop filters from recognizing those words.",
+        ))
+    if message.mixed_alphabet_words:
+        findings.append((
+            p["severities"]["mixed_alphabet"],
+            f"The message writes {_quote_list(list(message.mixed_alphabet_words[:limit]))} with letters from "
+            "another alphabet that look like Latin ones.",
+        ))
+    if not findings:
+        return None
+    return _flag(
+        "disguised_text",
+        cfg,
+        max(severity for severity, _ in findings),
+        " ".join(sentence for _, sentence in findings),
+    )
 
 
 RULE_FUNCTIONS: dict[str, Rule] = {
@@ -343,6 +515,8 @@ RULE_FUNCTIONS: dict[str, Rule] = {
     "suspicious_link": rule_suspicious_link,
     "sender_anomaly": rule_sender_anomaly,
     "scam_structure": rule_scam_structure,
+    "crypto_request": rule_crypto_request,
+    "disguised_text": rule_disguised_text,
 }
 
 
