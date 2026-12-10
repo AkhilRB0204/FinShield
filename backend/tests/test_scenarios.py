@@ -6,11 +6,13 @@ Each story is built in ``scenarios.py`` on 30 days of ordinary history.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from app.detection import rule_amount_anomaly, rule_round_amount
 from app.models import Category
-from app.rules import REVIEW_THRESHOLD, RULES
+from app.rules import REVIEW_THRESHOLD, RULES, UNCORROBORATED_MAX_SCORE
 
 from . import scenarios as s
 
@@ -31,17 +33,34 @@ def test_legit_1200_electronics_from_a_regular_buyer_is_not_flagged():
     assert not _flagged(laptop), (laptop.score, laptop.rules)
 
 
-def test_1200_electronics_from_a_low_spender_reaches_high_on_amount_alone():
+def test_1200_electronics_on_amount_alone_is_capped_at_medium():
+    # Only rules describing the purchase itself fire (its size, category, roundness).
+    # None of them corroborates, so the score is held at the uncorroborated cap: medium,
+    # but still high enough to be reviewed.
     [laptop] = s.electronics_from_a_low_spender()
-    assert _points(laptop, "amount_anomaly") >= 50, "amount anomaly alone should reach high"
-    assert laptop.assessment.risk_level.value in ("high", "critical")
+    assert _points(laptop, "amount_anomaly") >= 50, "the amount anomaly itself is still large"
+    assert laptop.assessment.risk_level.value == "medium"
+    assert laptop.score == UNCORROBORATED_MAX_SCORE
+    assert laptop.score >= REVIEW_THRESHOLD, "capped, but still flagged for review"
     assert "daily_spend_spike" not in laptop.rules, "one big purchase is not a drain"
 
 
 def test_legit_trip_is_not_flagged():
     for result in s.legit_trip():
         assert not _flagged(result), (result.transaction.merchant, result.score, result.rules)
-    assert "geographic_anomaly" in s.legit_trip()[-1].rules  # noticed, but not enough to flag
+
+    # Travel suppression: a travel purchase within the grace window makes being away from
+    # home expected, so geographic_anomaly stays silent in Denver. This customer buys
+    # travel regularly, and the trip itself includes a hotel booking. To show that
+    # suppression is what silences it, the story is re-run with a test-only copy of the
+    # registry that has no travel categories. The rule then fires, but the trip still
+    # stays below the review threshold.
+    assert "geographic_anomaly" not in s.legit_trip()[-1].rules
+    geo = RULES["geographic_anomaly"]
+    unsuppressed = {**RULES, "geographic_anomaly": replace(geo, params={**geo.params, "travel_categories": []})}
+    last = s.legit_trip(rules=unsuppressed)[-1]
+    assert "geographic_anomaly" in last.rules
+    assert not _flagged(last), (last.score, last.rules)
 
 
 def test_slow_gift_card_drain_is_flagged_from_the_second_purchase():
