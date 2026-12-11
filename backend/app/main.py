@@ -183,7 +183,9 @@ def _default_repository() -> TransactionRepository:
     """The store chosen by ``STORAGE``: ``sqlite`` (the default) keeps the data in
     SQL tables; ``memory`` keeps it in Python lists and dicts. Both hold the same
     generated dataset and return the same results. ``SQLITE_PATH`` optionally
-    puts the SQLite database in a file instead of memory."""
+    puts the SQLite database in a file instead of memory: the first start builds
+    it, and later starts open it as it is, so reviews and the audit trail survive
+    a restart and a rule change."""
     storage = os.environ.get("STORAGE", "sqlite").strip().lower()
     if storage == "memory":
         return InMemoryRepository.from_generated()

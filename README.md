@@ -273,7 +273,7 @@ Put them in `backend/.env`. All are optional. Never commit real keys.
 |---|---|
 | `GEMINI_API_KEY` | Google AI Studio key for explanations and the query agent. Without it, detection works the same and explanations use the deterministic fallback. |
 | `STORAGE` | `sqlite` (the default) or `memory`. |
-| `SQLITE_PATH` | A database file; the SQLite database is in memory unless this is set. |
+| `SQLITE_PATH` | A database file; the SQLite database is in memory unless this is set. The first start builds the file; later starts open it as it is, so reviews and the audit trail survive restarts, and decisions keep the rule version they were made with. A file from before the audit trail is refused with a message: move it aside and a new one is built. |
 | `LLM_PROVIDER` | `gemini`, `ollama` or `none`. Unset, Gemini is used when `GEMINI_API_KEY` is set. |
 | `LLM_MODEL` | Overrides the model name. |
 | `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS. |

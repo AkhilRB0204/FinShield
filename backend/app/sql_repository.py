@@ -24,15 +24,17 @@ placeholder style, not the queries' logic.
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import threading
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 from .audit import audit_record, utc_now
 from .detection import assess_all
 from .generator import generate_dataset
-from .registry_version import RegistryVersion, current_version
+from .registry_version import UNRELEASED, RegistryVersion, current_version, label_for
 from .models import (
     AuditFlag,
     AuditRecord,
@@ -46,6 +48,8 @@ from .models import (
     UserProfile,
 )
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
+
+logger = logging.getLogger(__name__)
 
 _SCHEMA = """
 CREATE TABLE customers (
@@ -140,12 +144,28 @@ _TRANSACTION_COLUMNS = (
 )
 
 
+class StoreError(RuntimeError):
+    """A database file that cannot be used as asked, with the reason and what to do."""
+
+
+# The tables a store has had since the audit trail was added. A file without them
+# was made by an older FinShield, and its decisions have no recorded rule version.
+_REQUIRED_TABLES = frozenset({
+    "customers", "transactions", "assessments", "flags", "reviews", "registry_versions", "audit_records",
+})
+
+
 class SqliteRepository:
     """``TransactionRepository`` over a SQLite database.
 
     ``path`` defaults to an in-memory database, which suits the generated demo
-    dataset: it is rebuilt on every start, so there is nothing to persist. A file
-    path works too.
+    dataset: it is rebuilt on every start. A file path keeps the store across
+    restarts: ``from_generated`` builds it the first time and opens it after that
+    (see ``open``), so its decisions, reviews and audit trail survive.
+
+    Constructing one builds a new store and refuses a file that already holds
+    one, so two datasets are never mixed. The build is one transaction: a store
+    is either complete or absent, never half-written.
     """
 
     def __init__(
@@ -157,21 +177,50 @@ class SqliteRepository:
         path: str = ":memory:",
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
+        self._connect(path, rules, clock)
+        if self._tables():
+            self._db.close()
+            raise StoreError(
+                f"{path} already holds a database. Open an existing FinShield store with "
+                "SqliteRepository.open, or move the file aside to build a new one."
+            )
         self.review_threshold = review_threshold
+        self.registry_version = current_version(rules, review_threshold)
+
+        profiles = list(profiles)
+        chronological = sorted(transactions, key=lambda t: (t.timestamp, t.transaction_id))
+        assessments = assess_all(chronological, profiles, rules)
+        scored_at = self.now()
+        try:
+            self._build(profiles, chronological, assessments, scored_at)
+        except BaseException:
+            self._db.rollback()
+            self._db.close()
+            raise
+
+    def _connect(self, path: str, rules: Mapping[str, RuleConfig], clock: Callable[[], datetime]) -> None:
+        self.path = path
+        # The registry for labels and replay: always the current one. A reopened
+        # store's decisions keep the version recorded with them (``registry_version``).
         self.rules = rules
         self._clock = clock
-        self.registry_version = current_version(rules, review_threshold)
         # FastAPI runs sync routes on a thread pool, so one connection is shared
         # across threads and every use of it holds this lock.
         self._lock = threading.Lock()
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.execute("PRAGMA foreign_keys = ON")
 
-        profiles = list(profiles)
-        chronological = sorted(transactions, key=lambda t: (t.timestamp, t.transaction_id))
-        assessments = assess_all(chronological, profiles, rules)
-        with self._lock, self._db:
-            self._db.executescript(_SCHEMA)
+    def _tables(self) -> set[str]:
+        with self._lock:
+            return {r[0] for r in self._db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+
+    def _build(self, profiles: list[UserProfile], chronological: list[Transaction], assessments, scored_at: datetime) -> None:
+        """Schema and data in a single transaction: SQLite's DDL is transactional,
+        so a failure anywhere leaves the file as it was."""
+        with self._lock:
+            # executescript commits anything pending, then runs the script; the
+            # BEGIN keeps its transaction open for the inserts below.
+            self._db.executescript("BEGIN;\n" + _SCHEMA)
             self._db.executemany(
                 "INSERT INTO customers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
@@ -205,21 +254,84 @@ class SqliteRepository:
                     for i, f in enumerate(a.flags)
                 ],
             )
-        self.save_registry_version(self.registry_version)
-        scored_at = self.now()
-        with self._lock, self._db:
+            self._db.execute(
+                "INSERT INTO registry_versions (version_id, snapshot) VALUES (?, ?)",
+                (self.registry_version.version_id, json.dumps(self.registry_version.snapshot, sort_keys=True)),
+            )
             self._db.executemany(
                 f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
-                    _audit_row(audit_record(a, self.registry_version, review_threshold, scored_at))
+                    _audit_row(audit_record(a, self.registry_version, self.review_threshold, scored_at))
                     for a in assessments
                 ],
             )
+            self._db.commit()
+
+    @classmethod
+    def open(
+        cls, path: str, rules: Mapping[str, RuleConfig] = RULES, clock: Callable[[], datetime] = utc_now
+    ) -> "SqliteRepository":
+        """Open a store that a previous run built in ``path``, as it is: nothing is
+        re-scored. Its decisions stand as they were made, so ``registry_version``
+        and ``review_threshold`` are the ones recorded with them, even when the
+        current rules differ; replay and the transaction page show what the
+        current rules would decide instead."""
+        if path == ":memory:" or not Path(path).is_file():
+            raise StoreError(f"There is no database file at {path}.")
+        self = cls.__new__(cls)
+        self._connect(path, rules, clock)
+        try:
+            tables = self._tables()
+            if "transactions" not in tables:
+                raise StoreError(f"{path} does not hold a FinShield store.")
+            missing = _REQUIRED_TABLES - tables
+            if missing:
+                raise StoreError(
+                    f"{path} was made by an older FinShield, without {', '.join(sorted(missing))}: its decisions have "
+                    "no recorded rule version. Move the file aside and a new store will be built in its place."
+                )
+            first = self._rows(
+                "SELECT a.registry_version, a.registry_label, a.review_threshold, v.snapshot FROM audit_records a "
+                "JOIN registry_versions v ON v.version_id = a.registry_version ORDER BY a.sequence LIMIT 1"
+            )
+            if not first:
+                raise StoreError(f"{path} holds no recorded decisions. Move the file aside to build a new store.")
+        except BaseException:
+            self._db.close()
+            raise
+        version_id, recorded_label, threshold, snapshot = first[0]
+        label = label_for(version_id)
+        self.registry_version = RegistryVersion(
+            version_id, recorded_label if label == UNRELEASED else label, json.loads(snapshot)
+        )
+        self.review_threshold = threshold
+        current = current_version(rules)
+        if current.version_id != version_id:
+            logger.info(
+                "Opened %s: its decisions were made with rules %s (%s); the current rules are %s (%s). "
+                "Replay shows what would change.",
+                path, self.registry_version.label, version_id, current.label, current.version_id,
+            )
+        return self
+
+    @staticmethod
+    def holds_store(path: str) -> bool:
+        """Whether ``path`` is a file with FinShield's tables in it."""
+        if path == ":memory:" or not Path(path).is_file():
+            return False
+        db = sqlite3.connect(path)
+        try:
+            return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transactions'").fetchone())
+        finally:
+            db.close()
 
     @classmethod
     def from_generated(cls, path: str = ":memory:", **kwargs) -> "SqliteRepository":
-        """Build a store from the synthetic generator. ``kwargs`` go to
-        ``generate_dataset``."""
+        """The store at ``path``: opened as it is when a previous run built it there,
+        otherwise built from the synthetic generator (``kwargs`` go to
+        ``generate_dataset``)."""
+        if cls.holds_store(path):
+            return cls.open(path)
         profiles, transactions = generate_dataset(**kwargs)
         return cls(profiles, transactions, path=path)
 
