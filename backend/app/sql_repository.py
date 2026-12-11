@@ -45,6 +45,7 @@ from .models import (
     RiskAssessment,
     RiskLevel,
     Transaction,
+    TransactionKind,
     UserProfile,
 )
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
@@ -77,7 +78,9 @@ CREATE TABLE transactions (
     state          TEXT NOT NULL,
     latitude       REAL NOT NULL,
     longitude      REAL NOT NULL,
-    is_fraud       INTEGER NOT NULL  -- evaluation ground truth; never displayed
+    is_fraud       INTEGER NOT NULL, -- evaluation ground truth; never displayed
+    kind           TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment', 'transfer', 'cash_out')),
+    counterparty   TEXT              -- the account paid, when known
 );
 CREATE INDEX transactions_by_time ON transactions (timestamp, transaction_id);
 CREATE INDEX transactions_by_customer ON transactions (user_id, timestamp, transaction_id);
@@ -140,8 +143,12 @@ BEGIN SELECT RAISE(ABORT, 'registry versions are append-only'); END;
 
 _TRANSACTION_COLUMNS = (
     "t.transaction_id, t.user_id, t.amount, t.merchant, t.category, t.timestamp, "
-    "t.city, t.state, t.latitude, t.longitude, t.is_fraud"
+    "t.city, t.state, t.latitude, t.longitude, t.is_fraud, t.kind, t.counterparty"
 )
+
+
+# Columns added after the first stores were written: a file without them is older.
+_REQUIRED_TRANSACTION_COLUMNS = frozenset({"kind", "counterparty"})
 
 
 class StoreError(RuntimeError):
@@ -236,11 +243,12 @@ class SqliteRepository:
                 ],
             )
             self._db.executemany(
-                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         t.transaction_id, t.user_id, t.amount, t.merchant, t.category.value,
                         t.timestamp.isoformat(timespec="microseconds"), t.city, t.state, t.latitude, t.longitude, int(t.is_fraud),
+                        t.kind.value, t.counterparty,
                     )
                     for t in chronological
                 ],
@@ -288,6 +296,8 @@ class SqliteRepository:
             if "transactions" not in tables:
                 raise StoreError(f"{path} does not hold a FinShield store.")
             missing = _REQUIRED_TABLES - tables
+            columns = {r[1] for r in self._rows("PRAGMA table_info(transactions)")}
+            missing |= {f"transactions.{c}" for c in _REQUIRED_TRANSACTION_COLUMNS - columns}
             if missing:
                 raise StoreError(
                     f"{path} was made by an older FinShield, without {', '.join(sorted(missing))}: its decisions have "
@@ -574,4 +584,6 @@ def _transaction(row: tuple) -> Transaction:
         latitude=row[8],
         longitude=row[9],
         is_fraud=bool(row[10]),
+        kind=TransactionKind(row[11]),
+        counterparty=row[12],
     )

@@ -24,6 +24,7 @@ from .models import (
     RiskAssessment,
     RiskLevel,
     Transaction,
+    TransactionKind,
     UserProfile,
 )
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
@@ -354,6 +355,68 @@ def rule_new_category_burst(
     )
 
 
+_MONEY_OUT = (TransactionKind.TRANSFER, TransactionKind.CASH_OUT)
+
+
+def rule_account_drain(
+    txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
+) -> Optional[FraudFlag]:
+    """A transfer or cash-out that moves out much more than this customer usually
+    spends in a month, to a payee they have never paid, or as a cash-out soon
+    after a transfer. The account-takeover pattern: funds moved out in one go.
+
+    Judged only against this customer's own earlier transactions: no fixed
+    amount, and nothing about the account's balance. A customer without enough
+    history cannot be judged, and the rule stays quiet.
+    """
+    cfg = rules["account_drain"]
+    p = cfg.params
+    if txn.kind not in _MONEY_OUT or len(prior) < p["min_history"]:
+        return None
+    window_start = txn.timestamp - timedelta(hours=p["follow_window_hours"])
+    history_days = (window_start - prior[0].timestamp).total_seconds() / 86_400
+    days = min(p["baseline_days"], history_days)
+    if days < p["min_baseline_days"]:
+        return None
+    baseline_start = window_start - timedelta(days=days)
+    usual_month = sum(t.amount for t in prior if baseline_start <= t.timestamp < window_start) / days * 30
+    if usual_month <= 0:
+        return None
+
+    # Money already moved out in the window counts toward the same drain.
+    moved_before = [t for t in prior if t.timestamp >= window_start and t.kind in _MONEY_OUT]
+    drained = txn.amount + sum(t.amount for t in moved_before)
+    share = drained / usual_month
+    if share < p["min_share"]:
+        return None
+
+    paid_before = {t.counterparty for t in prior if t.counterparty}
+    new_payee = txn.kind == TransactionKind.TRANSFER and txn.counterparty is not None and txn.counterparty not in paid_before
+    transfers = [t for t in moved_before if t.kind == TransactionKind.TRANSFER]
+    quick_cash_out = txn.kind == TransactionKind.CASH_OUT and bool(transfers)
+    if not (new_payee or quick_cash_out):
+        return None
+
+    severity = _on_curve(p["share_curve"], share)
+    reasons = []
+    if new_payee:
+        severity += p["new_payee_bonus"]
+        reasons.append("to an account this customer has never paid before")
+    if quick_cash_out:
+        hours = (txn.timestamp - transfers[-1].timestamp).total_seconds() / 3600
+        severity += p["speed_bonus"] * max(0.0, 1 - hours / p["follow_window_hours"])
+        reasons.append(f"as a cash-out {hours:.1f} hours after a transfer")
+    what = "transfer" if txn.kind == TransactionKind.TRANSFER else "cash-out"
+    total = f"{_money(drained)} in total, " if moved_before else ""
+    return _flag(
+        "account_drain",
+        cfg,
+        min(1.0, severity),
+        f"This {what} of {_money(txn.amount)} moves {total}{share:.1f} times this customer's usual monthly "
+        f"spending of {_money(usual_month)} (from the previous {_days(days)} days), {' and '.join(reasons)}.",
+    )
+
+
 RULE_FUNCTIONS: dict[str, Rule] = {
     "amount_anomaly": rule_amount_anomaly,
     "micro_amount": rule_micro_amount,
@@ -364,6 +427,7 @@ RULE_FUNCTIONS: dict[str, Rule] = {
     "round_amount": rule_round_amount,
     "daily_spend_spike": rule_daily_spend_spike,
     "new_category_burst": rule_new_category_burst,
+    "account_drain": rule_account_drain,
 }
 
 
