@@ -318,6 +318,9 @@ def _imitated_brand(host: str, p: Mapping) -> Optional[str]:
     if site in p["brands"]:
         return None
     subdomains = host[: -len(registrable)].rstrip(".").split(".") if host != registrable else []
+    if p.get("read_hyphenated_subdomains"):
+        # Hyphenated subdomain labels are read in parts too: "usps-redelivery.example.net".
+        subdomains += [part for label in subdomains if "-" in label for part in label.split("-") if part]
     parts = [part for part in re.split(r"[-_]", site) if part]
     joined = ["".join(parts[i:j]) for i in range(len(parts)) for j in range(i + 2, len(parts) + 1)]
     candidates = [*parts, *joined, *subdomains]
@@ -436,6 +439,16 @@ def rule_sender_anomaly(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
     )
 
 
+def _is_pattern(entry: str) -> bool:
+    """A group entry in braces ("{phone number}") names a pattern rather than a phrase."""
+    return entry.startswith("{") and entry.endswith("}")
+
+
+@lru_cache(maxsize=64)
+def _pattern_re(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern)
+
+
 def rule_scam_structure(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["scam_structure"]
     message = parse_message(text)
@@ -445,12 +458,19 @@ def rule_scam_structure(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
         link for link in message.links
         if _registrable(link.host).split(".")[0] not in cfg.params.get("brands", [])
     ]
+    patterns = cfg.params.get("patterns", {})
     sentences = []
     for structure in cfg.params["structures"]:
         link_group = structure.get("link_satisfies_group")
         evidence: list[Optional[str]] = []
         for i, group in enumerate(structure["groups"]):
-            found = _find(content, group)
+            found = _find(content, [entry for entry in group if not _is_pattern(entry)])
+            if not found:
+                found = [
+                    m.group(0)
+                    for entry in group
+                    if _is_pattern(entry) and (m := _pattern_re(patterns[entry[1:-1]]).search(content))
+                ][:1]
             if found:
                 evidence.append(f'"{found[0]}"')
             elif i == link_group and outside_links:

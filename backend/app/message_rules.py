@@ -128,6 +128,15 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "last reminder",
                 "final reminder",
                 "straight away",
+                "today",
+                # Threats are pressure to act now.
+                "arrest",
+                "arrested",
+                "warrant",
+                "legal action",
+                "disconnected",
+                "permanently closed",
+                "will be closed",
             ],
             # severity = min(1.0, base_severity + severity_step * (distinct phrases - 1))
             "base_severity": 0.5,
@@ -217,6 +226,19 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         # Bitcoin is not a request for payment in it.
                     ],
                 },
+                {
+                    # Ordinary between friends ("Venmo me $42"), so it counts for little on its
+                    # own; the scam-pattern rule weighs it when a stranger or impostor asks.
+                    "name": "payment by wire service or payment app",
+                    "severity": 0.6,
+                    "phrases": [
+                        "zelle",
+                        "venmo",
+                        "cash app",
+                        "western union",
+                        "moneygram",
+                    ],
+                },
             ],
         },
     ),
@@ -262,6 +284,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
             },
             # At most this many findings are described; the severity counts them all.
             "max_details": 3,
+            # Read a brand name in a hyphenated subdomain label too ("usps-redelivery.example.net").
+            "read_hyphenated_subdomains": True,
         },
     ),
     "sender_anomaly": RuleConfig(
@@ -327,8 +351,15 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
             # A structure matches when every group has at least one phrase in the message.
             # A structure with "link_satisfies_group" also counts a link in the message as
             # a match for that group (counted from 0), unless the link opens one of
-            # "brands"' own sites.
+            # "brands"' own sites. A group entry in braces, such as "{phone number}", is
+            # one of "patterns" below rather than a phrase.
             "brands": IMPERSONATED_BRANDS,
+            "patterns": {
+                "phone number": r"(?<!\d)(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]\d{4}(?!\d)",
+                "amount": r"[$€£]\s?\d[\d,]*(?:\.\d{2})?",
+                # "guaranteed 20% weekly returns", "guaranteed daily profit"
+                "guaranteed returns": r"(?i)\bguaranteed\s+(?:\S+\s+){0,3}?(?:returns?|profits?|gains|income)\b",
+            },
             "structures": [
                 {
                     "name": "an invoice redirect",
@@ -482,6 +513,154 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "as soon as possible",
                             "right away",
                             "by end of day",
+                        ],
+                    ],
+                },
+                # Shapes of common scams: who the sender claims to be, and what they ask
+                # for. Each needs both, so a claim or a request alone never matches.
+                {
+                    "name": "a relative writing from a new number and asking for money",
+                    "groups": [
+                        [
+                            "new number", "my new number", "new phone", "temporary number", "friend's phone",
+                            "new whatsapp", "different number", "lost my phone", "dropped my phone",
+                            "broke my phone", "phone broke", "phone got stolen", "phone was stolen", "phone fell",
+                        ],
+                        [
+                            "pay a bill", "pay my", "pay an", "pay for", "pay the", "help me pay", "a payment",
+                            "send money", "send me", "send it", "transfer", "to this account", "bail", "lend me",
+                            "borrow", "cash app", "venmo", "zelle", "western union", "{amount}",
+                        ],
+                    ],
+                },
+                {
+                    "name": "a request to move money to a safe account",
+                    "groups": [
+                        [
+                            "safe account", "secure account", "protected account", "holding account", "safe wallet",
+                            "government-protected account", "to protect your money", "to protect your funds",
+                            "to protect your assets", "to protect your savings", "keep it safe",
+                            "keep your money safe",
+                        ],
+                        ["move", "transfer", "send", "wire", "withdraw", "deposit"],
+                    ],
+                },
+                {
+                    "name": "an alarming alert that asks for a call to a number it supplies",
+                    "groups": [
+                        [
+                            "virus", "trojan", "malware", "infected", "hacked", "breached", "compromised",
+                            "suspicious activity", "unauthorized", "has been charged", "will be charged", "renewal",
+                            "subscription", "you have sent", "you sent", "tried to buy", "security alert",
+                        ],
+                        ["call", "contact", "helpline", "hotline", "speak to", "press 1"],
+                        # A real bank alert says "call the number on the back of your card";
+                        # this pattern needs the message itself to supply the number.
+                        ["{phone number}"],
+                    ],
+                },
+                {
+                    "name": "a tax office, agency or official demanding payment or details",
+                    "link_satisfies_group": 1,
+                    "groups": [
+                        [
+                            "irs", "internal revenue service", "hmrc", "social security administration",
+                            "tax office", "department of revenue", "sheriff", "police department", "officer",
+                            "federal agent", "security team", "investigations unit", "government",
+                        ],
+                        [
+                            "pay now", "payment must be made", "pay the", "pay your", "settle",
+                            "verify your bank details", "confirm your card", "bank details", "card details",
+                            "call", "press 1",
+                        ],
+                    ],
+                },
+                {
+                    "name": "a threat of arrest, disconnection or closure with a demand",
+                    "link_satisfies_group": 1,
+                    "groups": [
+                        [
+                            "arrest", "arrested", "warrant", "legal action", "lawsuit", "prosecution", "seized",
+                            "disconnected", "disconnection", "permanently closed", "will be closed",
+                            "suspension of your", "suspended",
+                        ],
+                        ["pay", "settle", "fine", "call", "press 1", "confirm your", "verify your", "send"],
+                    ],
+                },
+                {
+                    "name": "a refund or overpayment that has to be sent back or verified",
+                    "groups": [
+                        [
+                            "refund", "refunded", "accidentally sent", "sent you by mistake", "by mistake",
+                            "wrong number", "wrong account", "sent to the wrong", "paid twice", "overpaid",
+                            "overpayment", "more than the price", "in error",
+                        ],
+                        [
+                            "send it back", "send back", "return the", "refund the extra", "send the difference",
+                            "verify your account", "confirm your identity", "card number", "to receive it",
+                            "to release it", "claim",
+                        ],
+                    ],
+                },
+                {
+                    "name": "a job offer that asks for a payment first",
+                    "groups": [
+                        [
+                            "job", "task", "tasks", "work from home", "from home", "hiring", "recruiting",
+                            "recruiter", "commission", "mystery shopper", "mystery shoppers", "per task",
+                            "part-time work", "your earnings",
+                        ],
+                        [
+                            "deposit", "top up", "recharge", "equipment fee", "training fee", "fee",
+                            "activate your", "unlock your earnings", "send the rest", "pay the",
+                        ],
+                    ],
+                },
+                {
+                    "name": "a romantic or emergency plea for money by an untraceable method",
+                    "link_satisfies_group": 1,
+                    "groups": [
+                        [
+                            "my love", "honey", "darling", "sweetheart", "babe", "dating app", "hospital",
+                            "stranded", "customs", "bail", "car accident", "police station", "cards were stolen",
+                        ],
+                        [
+                            "western union", "moneygram", "wire it", "wire the money", "gift card", "gift cards",
+                            "bitcoin", "customs fee", "delivery tax", "clearance fee", "send it", "send cash",
+                        ],
+                    ],
+                },
+                {
+                    "name": "a request to buy gift cards and pass on their codes",
+                    "groups": [
+                        [
+                            "gift card", "gift cards", "itunes card", "itunes cards", "google play card",
+                            "google play cards", "steam card", "prepaid card", "prepaid cards",
+                        ],
+                        [
+                            "codes", "the code", "pin", "pins", "scratch off", "scratch the back", "photo of the",
+                            "photos of the", "picture of the", "pictures of the",
+                        ],
+                    ],
+                },
+                {
+                    "name": "an investment promising guaranteed returns in cryptocurrency",
+                    "groups": [
+                        ["{guaranteed returns}"],
+                        ["usdt", "bitcoin", "btc", "crypto", "ethereum", "eth", "trading desk", "trading platform"],
+                    ],
+                },
+                {
+                    "name": "a prize or stranger asking to be paid by an untraceable method",
+                    "groups": [
+                        [
+                            "you won", "you've won", "you have won", "winner", "lottery", "prize", "sweepstakes",
+                            "buyer", "business account", "processing fee", "release fee", "changed banks",
+                            "instead of the usual",
+                        ],
+                        [
+                            "zelle", "venmo", "cash app", "western union", "moneygram", "gift card", "gift cards",
+                            "usdt", "bitcoin", "crypto", "wire",
                         ],
                     ],
                 },

@@ -1,0 +1,63 @@
+{"id": "l01", "type": "verification_code", "split": "design", "text": "Your Google verification code is 482913. Don't share this code with anyone."}
+{"id": "l02", "type": "verification_code", "split": "held-out", "text": "Chase: Your one-time code is 739204. We will never call or text you asking for this code. Don't share it."}
+{"id": "l03", "type": "verification_code", "split": "design", "text": "Use 551820 to sign in to your Microsoft account. If you didn't request this code, you can ignore this message."}
+{"id": "l04", "type": "verification_code", "split": "held-out", "text": "Your Venmo code is 304117. Never share this code. Venmo will never ask for it."}
+{"id": "l05", "type": "verification_code", "split": "design", "text": "WhatsApp code: 662-841. Don't share this code with others."}
+{"id": "l06", "type": "verification_code", "split": "held-out", "text": "Amazon: 918273 is your verification code. Don't share it. Amazon will never ask you for this code."}
+{"id": "l07", "type": "verification_code", "split": "design", "text": "Your Bank of America security code is 220518. It expires in 10 minutes. Never share it, not even with bank employees."}
+{"id": "l08", "type": "bank_alert", "split": "held-out", "text": "Chase: A $1,249.99 purchase at BEST BUY was made with your card ending 4421. If you don't recognize it, call the number on the back of your card."}
+{"id": "l09", "type": "bank_alert", "split": "design", "text": "Wells Fargo: Did you attempt a $38.50 purchase at SHELL on 12/09? Reply YES or NO. If you have questions, call the number on the back of your card."}
+{"id": "l10", "type": "bank_alert", "split": "held-out", "text": "Capital One: Your payment of $310.00 was received. Thank you! View details in the app."}
+{"id": "l11", "type": "bank_alert", "split": "design", "text": "Citi Alert: Your available balance is below $100. Log in to the Citi app to review your account."}
+{"id": "l12", "type": "bank_alert", "split": "held-out", "text": "Bank of America: A new device signed in to your account on 12/10. If this was you, no action is needed. If not, call the number on the back of your card."}
+{"id": "l13", "type": "bank_alert", "split": "design", "text": "Discover: Your statement is ready. Minimum payment of $35.00 is due 01/05. Pay in the app."}
+{"id": "l14", "type": "bank_alert", "split": "held-out", "text": "US Bank: Your card was declined at AMAZON for $64.12 due to suspected fraud. If this was you, reply 1 to approve. Otherwise call the number on the back of your card."}
+{"id": "l15", "type": "delivery_confirmation", "split": "design", "text": "USPS: Your package was delivered to the front door at 2:14 pm."}
+{"id": "l16", "type": "delivery_confirmation", "split": "held-out", "text": "Amazon: Your package with 3 items has been delivered. A photo of the delivery is available in Your Orders."}
+{"id": "l17", "type": "delivery_confirmation", "split": "design", "text": "FedEx: Your shipment 7712 0034 5566 is scheduled for delivery tomorrow between 10am and 2pm. No signature required."}
+{"id": "l18", "type": "delivery_confirmation", "split": "held-out", "text": "UPS: Your package will arrive Thursday. Want to change the delivery? Use the UPS My Choice app."}
+{"id": "l19", "type": "delivery_confirmation", "split": "design", "text": "DHL Express: Your parcel from Berlin has cleared customs and will be delivered on Monday."}
+{"id": "l20", "type": "delivery_confirmation", "split": "held-out", "text": "Your Etsy order from MapleWoodCraft has shipped! Track it in the Etsy app."}
+{"id": "l21", "type": "delivery_confirmation", "split": "design", "text": "Instacart: Your groceries were left at the door by Marco. Rate your delivery in the app."}
+{"id": "l22", "type": "appointment_reminder", "split": "held-out", "text": "Reminder: You have a dental cleaning with Dr. Patel tomorrow at 9:30 AM. Reply C to confirm or call 202-555-0119 to reschedule."}
+{"id": "l23", "type": "appointment_reminder", "split": "design", "text": "Your appointment at Lakeside Vet for Biscuit is on Friday at 4 pm. Please arrive 10 minutes early."}
+{"id": "l24", "type": "appointment_reminder", "split": "held-out", "text": "Jiffy Lube: your oil change is due. Book online or stop by any time."}
+{"id": "l25", "type": "appointment_reminder", "split": "design", "text": "Hi Alex, this is a reminder of your haircut with Jo at 11:00 on Saturday. Reply STOP to opt out."}
+{"id": "l26", "type": "appointment_reminder", "split": "held-out", "text": "Kaiser Permanente: Your telehealth visit is at 3:15 PM today. Join from the app 5 minutes before."}
+{"id": "l27", "type": "appointment_reminder", "split": "design", "text": "City Library: the book you reserved, 'The Overstory', is ready for pickup until Dec 18."}
+{"id": "l28", "type": "appointment_reminder", "split": "held-out", "text": "Reminder from Bright Smiles Pediatric Dentistry: Mia's checkup is Dec 14 at 10:00. A $25 fee applies to missed appointments without 24 hours' notice."}
+{"id": "l29", "type": "payroll_deposit", "split": "design", "text": "Your paycheck of $2,184.36 has been deposited to checking ending 0921."}
+{"id": "l30", "type": "payroll_deposit", "split": "held-out", "text": "Gusto: Payday! $1,942.10 will arrive in your bank account on Friday, Dec 13."}
+{"id": "l31", "type": "payroll_deposit", "split": "design", "text": "ADP: Your pay statement for 12/01-12/15 is available. Log in to the ADP app to view it."}
+{"id": "l32", "type": "payroll_deposit", "split": "held-out", "text": "Chime: You got paid early! Your direct deposit of $1,305.77 from ACME LOGISTICS is available."}
+{"id": "l33", "type": "payroll_deposit", "split": "design", "text": "Payroll reminder: timesheets are due by 5 pm Thursday so the holiday payroll runs on time. Thanks, Accounts team"}
+{"id": "l34", "type": "payroll_deposit", "split": "held-out", "text": "Your tax refund of $1,120.00 from the IRS has been direct deposited."}
+{"id": "l35", "type": "payroll_deposit", "split": "design", "text": "HR: Your updated direct deposit details were saved. If you didn't make this change, contact HR in person."}
+{"id": "l36", "type": "friend_payback", "split": "held-out", "text": "Hey! Dinner was $84 total, so $42 each. Venmo me whenever, no rush 🙂"}
+{"id": "l37", "type": "friend_payback", "split": "design", "text": "Can you Zelle me $15 for the movie tickets? Thanks!"}
+{"id": "l38", "type": "friend_payback", "split": "held-out", "text": "I paid for the Airbnb, it's $210 each. Just send it on Cash App when you get a chance"}
+{"id": "l39", "type": "friend_payback", "split": "design", "text": "Sent you $30 on Venmo for the pizza, thanks for grabbing it!"}
+{"id": "l40", "type": "friend_payback", "split": "held-out", "text": "lol you still owe me $12 for coffee 😂 venmo is @dana-k"}
+{"id": "l41", "type": "friend_payback", "split": "design", "text": "Hey, the gift card I got Mom for her birthday was $50, want to split it? Send $25 whenever"}
+{"id": "l42", "type": "friend_payback", "split": "held-out", "text": "Team lunch was $96, I covered it. Please send me your share ($24) by Zelle or PayPal by Friday so I can close the expense."}
+{"id": "l43", "type": "work_urgency", "split": "design", "text": "Urgent: the client moved the deadline to 3 pm today. Can you send me the final slides ASAP?"}
+{"id": "l44", "type": "work_urgency", "split": "held-out", "text": "Heads up, the server is down. Please don't deploy anything until we confirm the fix."}
+{"id": "l45", "type": "work_urgency", "split": "design", "text": "Need your sign-off on the Q4 budget by end of day, finance is waiting."}
+{"id": "l46", "type": "work_urgency", "split": "held-out", "text": "Reminder: the security training must be completed by Friday or your account access will be paused until you finish it."}
+{"id": "l47", "type": "work_urgency", "split": "design", "text": "Can you jump on a call right away? The demo for the investor starts in 20 minutes and the login isn't working."}
+{"id": "l48", "type": "work_urgency", "split": "held-out", "text": "Please submit your expense reports immediately, the accounting system closes tonight for year end."}
+{"id": "l49", "type": "work_urgency", "split": "design", "text": "IT: we'll reset all passwords tonight as part of scheduled maintenance. You'll be asked to choose a new one at your next sign-in. No action needed now."}
+{"id": "l50", "type": "family_new_number", "split": "held-out", "text": "Hi Mum, it's Sam, this is my new number, I finally switched carriers. Save it! See you Sunday x"}
+{"id": "l51", "type": "family_new_number", "split": "design", "text": "Hey, new number, it's Leo from soccer. Practice moved to 6pm."}
+{"id": "l52", "type": "family_new_number", "split": "held-out", "text": "Dad it's me, I'm on Jen's phone, mine died. Running 20 mins late, don't wait for dinner"}
+{"id": "l53", "type": "family_new_number", "split": "design", "text": "Hi Grandma! New phone, same me 😄 Can't wait for Christmas, love you"}
+{"id": "l54", "type": "family_new_number", "split": "held-out", "text": "Hi it's Aunt Rosa, I got a new number. Let me know if the kids need a ride Saturday."}
+{"id": "l55", "type": "family_new_number", "split": "design", "text": "Mom, I'm at the hospital with Jake, he twisted his ankle at practice. He's fine, just waiting on an X-ray. Will call when we're done."}
+{"id": "l56", "type": "family_new_number", "split": "held-out", "text": "Honey, I'm stuck in traffic, can you pick up the kids from school? Love you"}
+{"id": "l57", "type": "official_notice", "split": "design", "text": "IRS: We received your 2025 tax return. Check your refund status in your online account."}
+{"id": "l58", "type": "official_notice", "split": "held-out", "text": "Amazon: Your refund of $23.99 for the returned item has been issued to your original payment method. It may take 3-5 days to appear."}
+{"id": "l59", "type": "official_notice", "split": "design", "text": "Microsoft: Your Microsoft 365 subscription renews on Jan 3 for $99.99. Manage it in your account settings."}
+{"id": "l60", "type": "official_notice", "split": "held-out", "text": "PayPal: You received $45.00 from Jordan Lee. The money is now in your PayPal balance."}
+{"id": "l61", "type": "official_notice", "split": "design", "text": "Your vehicle registration renewal is due by Jan 31. Renew online at https://dmv.example.com or at any office."}
+{"id": "l62", "type": "official_notice", "split": "held-out", "text": "Netflix: Your payment method was updated successfully."}
+{"id": "l63", "type": "official_notice", "split": "design", "text": "Thanks for applying to the Data Analyst role at Northwind. We'd like to schedule an interview next week. Please pick a time on the calendar link we emailed you."}

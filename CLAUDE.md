@@ -95,6 +95,7 @@ The backend modules are all in `backend/app/`:
 | `reviews.py`                                  | Analyst review stats: number reviewed, precision on reviewed flags, false positives by the rules that fired. Reviews never change a score |
 | `sql_repository.py`                           | The SQL store (SQLite): customers, transactions, assessments and flags tables. Chosen with `STORAGE=sqlite` (default) or `memory`; both must return identical results |
 | `evaluate.py`                                 | The evaluation harness (`evaluate`, `sweep`): episode recall and false positives on seeded synthetic data |
+| `message_eval.py`                             | The message detector's harness (`evaluate_messages`): recall, precision and false positives per type on the labelled synthetic set in `backend/evaluation/messages/` (design half and held-out half) |
 | `main.py`                                     | The API routes                                                                  |
 
 Tests live in `backend/tests/`: `test_sql_repository.py` checks that the two stores agree, and

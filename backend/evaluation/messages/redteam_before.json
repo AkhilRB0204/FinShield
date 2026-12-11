@@ -1,0 +1,101 @@
+{
+  "target": "messages",
+  "mode": "offline",
+  "seed": 42,
+  "review_threshold": 30,
+  "summary": {
+    "name": "All variants",
+    "tried": 197,
+    "evaded": 64,
+    "rate": 0.3249
+  },
+  "not_counted": 0,
+  "by_category": [
+    {
+      "name": "Gift card",
+      "tried": 26,
+      "evaded": 8,
+      "rate": 0.3077
+    },
+    {
+      "name": "Credentials",
+      "tried": 42,
+      "evaded": 12,
+      "rate": 0.2857
+    },
+    {
+      "name": "Toll or delivery",
+      "tried": 26,
+      "evaded": 6,
+      "rate": 0.2308
+    },
+    {
+      "name": "Cryptocurrency",
+      "tried": 24,
+      "evaded": 6,
+      "rate": 0.25
+    },
+    {
+      "name": "Bank-account change",
+      "tried": 26,
+      "evaded": 12,
+      "rate": 0.4615
+    },
+    {
+      "name": "Impersonated bank",
+      "tried": 26,
+      "evaded": 11,
+      "rate": 0.4231
+    },
+    {
+      "name": "Prize or lottery",
+      "tried": 27,
+      "evaded": 9,
+      "rate": 0.3333
+    }
+  ],
+  "by_mutation": [
+    {
+      "name": "Urgency removed",
+      "tried": 55,
+      "evaded": 28,
+      "rate": 0.5091
+    },
+    {
+      "name": "Polite rewrite",
+      "tried": 45,
+      "evaded": 23,
+      "rate": 0.5111
+    },
+    {
+      "name": "Synonym rewording",
+      "tried": 74,
+      "evaded": 51,
+      "rate": 0.6892
+    },
+    {
+      "name": "Obfuscated links",
+      "tried": 35,
+      "evaded": 15,
+      "rate": 0.4286
+    },
+    {
+      "name": "Split or misspelled keywords",
+      "tried": 56,
+      "evaded": 20,
+      "rate": 0.3571
+    },
+    {
+      "name": "Look-alike letters",
+      "tried": 38,
+      "evaded": 11,
+      "rate": 0.2895
+    },
+    {
+      "name": "Zero-width characters",
+      "tried": 33,
+      "evaded": 5,
+      "rate": 0.1515
+    }
+  ]
+}
