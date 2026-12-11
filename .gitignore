@@ -6,3 +6,6 @@ dist/
 .env
 .env.local
 .DS_Store
+
+# External datasets (PaySim and others): large, separately licensed, never committed.
+backend/data/external/
