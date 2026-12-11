@@ -57,7 +57,7 @@ MICRO_AMOUNT_CEILING = 12.0
 
 # --- Registry --------------------------------------------------------------------
 
-# The weights deliberately sum above 100 (235.0 in total). A transaction tripping
+# The weights deliberately sum above 100 (275.0 in total). A transaction tripping
 # every rule saturates and is clamped to MAX_SCORE rather than landing at some
 # arbitrary point below it.
 #
@@ -210,6 +210,41 @@ RULES: dict[str, RuleConfig] = {
             # severity = min(1.0, base_severity + severity_step * (count - min_count))
             "base_severity": 0.5,
             "severity_step": 0.25,
+        },
+    ),
+    "account_drain": RuleConfig(
+        weight=40.0,
+        label="Account drain",
+        # Corroborating. A rule that only describes the transaction's size is not
+        # (amount anomaly), because one large purchase on its own is weak evidence.
+        # This rule never fires on size alone: it also needs a behavioural signal,
+        # a payee this customer has never paid or a cash-out right after one of
+        # their own transfers, which is the account-takeover pattern itself. That
+        # makes it an independent signal, so it can lift a score past the cap that
+        # holds size-only scores at UNCORROBORATED_MAX_SCORE.
+        corroborates=True,
+        description=(
+            "A transfer or cash-out moving out far more than this customer usually spends in a month, to a payee "
+            "they have never paid or as a cash-out soon after a transfer."
+        ),
+        params={
+            # The customer must have this much history to be judged; with less the
+            # rule stays quiet rather than guess (the cold-start case).
+            "min_history": 5,
+            "min_baseline_days": 7,
+            # Usual monthly spending is averaged over up to this many days before
+            # the follow window, then scaled to 30 days.
+            "baseline_days": 30,
+            # Transfers and cash-outs this close before count toward the same drain,
+            # and a cash-out this soon after a transfer is the quick cash-out signal.
+            "follow_window_hours": 6,
+            # Fires from half a month's usual spending moved out in one go.
+            "min_share": 0.5,
+            "share_curve": [[0.5, 0.4], [2.0, 0.8]],
+            "new_payee_bonus": 0.1,
+            # Scaled by how soon the cash-out follows: the full bonus at once, none
+            # at the end of the follow window.
+            "speed_bonus": 0.2,
         },
     ),
 }

@@ -73,6 +73,7 @@ Each rule that fires adds **points = weight × severity**, where severity runs f
 | Round amount | 10 | The amount is $100 or more and an exact multiple of $500, $100 or $50. Utilities are exempt. |
 | Daily spend spike | 25 | The last 24 hours' total is at least 2.5 times the customer's usual day and at least $100 above it, and no single purchase is more than half of that total. |
 | New category burst | 30 | 2 or more purchases fell in categories the customer doesn't usually buy in, within 6 hours. |
+| Account drain | 40 | A transfer or cash-out, together with other money sent out in the previous 6 hours, adds up to at least half of the customer's usual monthly spending, **and** it goes to a payee the customer has never paid or is a cash-out soon after a transfer. Needs 5 earlier transactions over at least 7 days. |
 
 ### Message rules (`backend/app/message_rules.py`)
 
@@ -228,34 +229,32 @@ Single tactics rarely work, but all of them combined evade every time: the rules
 
 ## Outside data: PaySim
 
-`python -m app.external_eval` scores the transaction rules on PaySim, a public synthetic mobile-money dataset that FinShield was never tuned on. The full report is `backend/evaluation/paysim.md`.
+`python -m app.external_eval` scores the transaction rules on PaySim, a public synthetic mobile-money dataset. It is split by time: steps 1 to 400 (one step per hour) are the tuning set, and steps 401 onward are held out. The Account drain rule was designed on the tuning set only. The held-out set was run once, after the design was frozen as v1.1, and the code refuses to read it again for the same design. The full report is `backend/evaluation/paysim.md`.
 
-| Measure (threshold 30) | Value |
-|---|---:|
-| Rows | 6,362,620 (4,963,320 scored) |
-| Labelled fraud | 8,213 |
-| Caught (recall) | 0 (0.00%) |
-| Precision | 0.00% |
-| Legitimate transactions flagged | 0 of 4,955,123 (0.00%) |
+| Set (threshold 30) | Registry | Labelled fraud | Caught (recall) | Legitimate flagged |
+|---|---|---:|---:|---:|
+| Tuning | v1.0, before Account drain | 4,477 | 0 (0.00%) | 0 of 4,511,186 |
+| Tuning | v1.1, with Account drain | 4,477 | 0 (0.00%) | 0 of 4,511,186 |
+| Held-out | v1.0, before Account drain | 3,736 | 0 (0.00%) | 0 of 443,937 |
+| Held-out | v1.1, with Account drain | 3,736 | 0 (0.00%) | 0 of 443,937 |
 
-At threshold 10 recall is 3.49%, precision 8.57% and the false-positive rate 0.06% (287 caught, 3,060 legitimate flagged). From 15 upward, nothing is flagged.
+Account drain never fired on either set, so held-out is no worse than tuning, but that is not evidence that the rule works. On FinShield's own generated data it changes nothing either (40 of 40 episodes, 1 false positive), because that data has no transfers.
 
 **Why the numbers differ so much from the synthetic evaluation:**
 
-- **The fraud is a pattern FinShield has no rule for.** All of PaySim's labelled fraud (100.0%) is transfers and cash-outs: an account's balance is transferred out, then cashed out. 8,153 of the 8,213 missed transactions (99.3%) sit in a labelled transfer and cash-out pair of the same amount in the same hour.
-- **There's almost no customer history.** Only 9,298 customers appear more than once, and 99.6% of missed fraud came from a customer with no earlier transaction. No labelled-fraud transaction had the 5 earlier transactions a profile needs, so the amount, category, hour and burst rules never apply.
-- **Most transactions couldn't reach 30 at all.** For 8,204 of the 8,213 labelled-fraud transactions, the rules that could apply would score below 30 even at full strength. Where round amount is the only one, the ceiling is 10 points.
+- **Cold start: the fraud comes from accounts with no history.** All of PaySim's labelled fraud is transfers and cash-outs. On the tuning set, 4,468 of the 4,473 scored ones (99.9%) came from an account with no earlier transaction, and every one had too little history for Account drain to judge. FinShield judges each customer against their own history, so it can't judge these at all.
+- **Most transactions couldn't reach 30 at all.** On the held-out set, for 3,728 of the 3,736 labelled-fraud transactions, the rules that could apply would score below 30 even at full strength. Where round amount is the only one, the ceiling is 10 points.
 - **Two rules can't run.** PaySim has no location data (geographic anomaly), and its hourly timestamps are too coarse for the 30-minute velocity window. Both are reported as not applicable rather than scored as zero.
 
-The most common missed pattern is a cash-out from an account with no earlier transactions: 4,094 of 8,213 (49.8%).
+An experiment (`python -m experiments.new_payee_signal`, tuning set only, not in the rules or the scoring) measured a bank-wide signal instead: a transfer to an account no one had paid before. It caught 99.8% of fraud transfers but flagged 12.7% of legitimate ones, about 27 for each fraud transfer caught, with 3.5% precision. It isn't shipped: it would need bank-wide state instead of per-customer history, it may be an artifact of how PaySim generates fraud, and its false-positive cost is high. A real bank would judge an account with no history by account age, identity checks, device and session signals instead.
 
 ---
 
 ## Why these numbers are less flattering than typical fraud demos
 
-- **No leaking columns.** PaySim's balance columns give the label away, because labelled fraud was cancelled. They are never read, and neither is PaySim's own flag column. Only step, type, amount, origin account and the label (for scoring) are used.
+- **No leaking columns.** PaySim's balance columns give the label away, because labelled fraud was cancelled. They are never read, and neither is PaySim's own flag column. Only step, type, amount, origin account, destination account and the label (for scoring) are used; a test checks that scrambling the leaking columns changes nothing.
 - **Every false positive is reported,** including the single one at threshold 30, with the transaction and the reasons behind it.
-- **Tuned on one dataset, tested on another.** The rules were written and tuned on FinShield's own synthetic generator, and PaySim was scored without any rule change. The synthetic sweep above is **not** a held-out test: its five seeds are the ones the rules were checked against while they were being developed. PaySim is the out-of-sample check, and the red team is the adversarial one.
+- **Tuned on one dataset, tested on another.** The rules were written and tuned on FinShield's own synthetic generator. Account drain was designed on PaySim's first 400 steps, and PaySim's later steps were held out and run once, after the design was frozen. The synthetic sweep above is **not** a held-out test: its five seeds are the ones the rules were checked against while they were being developed. PaySim's held-out steps are the out-of-sample check, and the red team is the adversarial one.
 - **Not-applicable rules aren't silently zero.** When a rule can't run on a dataset, the report says so.
 
 ### Limitations
@@ -360,7 +359,11 @@ python -m app.redteam --target transactions
 python -m app.redteam --llm             # model rewrites, at most 3 calls; needs GEMINI_API_KEY
 
 # PaySim: download the CSV and place it at backend/data/external/paysim.csv
-python -m app.external_eval --path data/external/paysim.csv [--sample N]
+python -m app.external_eval --split tuning   # steps 1-400 only; prints, writes nothing
+python -m app.external_eval --freeze-design  # record the final design before held-out
+python -m app.external_eval --report         # held-out, once per design: writes evaluation/paysim.md
+python -m app.external_eval --render         # rewrite paysim.md from the saved numbers
+python -m experiments.new_payee_signal       # the bank-wide new-payee experiment, tuning set only
 
 cd ../frontend && npm test              # frontend tests (Vitest)
 ```

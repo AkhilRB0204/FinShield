@@ -12,6 +12,7 @@ import pytest
 
 from app import external_eval as ext
 from app.models import Category
+from app.registry_version import current_version
 from app.rules import REVIEW_THRESHOLD, RULES
 
 FIXTURE = Path(__file__).parent / "fixtures" / "paysim_50.csv"
@@ -23,7 +24,9 @@ def _rows() -> list[ext.PaySimRow]:
 
 
 def _scores(rows) -> dict[str, float]:
-    return dict(ext.evaluate(rows, keep_scores=True)["scores"])
+    # Some tests add made-up rows past step 400; on test rows the live design counts as frozen.
+    frozen = current_version(RULES).version_id
+    return dict(ext.evaluate(rows, keep_scores=True, frozen_version=frozen)["scores"])
 
 
 def _id(rows, predicate) -> str:
@@ -93,7 +96,8 @@ def test_balance_and_flag_columns_are_never_read(tmp_path):
             writer.writerow(record)
     original = ext.evaluate(FIXTURE, keep_scores=True)
     assert ext.evaluate(garbled, keep_scores=True) == original
-    assert set(ext.COLUMNS) == {"step", "type", "amount", "nameOrig", "isFraud"}
+    assert set(ext.COLUMNS) == {"step", "type", "amount", "nameOrig", "nameDest", "isFraud"}
+    assert not set(ext.COLUMNS) & set(ext.LEAKING_COLUMNS)
 
 
 def test_a_file_missing_columns_is_refused(tmp_path):
@@ -213,7 +217,9 @@ def test_metrics_on_the_fixture():
     assert current.precision == 1.0
     assert current.threshold == REVIEW_THRESHOLD
     assert [m.threshold for m in result["sweep"]] == sorted(ext.SWEEP_THRESHOLDS)
-    assert dict(result["rules_on_caught"]) == {"Amount anomaly": 1, "Category mismatch": 1, "Round amount": 1}
+    assert dict(result["rules_on_caught"]) == {
+        "Account drain": 1, "Amount anomaly": 1, "Category mismatch": 1, "Round amount": 1,
+    }
     assert result["missed_patterns"][0][1] == 1 and "no earlier transactions" in result["missed_patterns"][0][0]
     assert result["missed_in_transfer_cash_out_pair"] == 2
 

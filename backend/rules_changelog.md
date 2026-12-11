@@ -39,3 +39,25 @@ critical from 75.
 Why: Rule versioning and the audit trail start here, so decisions from this point
 on can be explained and replayed. Changes before this version are in the git
 history and were not versioned.
+
+## v1.1 (2026-12-11)
+
+Version id: `a4d318e74a7a8a38`
+
+What changed: Adds a tenth rule, Account drain (weight 40, corroborating). It
+judges transfers and cash-outs only, against the customer's own history: it needs
+at least 5 earlier transactions and 7 days of history, then compares the money
+moved out within 6 hours with the customer's usual monthly spending over the
+previous 30 days. It fires from half a month's spending, and only alongside a
+behavioural signal: a transfer to someone this customer has never paid, or a
+cash-out soon after a transfer. Severity rises from 0.4 at half a month to 0.8 at
+two months, plus 0.1 for a new payee and up to 0.2 for speed, capped at 1. All
+other rules, the threshold, caps, compound bonus and levels are unchanged.
+
+Why: Moving most of what a customer usually spends to a new payee, or straight to
+cash, is a common pattern in account takeover. The rule corroborates because it
+never fires on size alone. On the generated data it changes nothing (40 of 40
+episodes, 1 false positive, the same as v1.0), because that data has no transfers.
+On the PaySim tuning set (steps 1 to 400) it never fired, because almost every
+transfer there comes from an account with no earlier history; see
+`backend/evaluation/paysim.md`.

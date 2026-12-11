@@ -1,0 +1,1002 @@
+{
+  "freeze": {
+    "version_id": "a4d318e74a7a8a38",
+    "label": "v1.1",
+    "frozen_on": "2026-12-11",
+    "last_tuning_step": 400,
+    "held_out_run_on": "2026-12-11"
+  },
+  "runs": {
+    "tuning_before": {
+      "rows": 5787030,
+      "split": "tuning",
+      "steps": [
+        1,
+        400
+      ],
+      "history_from_step": 1,
+      "registry_version": "870fcf3900be3342",
+      "registry_label": "v1.0",
+      "sample": null,
+      "account_drain": {
+        "fired_on_fraud": 0,
+        "fired_on_legitimate": 0,
+        "fired_on_debit": 0,
+        "money_out_fraud": 0,
+        "fraud_without_enough_history": 0,
+        "fraud_with_no_history": 0
+      },
+      "scored": 4515659,
+      "excluded": {
+        "Cash in: money arriving, not spending": 1271367,
+        "Zero amount": 4
+      },
+      "fraud": 4477,
+      "legitimate_scored": 4511186,
+      "fraud_by_type": {
+        "Transfer": 2229,
+        "Cash out": 2248
+      },
+      "min_history": 5,
+      "customers_with_more_than_one_row": 7722,
+      "fraud_with_profile": 0,
+      "fraud_caught_with_profile": 0,
+      "scored_that_could_reach_threshold": 1220,
+      "fraud_that_could_reach_threshold": 1,
+      "round_amount_ceiling": 10.0,
+      "threshold": 30,
+      "current": {
+        "threshold": 30,
+        "fraud": 4477,
+        "legitimate": 4511186,
+        "true_positives": 0,
+        "false_positives": 0
+      },
+      "sweep": [
+        {
+          "threshold": 10,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 114,
+          "false_positives": 3031
+        },
+        {
+          "threshold": 15,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 20,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 25,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 30,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 35,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 40,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 45,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 50,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        }
+      ],
+      "applicability": [
+        {
+          "rule": "Amount anomaly",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Micro amount",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Velocity",
+          "not_applicable": "PaySim times transactions to the hour, so no earlier transaction can fall inside the rule's 30-minute window.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Unusual hour",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Category mismatch",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Geographic anomaly",
+          "not_applicable": "PaySim has no location data.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Round amount",
+          "not_applicable": "",
+          "applicable_to": 4515659
+        },
+        {
+          "rule": "Daily spend spike",
+          "not_applicable": "",
+          "applicable_to": 1220
+        },
+        {
+          "rule": "New category burst",
+          "not_applicable": "",
+          "applicable_to": 0
+        }
+      ],
+      "rules_on_caught": [],
+      "rules_on_false_positives": [],
+      "missed": 4477,
+      "missed_patterns": [
+        [
+          "Cash out, no earlier transactions",
+          2243
+        ],
+        [
+          "Transfer, no earlier transactions",
+          2225
+        ],
+        [
+          "Transfer, 1 to 4 earlier transactions",
+          4
+        ],
+        [
+          "Cash out, not scored",
+          4
+        ],
+        [
+          "Cash out, 1 to 4 earlier transactions",
+          1
+        ]
+      ],
+      "missed_in_transfer_cash_out_pair": 4438
+    },
+    "tuning_after": {
+      "rows": 5787030,
+      "split": "tuning",
+      "steps": [
+        1,
+        400
+      ],
+      "history_from_step": 1,
+      "registry_version": "a4d318e74a7a8a38",
+      "registry_label": "v1.1",
+      "sample": null,
+      "account_drain": {
+        "fired_on_fraud": 0,
+        "fired_on_legitimate": 0,
+        "fired_on_debit": 0,
+        "money_out_fraud": 4473,
+        "fraud_without_enough_history": 4473,
+        "fraud_with_no_history": 4468
+      },
+      "scored": 4515659,
+      "excluded": {
+        "Cash in: money arriving, not spending": 1271367,
+        "Zero amount": 4
+      },
+      "fraud": 4477,
+      "legitimate_scored": 4511186,
+      "fraud_by_type": {
+        "Transfer": 2229,
+        "Cash out": 2248
+      },
+      "min_history": 5,
+      "customers_with_more_than_one_row": 7722,
+      "fraud_with_profile": 0,
+      "fraud_caught_with_profile": 0,
+      "scored_that_could_reach_threshold": 1220,
+      "fraud_that_could_reach_threshold": 1,
+      "round_amount_ceiling": 10.0,
+      "threshold": 30,
+      "current": {
+        "threshold": 30,
+        "fraud": 4477,
+        "legitimate": 4511186,
+        "true_positives": 0,
+        "false_positives": 0
+      },
+      "sweep": [
+        {
+          "threshold": 10,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 114,
+          "false_positives": 3031
+        },
+        {
+          "threshold": 15,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 20,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 25,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 30,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 35,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 40,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 45,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 50,
+          "fraud": 4477,
+          "legitimate": 4511186,
+          "true_positives": 0,
+          "false_positives": 0
+        }
+      ],
+      "applicability": [
+        {
+          "rule": "Amount anomaly",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Micro amount",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Velocity",
+          "not_applicable": "PaySim times transactions to the hour, so no earlier transaction can fall inside the rule's 30-minute window.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Unusual hour",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Category mismatch",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Geographic anomaly",
+          "not_applicable": "PaySim has no location data.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Round amount",
+          "not_applicable": "",
+          "applicable_to": 4515659
+        },
+        {
+          "rule": "Daily spend spike",
+          "not_applicable": "",
+          "applicable_to": 1220
+        },
+        {
+          "rule": "New category burst",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Account drain",
+          "not_applicable": "",
+          "applicable_to": 0
+        }
+      ],
+      "rules_on_caught": [],
+      "rules_on_false_positives": [],
+      "missed": 4477,
+      "missed_patterns": [
+        [
+          "Cash out, no earlier transactions",
+          2243
+        ],
+        [
+          "Transfer, no earlier transactions",
+          2225
+        ],
+        [
+          "Transfer, 1 to 4 earlier transactions",
+          4
+        ],
+        [
+          "Cash out, not scored",
+          4
+        ],
+        [
+          "Cash out, 1 to 4 earlier transactions",
+          1
+        ]
+      ],
+      "missed_in_transfer_cash_out_pair": 4438
+    },
+    "held_out_before": {
+      "rows": 575590,
+      "split": "held-out",
+      "steps": [
+        401,
+        null
+      ],
+      "history_from_step": 1,
+      "registry_version": "870fcf3900be3342",
+      "registry_label": "v1.0",
+      "sample": null,
+      "account_drain": {
+        "fired_on_fraud": 0,
+        "fired_on_legitimate": 0,
+        "fired_on_debit": 0,
+        "money_out_fraud": 0,
+        "fraud_without_enough_history": 0,
+        "fraud_with_no_history": 0
+      },
+      "scored": 447661,
+      "excluded": {
+        "Cash in: money arriving, not spending": 127917,
+        "Zero amount": 12
+      },
+      "fraud": 3736,
+      "legitimate_scored": 443937,
+      "fraud_by_type": {
+        "Transfer": 1868,
+        "Cash out": 1868
+      },
+      "min_history": 5,
+      "customers_with_more_than_one_row": 9298,
+      "fraud_with_profile": 0,
+      "fraud_caught_with_profile": 0,
+      "scored_that_could_reach_threshold": 674,
+      "fraud_that_could_reach_threshold": 8,
+      "round_amount_ceiling": 10.0,
+      "threshold": 30,
+      "current": {
+        "threshold": 30,
+        "fraud": 3736,
+        "legitimate": 443937,
+        "true_positives": 0,
+        "false_positives": 0
+      },
+      "sweep": [
+        {
+          "threshold": 10,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 173,
+          "false_positives": 29
+        },
+        {
+          "threshold": 15,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 20,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 25,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 30,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 35,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 40,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 45,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 50,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        }
+      ],
+      "applicability": [
+        {
+          "rule": "Amount anomaly",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Micro amount",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Velocity",
+          "not_applicable": "PaySim times transactions to the hour, so no earlier transaction can fall inside the rule's 30-minute window.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Unusual hour",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Category mismatch",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Geographic anomaly",
+          "not_applicable": "PaySim has no location data.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Round amount",
+          "not_applicable": "",
+          "applicable_to": 447661
+        },
+        {
+          "rule": "Daily spend spike",
+          "not_applicable": "",
+          "applicable_to": 674
+        },
+        {
+          "rule": "New category burst",
+          "not_applicable": "",
+          "applicable_to": 0
+        }
+      ],
+      "rules_on_caught": [],
+      "rules_on_false_positives": [],
+      "missed": 3736,
+      "missed_patterns": [
+        [
+          "Transfer, no earlier transactions",
+          1865
+        ],
+        [
+          "Cash out, no earlier transactions",
+          1851
+        ],
+        [
+          "Cash out, not scored",
+          12
+        ],
+        [
+          "Cash out, 1 to 4 earlier transactions",
+          5
+        ],
+        [
+          "Transfer, 1 to 4 earlier transactions",
+          3
+        ]
+      ],
+      "missed_in_transfer_cash_out_pair": 3715
+    },
+    "held_out_after": {
+      "rows": 575590,
+      "split": "held-out",
+      "steps": [
+        401,
+        null
+      ],
+      "history_from_step": 1,
+      "registry_version": "a4d318e74a7a8a38",
+      "registry_label": "v1.1",
+      "sample": null,
+      "account_drain": {
+        "fired_on_fraud": 0,
+        "fired_on_legitimate": 0,
+        "fired_on_debit": 0,
+        "money_out_fraud": 3724,
+        "fraud_without_enough_history": 3724,
+        "fraud_with_no_history": 3716
+      },
+      "scored": 447661,
+      "excluded": {
+        "Cash in: money arriving, not spending": 127917,
+        "Zero amount": 12
+      },
+      "fraud": 3736,
+      "legitimate_scored": 443937,
+      "fraud_by_type": {
+        "Transfer": 1868,
+        "Cash out": 1868
+      },
+      "min_history": 5,
+      "customers_with_more_than_one_row": 9298,
+      "fraud_with_profile": 0,
+      "fraud_caught_with_profile": 0,
+      "scored_that_could_reach_threshold": 674,
+      "fraud_that_could_reach_threshold": 8,
+      "round_amount_ceiling": 10.0,
+      "threshold": 30,
+      "current": {
+        "threshold": 30,
+        "fraud": 3736,
+        "legitimate": 443937,
+        "true_positives": 0,
+        "false_positives": 0
+      },
+      "sweep": [
+        {
+          "threshold": 10,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 173,
+          "false_positives": 29
+        },
+        {
+          "threshold": 15,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 20,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 25,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 30,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 35,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 40,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 45,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 50,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        }
+      ],
+      "applicability": [
+        {
+          "rule": "Amount anomaly",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Micro amount",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Velocity",
+          "not_applicable": "PaySim times transactions to the hour, so no earlier transaction can fall inside the rule's 30-minute window.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Unusual hour",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Category mismatch",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Geographic anomaly",
+          "not_applicable": "PaySim has no location data.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Round amount",
+          "not_applicable": "",
+          "applicable_to": 447661
+        },
+        {
+          "rule": "Daily spend spike",
+          "not_applicable": "",
+          "applicable_to": 674
+        },
+        {
+          "rule": "New category burst",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Account drain",
+          "not_applicable": "",
+          "applicable_to": 0
+        }
+      ],
+      "rules_on_caught": [],
+      "rules_on_false_positives": [],
+      "missed": 3736,
+      "missed_patterns": [
+        [
+          "Transfer, no earlier transactions",
+          1865
+        ],
+        [
+          "Cash out, no earlier transactions",
+          1851
+        ],
+        [
+          "Cash out, not scored",
+          12
+        ],
+        [
+          "Cash out, 1 to 4 earlier transactions",
+          5
+        ],
+        [
+          "Transfer, 1 to 4 earlier transactions",
+          3
+        ]
+      ],
+      "missed_in_transfer_cash_out_pair": 3715
+    },
+    "held_out_after_without_history": {
+      "rows": 575590,
+      "split": "held-out",
+      "steps": [
+        401,
+        null
+      ],
+      "history_from_step": 401,
+      "registry_version": "a4d318e74a7a8a38",
+      "registry_label": "v1.1",
+      "sample": null,
+      "account_drain": {
+        "fired_on_fraud": 0,
+        "fired_on_legitimate": 0,
+        "fired_on_debit": 0,
+        "money_out_fraud": 3724,
+        "fraud_without_enough_history": 3724,
+        "fraud_with_no_history": 3724
+      },
+      "scored": 447661,
+      "excluded": {
+        "Cash in: money arriving, not spending": 127917,
+        "Zero amount": 12
+      },
+      "fraud": 3736,
+      "legitimate_scored": 443937,
+      "fraud_by_type": {
+        "Transfer": 1868,
+        "Cash out": 1868
+      },
+      "min_history": 5,
+      "customers_with_more_than_one_row": 9298,
+      "fraud_with_profile": 0,
+      "fraud_caught_with_profile": 0,
+      "scored_that_could_reach_threshold": 9,
+      "fraud_that_could_reach_threshold": 0,
+      "round_amount_ceiling": 10.0,
+      "threshold": 30,
+      "current": {
+        "threshold": 30,
+        "fraud": 3736,
+        "legitimate": 443937,
+        "true_positives": 0,
+        "false_positives": 0
+      },
+      "sweep": [
+        {
+          "threshold": 10,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 173,
+          "false_positives": 29
+        },
+        {
+          "threshold": 15,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 20,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 25,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 30,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 35,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 40,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 45,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        },
+        {
+          "threshold": 50,
+          "fraud": 3736,
+          "legitimate": 443937,
+          "true_positives": 0,
+          "false_positives": 0
+        }
+      ],
+      "applicability": [
+        {
+          "rule": "Amount anomaly",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Micro amount",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Velocity",
+          "not_applicable": "PaySim times transactions to the hour, so no earlier transaction can fall inside the rule's 30-minute window.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Unusual hour",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Category mismatch",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Geographic anomaly",
+          "not_applicable": "PaySim has no location data.",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Round amount",
+          "not_applicable": "",
+          "applicable_to": 447661
+        },
+        {
+          "rule": "Daily spend spike",
+          "not_applicable": "",
+          "applicable_to": 9
+        },
+        {
+          "rule": "New category burst",
+          "not_applicable": "",
+          "applicable_to": 0
+        },
+        {
+          "rule": "Account drain",
+          "not_applicable": "",
+          "applicable_to": 0
+        }
+      ],
+      "rules_on_caught": [],
+      "rules_on_false_positives": [],
+      "missed": 3736,
+      "missed_patterns": [
+        [
+          "Transfer, no earlier transactions",
+          1868
+        ],
+        [
+          "Cash out, no earlier transactions",
+          1856
+        ],
+        [
+          "Cash out, not scored",
+          12
+        ]
+      ],
+      "missed_in_transfer_cash_out_pair": 3715
+    }
+  },
+  "generated": {
+    "before": {
+      "threshold": 30,
+      "episodes": 40,
+      "episodes_caught": 40,
+      "legitimate": 28067,
+      "false_positives": 1,
+      "fraud_transactions": 105,
+      "fraud_transactions_flagged": 100
+    },
+    "after": {
+      "threshold": 30,
+      "episodes": 40,
+      "episodes_caught": 40,
+      "legitimate": 28067,
+      "false_positives": 1,
+      "fraud_transactions": 105,
+      "fraud_transactions_flagged": 100
+    },
+    "baseline": {
+      "seeds": [
+        42,
+        7,
+        1234,
+        2026,
+        99
+      ],
+      "threshold": 30,
+      "episodes": 40,
+      "episodes_caught": 40,
+      "episode_recall": 1.0,
+      "legitimate": 28067,
+      "false_positives": 1,
+      "false_positive_rate": 3.5629030534079165e-05
+    }
+  },
+  "experiment": {
+    "A": {
+      "flagged_fraud": 2225,
+      "flagged_legitimate": 60669,
+      "fraud": 4473,
+      "fraud_transfers": 2229,
+      "legitimate": 4511186,
+      "legitimate_transfers": 479211,
+      "recall": 0.49742901855577915,
+      "recall_on_transfers": 0.9982054733064154,
+      "precision": 0.03537698349604096,
+      "false_positive_rate": 0.013448569843939044,
+      "false_positive_rate_on_transfers": 0.1266018517938862
+    },
+    "B": {
+      "flagged_fraud": 1067,
+      "flagged_legitimate": 31145,
+      "fraud": 4473,
+      "fraud_transfers": 2229,
+      "legitimate": 4511186,
+      "legitimate_transfers": 479211,
+      "recall": 0.2385423653029287,
+      "recall_on_transfers": 0.47868999551368324,
+      "precision": 0.03312430150254563,
+      "false_positive_rate": 0.006903949427046458,
+      "false_positive_rate_on_transfers": 0.06499224767378044
+    }
+  }
+}

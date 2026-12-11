@@ -27,6 +27,18 @@ HIGH_RISK_CATEGORIES: frozenset[Category] = frozenset(
 )
 
 
+class TransactionKind(str, Enum):
+    """How money leaves the account. An enum value like ``category``: clients
+    map it to display text and never show it raw."""
+
+    # Paying a merchant: every card purchase, and the default.
+    PAYMENT = "payment"
+    # Sending money to another account.
+    TRANSFER = "transfer"
+    # Taking money out as cash, or out of the service to a bank account.
+    CASH_OUT = "cash_out"
+
+
 class Transaction(BaseModel):
     transaction_id: str
     user_id: str
@@ -38,6 +50,10 @@ class Transaction(BaseModel):
     state: str
     latitude: float
     longitude: float
+    kind: TransactionKind = TransactionKind.PAYMENT
+    # The account the money goes to, when known (a transfer's payee). Known when
+    # the transaction is made, so a rule may read it.
+    counterparty: Optional[str] = None
     # Ground truth for evaluation only. Never surfaced to users.
     is_fraud: bool = False
 
