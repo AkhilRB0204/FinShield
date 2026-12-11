@@ -1,0 +1,16 @@
+{
+  "seeds": [
+    42,
+    7,
+    1234,
+    2026,
+    99
+  ],
+  "threshold": 30,
+  "episodes": 40,
+  "episodes_caught": 40,
+  "episode_recall": 1.0,
+  "legitimate": 28067,
+  "false_positives": 1,
+  "false_positive_rate": 3.5629030534079165e-05
+}

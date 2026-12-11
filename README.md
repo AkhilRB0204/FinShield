@@ -1,5 +1,7 @@
 # FinShield
 
+[![CI](https://github.com/AkhilRB0204/FinShield/actions/workflows/ci.yml/badge.svg)](https://github.com/AkhilRB0204/FinShield/actions/workflows/ci.yml)
+
 FinShield is fraud detection for people and small businesses who have been priced out of enterprise security tooling. It has two deterministic detection engines: one scores card transactions against each customer's own spending baseline, the other screens messages such as emails and texts for the patterns scam messages share. Both use the same scoring module and the same weighted rules held as data in a registry. A language model then explains a result in plain English, and never decides it. The same input always gets the same score, and every score can be traced to the rules that produced it.
 
 - **Live demo:** https://finshield-mu.vercel.app
@@ -141,6 +143,12 @@ The booking was made in the middle of a gift-card run on the same card: theft-la
 
 These numbers come from synthetic data built around the patterns the rules were written for. They show the rules do what they were designed to do; they aren't an estimate of performance on real fraud.
 
+### The CI gate
+
+Every push and pull request runs `python -m app.evaluate --check-baseline`, which compares the numbers at the current threshold with the committed baseline in [`backend/evaluation/baseline.json`](backend/evaluation/baseline.json) (40 of 40 episodes caught, 1 of 28067 false positives, threshold 30). The build fails if episode recall drops or false positives rise, and the job log shows a before/after table. A change to the threshold or the seeds also fails until the baseline is updated.
+
+An improvement passes but isn't recorded on its own. To record one, or any other deliberate change, run `python -m app.evaluate --update-baseline` and commit the new baseline with the change that caused it.
+
 ---
 
 ## Red-team results
@@ -272,6 +280,10 @@ pip install -r requirements-dev.txt     # adds pytest and httpx
 
 python -m pytest tests                  # full test suite
 python -m app.evaluate                  # threshold sweep over five seeded datasets
+python -m app.evaluate --check-baseline # the CI gate: fails if recall drops or false positives rise
+python -m app.evaluate --update-baseline  # record a deliberate change; commit the baseline
+
+cd ../frontend && npm test              # frontend tests (Vitest)
 
 python -m app.redteam                   # message red team, offline (deterministic), seed 42
 python -m app.redteam --target transactions
@@ -290,7 +302,7 @@ The red team and the PaySim evaluation write their reports to `backend/evaluatio
 From an actual run of `python -m pytest tests`:
 
 ```
-410 passed, 10 skipped, 9 xfailed
+499 passed, 10 skipped, 9 xfailed
 ```
 
 - **10 skipped:** live tests against a running model deployment, which run only when `FINSHIELD_LIVE_URL` is set.

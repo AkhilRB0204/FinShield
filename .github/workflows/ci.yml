@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Read-only: CI checks code, it never writes to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request supersedes a run in progress.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# No secrets, on purpose: scoring, the evaluation and the tests run offline. Without
+# a model key, explanations fall back to their deterministic form and the live-model
+# tests skip themselves.
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - name: Install requirements and requirements-dev
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run pytest
+        run: python -m pytest tests
+
+  evaluation:
+    name: Evaluation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install requirements
+        run: pip install -r requirements.txt
+      # Fails if episode recall drops or false positives rise against
+      # backend/evaluation/baseline.json. The table goes to the job log and to the
+      # run's summary page. To record a deliberate change, run
+      # `python -m app.evaluate --update-baseline` locally and commit the baseline.
+      - name: Compare with the committed baseline
+        run: |
+          status=0
+          python -m app.evaluate --check-baseline > "$RUNNER_TEMP/gate.md" || status=$?
+          cat "$RUNNER_TEMP/gate.md"
+          # The summary page gets the table without the annotation commands.
+          grep -v '^::' "$RUNNER_TEMP/gate.md" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+
+  frontend:
+    name: Frontend build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
