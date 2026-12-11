@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Category(str, Enum):
@@ -72,6 +73,15 @@ class RiskLevel(str, Enum):
     CRITICAL = "critical"
 
 
+# The lowest score of each level above low, highest level first. Part of the
+# rule registry's version (see ``registry_version.py``): a change here changes decisions.
+LEVEL_MIN_SCORES: tuple[tuple[RiskLevel, float], ...] = (
+    (RiskLevel.CRITICAL, 75),
+    (RiskLevel.HIGH, 50),
+    (RiskLevel.MEDIUM, 25),
+)
+
+
 class ExplanationSubject(BaseModel):
     """What was assessed, described for the explainer.
 
@@ -99,13 +109,51 @@ class RiskAssessment(BaseModel):
 
     @staticmethod
     def level_for(score: float) -> RiskLevel:
-        if score >= 75:
-            return RiskLevel.CRITICAL
-        if score >= 50:
-            return RiskLevel.HIGH
-        if score >= 25:
-            return RiskLevel.MEDIUM
+        for level, minimum in LEVEL_MIN_SCORES:
+            if score >= minimum:
+                return level
         return RiskLevel.LOW
+
+
+class AuditFlag(BaseModel):
+    """One indicator as it fired in an audited decision, with its points."""
+
+    model_config = ConfigDict(frozen=True)
+
+    rule: str
+    severity: float
+    weight: float
+    points: float
+    detail: str
+
+
+class AuditRecord(BaseModel):
+    """One decision, as made: append-only, and never changed once stored.
+
+    ``sequence`` is assigned by the store, in the order records are appended.
+    ``explanation_source`` is ``None`` when the decision was recorded without an
+    explanation, "model" when a language model wrote it, and "template" when the
+    deterministic fallback did.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    sequence: int = 0
+    transaction_id: str
+    # Naive UTC, like every other time FinShield stores.
+    recorded_at: datetime
+    registry_version: str
+    # The changelog's label for the version when the record was made.
+    registry_label: str
+    review_threshold: float
+    risk_score: float
+    risk_level: RiskLevel
+    flags: tuple[AuditFlag, ...] = ()
+    explanation_source: Optional[Literal["model", "template"]] = None
+
+    @property
+    def flagged_for_review(self) -> bool:
+        return self.risk_score >= self.review_threshold
 
 
 class ReviewDecision(str, Enum):

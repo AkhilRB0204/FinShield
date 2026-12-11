@@ -55,6 +55,10 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install requirements
         run: pip install -r requirements.txt
+      # Fails if the rule registry changed without an entry in backend/rules_changelog.md,
+      # so every version that makes decisions has a label, a date and a reason.
+      - name: Rule registry version is in the changelog
+        run: python -m app.registry_version --check
       # Fails if episode recall drops or false positives rise against
       # backend/evaluation/baseline.json. The table goes to the job log and to the
       # run's summary page. To record a deliberate change, run

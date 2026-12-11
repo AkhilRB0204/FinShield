@@ -1,6 +1,6 @@
 """``TransactionRepository`` backed by SQL, using SQLite from the standard library.
 
-Five tables, one row per thing they describe:
+Seven tables, one row per thing they describe:
 
 - ``customers``: one row per customer profile.
 - ``transactions``: one row per transaction, indexed by customer and time.
@@ -8,7 +8,9 @@ Five tables, one row per thing they describe:
 - ``flags``: one row per indicator that fired on a transaction, in the order the
   detector reported them.
 - ``reviews``: one row per reviewed transaction, holding the analyst's current
-  decision. The only table written after the store is built.
+  decision. The only table whose rows change after the store is built.
+- ``registry_versions`` and ``audit_records``: the audit trail, append-only.
+  Triggers refuse ``UPDATE`` and ``DELETE`` on both.
 
 Scores are computed once by the detection engine when the store is built, then
 stored. Nothing here scores, rounds or re-derives a number: SQLite stores floats
@@ -25,11 +27,15 @@ import json
 import sqlite3
 import threading
 from datetime import datetime
-from typing import Iterable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 
+from .audit import audit_record, utc_now
 from .detection import assess_all
 from .generator import generate_dataset
+from .registry_version import RegistryVersion, current_version
 from .models import (
+    AuditFlag,
+    AuditRecord,
     Category,
     FraudFlag,
     Review,
@@ -97,6 +103,35 @@ CREATE TABLE reviews (
     reviewed_at    TEXT NOT NULL  -- ISO 8601, naive UTC
 );
 CREATE INDEX reviews_by_time ON reviews (reviewed_at, transaction_id);
+
+-- The audit trail. Append-only: the triggers below refuse UPDATE and DELETE.
+CREATE TABLE registry_versions (
+    version_id TEXT PRIMARY KEY,
+    snapshot   TEXT NOT NULL  -- JSON: everything in the registry that can change a decision
+);
+
+CREATE TABLE audit_records (
+    sequence           INTEGER PRIMARY KEY AUTOINCREMENT,
+    transaction_id     TEXT NOT NULL REFERENCES transactions (transaction_id),
+    recorded_at        TEXT NOT NULL,  -- ISO 8601, naive UTC
+    registry_version   TEXT NOT NULL REFERENCES registry_versions (version_id),
+    registry_label     TEXT NOT NULL,
+    review_threshold   REAL NOT NULL,
+    risk_score         REAL NOT NULL,
+    risk_level         TEXT NOT NULL,
+    flags              TEXT NOT NULL,  -- JSON list of {rule, severity, weight, points, detail}, in order
+    explanation_source TEXT CHECK (explanation_source IN ('model', 'template'))
+);
+CREATE INDEX audit_by_transaction ON audit_records (transaction_id, sequence);
+
+CREATE TRIGGER audit_records_no_update BEFORE UPDATE ON audit_records
+BEGIN SELECT RAISE(ABORT, 'audit records are append-only'); END;
+CREATE TRIGGER audit_records_no_delete BEFORE DELETE ON audit_records
+BEGIN SELECT RAISE(ABORT, 'audit records are append-only'); END;
+CREATE TRIGGER registry_versions_no_update BEFORE UPDATE ON registry_versions
+BEGIN SELECT RAISE(ABORT, 'registry versions are append-only'); END;
+CREATE TRIGGER registry_versions_no_delete BEFORE DELETE ON registry_versions
+BEGIN SELECT RAISE(ABORT, 'registry versions are append-only'); END;
 """
 
 _TRANSACTION_COLUMNS = (
@@ -120,9 +155,12 @@ class SqliteRepository:
         rules: Mapping[str, RuleConfig] = RULES,
         review_threshold: float = REVIEW_THRESHOLD,
         path: str = ":memory:",
+        clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self.review_threshold = review_threshold
         self.rules = rules
+        self._clock = clock
+        self.registry_version = current_version(rules, review_threshold)
         # FastAPI runs sync routes on a thread pool, so one connection is shared
         # across threads and every use of it holds this lock.
         self._lock = threading.Lock()
@@ -165,6 +203,16 @@ class SqliteRepository:
                     (a.transaction_id, i, f.rule, f.severity, f.weight, f.detail)
                     for a in assessments
                     for i, f in enumerate(a.flags)
+                ],
+            )
+        self.save_registry_version(self.registry_version)
+        scored_at = self.now()
+        with self._lock, self._db:
+            self._db.executemany(
+                f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    _audit_row(audit_record(a, self.registry_version, review_threshold, scored_at))
+                    for a in assessments
                 ],
             )
 
@@ -284,6 +332,77 @@ class SqliteRepository:
     def list_reviews(self) -> list[Review]:
         rows = self._rows(f"SELECT {_REVIEW_COLUMNS} FROM reviews ORDER BY reviewed_at DESC, transaction_id DESC")
         return [_review(r) for r in rows]
+
+    # --- Audit trail (append-only) --------------------------------------------
+
+    def now(self) -> datetime:
+        return self._clock()
+
+    def append_audit(self, record: AuditRecord) -> AuditRecord:
+        try:
+            with self._lock, self._db:
+                cursor = self._db.execute(
+                    f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    _audit_row(record),
+                )
+                sequence = cursor.lastrowid
+        except sqlite3.IntegrityError:
+            raise KeyError(record.transaction_id) from None
+        return record.model_copy(update={"sequence": sequence})
+
+    def list_audit(self, transaction_id: str) -> list[AuditRecord]:
+        rows = self._rows(
+            f"SELECT sequence, {_AUDIT_INSERT_COLUMNS} FROM audit_records WHERE transaction_id = ? ORDER BY sequence",
+            (transaction_id,),
+        )
+        return [_audit(r) for r in rows]
+
+    def save_registry_version(self, version: RegistryVersion) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT INTO registry_versions (version_id, snapshot) VALUES (?, ?) ON CONFLICT (version_id) DO NOTHING",
+                (version.version_id, json.dumps(version.snapshot, sort_keys=True)),
+            )
+
+    def get_registry_snapshot(self, version_id: str) -> Optional[dict[str, Any]]:
+        rows = self._rows("SELECT snapshot FROM registry_versions WHERE version_id = ?", (version_id,))
+        return json.loads(rows[0][0]) if rows else None
+
+
+_AUDIT_INSERT_COLUMNS = (
+    "transaction_id, recorded_at, registry_version, registry_label, review_threshold, "
+    "risk_score, risk_level, flags, explanation_source"
+)
+
+
+def _audit_row(record: AuditRecord) -> tuple:
+    return (
+        record.transaction_id,
+        record.recorded_at.isoformat(timespec="microseconds"),
+        record.registry_version,
+        record.registry_label,
+        record.review_threshold,
+        record.risk_score,
+        record.risk_level.value,
+        # JSON writes floats with repr, which reads back to the identical double.
+        json.dumps([f.model_dump() for f in record.flags]),
+        record.explanation_source,
+    )
+
+
+def _audit(row: tuple) -> AuditRecord:
+    return AuditRecord(
+        sequence=row[0],
+        transaction_id=row[1],
+        recorded_at=datetime.fromisoformat(row[2]),
+        registry_version=row[3],
+        registry_label=row[4],
+        review_threshold=row[5],
+        risk_score=row[6],
+        risk_level=RiskLevel(row[7]),
+        flags=tuple(AuditFlag(**f) for f in json.loads(row[8])),
+        explanation_source=row[9],
+    )
 
 
 _REVIEW_COLUMNS = "transaction_id, decision, note, reviewed_at"

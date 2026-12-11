@@ -88,6 +88,8 @@ The backend modules are all in `backend/app/`:
 | `ask.py`                                      | The query interface's tools and tool-use loop                                   |
 | `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`). Its 90 days end yesterday; the same seed gives the same scores on any day, only the dates move |
 | `repository.py`                               | The `TransactionRepository` protocol the API depends on, and the in-memory store |
+| `registry_version.py`                         | The transaction registry's version id (a hash of everything that can change a decision) and its label from `backend/rules_changelog.md` |
+| `audit.py`, `replay.py`                       | The append-only audit trail of decisions, and replaying one against the current rules (`python -m app.replay --transaction <id>`) |
 | `reviews.py`                                  | Analyst review stats: number reviewed, precision on reviewed flags, false positives by the rules that fired. Reviews never change a score |
 | `sql_repository.py`                           | The SQL store (SQLite): customers, transactions, assessments and flags tables. Chosen with `STORAGE=sqlite` (default) or `memory`; both must return identical results |
 | `evaluate.py`                                 | The evaluation harness (`evaluate`, `sweep`): episode recall and false positives on seeded synthetic data |

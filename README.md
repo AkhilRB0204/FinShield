@@ -151,6 +151,18 @@ An improvement passes but isn't recorded on its own. To record one, or any other
 
 ---
 
+## Audit trail and rule versions
+
+A bank that uses an automated decision has to be able to say afterwards why it was made, and to show that the same inputs and the same rules give the same result. Regulators, auditors and customers who dispute a decision all ask that question, and "the rules have changed since" is not an answer. Explaining a decision months later means knowing exactly which rules made it.
+
+- **Every registry has a version.** Its id is a hash of everything that can change a decision: rule weights and params, which rules count as independent signals, the review threshold, the score caps, the compound bonus and the risk-level cut-offs. Labels and descriptions don't count, since they change wording, not outcomes. [`backend/rules_changelog.md`](backend/rules_changelog.md) gives each id a label (currently v1.0), a date, what changed and why. CI fails if the rules change without a changelog entry.
+- **Every decision is recorded, append-only.** Each record holds the transaction, when it was recorded, the registry version, the score, the level, each indicator with its weight, severity and points, and whether the explanation came from the language model or the template. A new record is added when an explanation is shown and what a reader sees has changed. The stores have no way to change or remove a record, the SQLite tables refuse `UPDATE` and `DELETE` with triggers, and the API's `GET /audit/{transaction_id}` is read-only.
+- **Any decision can be replayed.** `python -m app.replay --transaction <id>` and `GET /audit/{transaction_id}` put the original decision next to a re-score with today's rules, and mark each indicator and registry setting that differs. When the registry version is unchanged but the score isn't, the difference comes from the rule code or the customer's history, and replay says so. The transaction page shows "Scored with rules v1.0", plus a short note when today's rules would decide differently.
+
+The version covers the registry's data, not the rule code itself; replay is what catches a change in rule logic. What-if scores from `POST /analyze` aren't recorded, because they describe transactions no store holds. The demo builds its data fresh at every start, so its trail begins at that start; keeping decisions across rule changes needs a store that persists.
+
+---
+
 ## Red-team results
 
 `python -m app.redteam` tries to evade both detectors with synthetic attacks and reports what got through. The reports are in `backend/evaluation/` (seed 42, offline mode).
@@ -283,7 +295,9 @@ python -m app.evaluate                  # threshold sweep over five seeded datas
 python -m app.evaluate --check-baseline # the CI gate: fails if recall drops or false positives rise
 python -m app.evaluate --update-baseline  # record a deliberate change; commit the baseline
 
-cd ../frontend && npm test              # frontend tests (Vitest)
+python -m app.registry_version          # the rule registry's version id and label
+python -m app.registry_version --check  # CI: fails if the changelog doesn't record the current version
+python -m app.replay --transaction 000123  # a recorded decision next to today's rules
 
 python -m app.redteam                   # message red team, offline (deterministic), seed 42
 python -m app.redteam --target transactions
@@ -291,6 +305,8 @@ python -m app.redteam --llm             # model rewrites, at most 3 calls; needs
 
 # PaySim: download the CSV and place it at backend/data/external/paysim.csv
 python -m app.external_eval --path data/external/paysim.csv [--sample N]
+
+cd ../frontend && npm test              # frontend tests (Vitest)
 ```
 
 The red team and the PaySim evaluation write their reports to `backend/evaluation/`. The transaction red team also rewrites `backend/tests/redteam_transaction_evasions.json`. The PaySim dataset itself isn't distributed with this repository.
@@ -302,7 +318,7 @@ The red team and the PaySim evaluation write their reports to `backend/evaluatio
 From an actual run of `python -m pytest tests`:
 
 ```
-499 passed, 10 skipped, 9 xfailed
+537 passed, 10 skipped, 9 xfailed
 ```
 
 - **10 skipped:** live tests against a running model deployment, which run only when `FINSHIELD_LIVE_URL` is set.

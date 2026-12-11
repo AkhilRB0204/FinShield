@@ -10,12 +10,16 @@ computed one are the same assessment.
 
 from __future__ import annotations
 
+import copy
 import threading
-from typing import Iterable, Mapping, Optional, Protocol, runtime_checkable
+from datetime import datetime
+from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, runtime_checkable
 
+from .audit import audit_record, utc_now
 from .detection import assess_all
 from .generator import generate_dataset
-from .models import Review, RiskAssessment, Transaction, UserProfile
+from .models import AuditRecord, Review, RiskAssessment, Transaction, UserProfile
+from .registry_version import RegistryVersion, current_version
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
 
 
@@ -64,6 +68,34 @@ class TransactionRepository(Protocol):
         ...
 
 
+    # The audit trail. Append-only: there is deliberately no method to change or
+    # remove a record or a registry version.
+
+    # The registry version the store's assessments were scored with.
+    registry_version: RegistryVersion
+
+    def now(self) -> datetime:
+        """The store's clock, naive UTC. Injectable so tests can compare stores."""
+        ...
+
+    def append_audit(self, record: AuditRecord) -> AuditRecord:
+        """Append ``record`` and return it with its ``sequence``, which counts up
+        from 1 across the whole store. Raises ``KeyError`` for a transaction the
+        store does not hold."""
+        ...
+
+    def list_audit(self, transaction_id: str) -> list[AuditRecord]:
+        """Every record for one transaction, oldest first."""
+        ...
+
+    def save_registry_version(self, version: RegistryVersion) -> None:
+        """Keep a version's snapshot, so a later replay can show what changed.
+        Saving a version that is already kept changes nothing."""
+        ...
+
+    def get_registry_snapshot(self, version_id: str) -> Optional[dict[str, Any]]: ...
+
+
 def newest_reviews_first(reviews: Iterable[Review]) -> list[Review]:
     return sorted(reviews, key=lambda r: (r.reviewed_at, r.transaction_id), reverse=True)
 
@@ -77,7 +109,9 @@ class InMemoryRepository:
         transactions: Iterable[Transaction],
         rules: Mapping[str, RuleConfig] = RULES,
         review_threshold: float = REVIEW_THRESHOLD,
+        clock: Callable[[], datetime] = utc_now,
     ) -> None:
+        self._clock = clock
         self._profiles = list(profiles)
         self._profile_by_id = {p.user_id: p for p in self._profiles}
         self.review_threshold = review_threshold
@@ -98,6 +132,18 @@ class InMemoryRepository:
         }
         self._reviews: dict[str, Review] = {}
         self._reviews_lock = threading.Lock()
+
+        # The audit trail: one record per transaction as scored, in time order.
+        self._audit_lock = threading.Lock()
+        self._audit: list[AuditRecord] = []
+        self._audit_by_id: dict[str, list[AuditRecord]] = {}
+        self._snapshots: dict[str, dict[str, Any]] = {}
+        self.registry_version = current_version(rules, review_threshold)
+        self.save_registry_version(self.registry_version)
+        scored_at = self.now()
+        for txn in chronological:
+            assessment = self._assessment_by_id[txn.transaction_id]
+            self.append_audit(audit_record(assessment, self.registry_version, review_threshold, scored_at))
 
     @classmethod
     def from_generated(cls, **kwargs) -> "InMemoryRepository":
@@ -162,3 +208,31 @@ class InMemoryRepository:
         with self._reviews_lock:
             reviews = [r.model_copy() for r in self._reviews.values()]
         return newest_reviews_first(reviews)
+
+    # Records are frozen models with frozen flags, so handing out the stored
+    # objects is safe: nobody can change one.
+
+    def now(self) -> datetime:
+        return self._clock()
+
+    def append_audit(self, record: AuditRecord) -> AuditRecord:
+        if record.transaction_id not in self._transaction_by_id:
+            raise KeyError(record.transaction_id)
+        with self._audit_lock:
+            stored = record.model_copy(update={"sequence": len(self._audit) + 1})
+            self._audit.append(stored)
+            self._audit_by_id.setdefault(record.transaction_id, []).append(stored)
+        return stored
+
+    def list_audit(self, transaction_id: str) -> list[AuditRecord]:
+        with self._audit_lock:
+            return list(self._audit_by_id.get(transaction_id, ()))
+
+    def save_registry_version(self, version: RegistryVersion) -> None:
+        with self._audit_lock:
+            self._snapshots.setdefault(version.version_id, copy.deepcopy(version.snapshot))
+
+    def get_registry_snapshot(self, version_id: str) -> Optional[dict[str, Any]]:
+        with self._audit_lock:
+            snapshot = self._snapshots.get(version_id)
+        return copy.deepcopy(snapshot) if snapshot is not None else None

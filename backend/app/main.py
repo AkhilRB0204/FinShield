@@ -36,7 +36,21 @@ from .generator import CITIES, haversine_miles
 from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
-from .models import Category, FraudFlag, Review, ReviewDecision, RiskAssessment, RiskLevel, Transaction, UserProfile
+from .audit import record_explanation
+from .models import (
+    AuditRecord,
+    Category,
+    FraudFlag,
+    Review,
+    ReviewDecision,
+    RiskAssessment,
+    RiskLevel,
+    Transaction,
+    UserProfile,
+)
+from .registry_version import UNRELEASED, label_for
+from .replay import Replay, replay
+from .replay import rule_label as replay_rule_label
 from .repository import InMemoryRepository, TransactionRepository
 from .reviews import review_stats
 from .sql_repository import SqliteRepository
@@ -418,6 +432,22 @@ class ReviewView(BaseModel):
         return cls(**review.model_dump())
 
 
+class RulesVersionView(BaseModel):
+    """Which rules made this decision, and whether the current rules agree.
+    Labels come from the rules changelog; "unreleased" when it has none."""
+
+    scored_with: str
+    scored_with_id: str
+    current: str
+    current_id: str
+    # Whether re-scoring with the current rules gives a different decision.
+    rescored_differently: bool
+    # The current rules' decision, exactly as computed.
+    current_risk_score: float
+    current_risk_level: RiskLevel
+    current_flagged_for_review: bool
+
+
 class TransactionDetail(TransactionView):
     indicators: list[IndicatorView]
     # Labels of the rules that were checked and did not fire, in registry order.
@@ -428,6 +458,125 @@ class TransactionDetail(TransactionView):
     explanation_source: Optional[ExplanationSource] = None
     # The analyst's current decision, if any. Never shown to the model.
     review: Optional[ReviewView] = None
+    # The registry version of the recorded decision, and a replay with today's rules.
+    rules_version: Optional[RulesVersionView] = None
+
+
+class AuditIndicatorView(BaseModel):
+    indicator: str
+    severity: float
+    weight: float
+    points: float
+    detail: str
+
+
+class AuditRecordView(BaseModel):
+    sequence: int
+    recorded_at: datetime
+    rules_version: str
+    rules_version_id: str
+    review_threshold: float
+    risk_score: float
+    risk_level: RiskLevel
+    flagged_for_review: bool
+    indicators: list[AuditIndicatorView]
+    # "model" or "template"; null when the decision was recorded without an explanation.
+    explanation_source: Optional[Literal["model", "template"]] = None
+
+    @classmethod
+    def of(cls, record: AuditRecord) -> "AuditRecordView":
+        return cls(
+            sequence=record.sequence,
+            recorded_at=record.recorded_at,
+            rules_version=_version_label(record.registry_version, record.registry_label),
+            rules_version_id=record.registry_version,
+            review_threshold=record.review_threshold,
+            risk_score=record.risk_score,
+            risk_level=record.risk_level,
+            flagged_for_review=record.flagged_for_review,
+            indicators=[
+                AuditIndicatorView(
+                    indicator=replay_rule_label(f.rule), severity=f.severity, weight=f.weight, points=f.points, detail=f.detail
+                )
+                for f in record.flags
+            ],
+            explanation_source=record.explanation_source,
+        )
+
+
+class IndicatorComparisonView(BaseModel):
+    indicator: str
+    status: Literal["unchanged", "changed", "now fires", "no longer fires"]
+    original_points: Optional[float]
+    current_points: Optional[float]
+    original_weight: Optional[float]
+    current_weight: Optional[float]
+    original_severity: Optional[float]
+    current_severity: Optional[float]
+
+
+class RegistryChangeView(BaseModel):
+    # The indicator the setting belongs to; null for a setting outside the rules.
+    indicator: Optional[str]
+    setting: str
+    before: str
+    after: str
+
+
+class ReplayView(BaseModel):
+    original: AuditRecordView
+    current_rules_version: str
+    current_rules_version_id: str
+    current_risk_score: float
+    current_risk_level: RiskLevel
+    current_flagged_for_review: bool
+    score_changed: bool
+    level_changed: bool
+    flagged_changed: bool
+    differs: bool
+    indicators: list[IndicatorComparisonView]
+    # Null when the store kept no copy of the original registry version.
+    registry_changes: Optional[list[RegistryChangeView]]
+    summary: str
+
+    @classmethod
+    def of(cls, result: Replay) -> "ReplayView":
+        return cls(
+            original=AuditRecordView.of(result.original),
+            current_rules_version=result.current_version.label,
+            current_rules_version_id=result.current_version.version_id,
+            current_risk_score=result.current.risk_score,
+            current_risk_level=result.current.risk_level,
+            current_flagged_for_review=result.current_flagged,
+            score_changed=result.score_changed,
+            level_changed=result.level_changed,
+            flagged_changed=result.flagged_changed,
+            differs=result.differs,
+            indicators=[
+                IndicatorComparisonView(indicator=replay_rule_label(i.rule), **{k: v for k, v in i.__dict__.items() if k != "rule"})
+                for i in result.indicators
+            ],
+            registry_changes=None if result.registry_changes is None else [
+                RegistryChangeView(
+                    indicator=replay_rule_label(c.rule) if c.rule else None, setting=c.setting, before=c.before, after=c.after
+                )
+                for c in result.registry_changes
+            ],
+            summary=result.explain_difference(),
+        )
+
+
+class AuditView(BaseModel):
+    transaction_id: str
+    # Oldest first. The first record is the original decision.
+    records: list[AuditRecordView]
+    # The original decision re-scored with the current rules.
+    replay: ReplayView
+
+
+def _version_label(version_id: str, recorded_label: str) -> str:
+    label = label_for(version_id)
+    return recorded_label if label == UNRELEASED else label
 
 
 class CustomerView(BaseModel):
@@ -822,10 +971,40 @@ def get_transaction(
         detail.explanation = written.explanation
         detail.action = written.action
         detail.explanation_source = explanation_source(written)
+        record_explanation(repo, assessment, "model" if written.source == "model" else "template")
     # Read after the explanation, which never sees it, so it is as fresh as possible.
     review = repo.get_review(transaction_id)
     detail.review = ReviewView.of(review) if review is not None else None
+
+    trail = repo.list_audit(transaction_id)
+    if trail:
+        result = replay(trail[0], repo)
+        detail.rules_version = RulesVersionView(
+            scored_with=_version_label(trail[0].registry_version, trail[0].registry_label),
+            scored_with_id=trail[0].registry_version,
+            current=result.current_version.label,
+            current_id=result.current_version.version_id,
+            rescored_differently=result.differs,
+            current_risk_score=result.current.risk_score,
+            current_risk_level=result.current.risk_level,
+            current_flagged_for_review=result.current_flagged,
+        )
     return detail
+
+
+@app.get("/audit/{transaction_id}", response_model=AuditView)
+def get_audit(transaction_id: str, repo: TransactionRepository = Depends(get_repository)) -> AuditView:
+    """A transaction's audit trail, oldest first, and its original decision
+    re-scored with the current rules. Read-only: audit records are append-only,
+    and no route changes or removes one."""
+    trail = repo.list_audit(transaction_id) if repo.get_transaction(transaction_id) is not None else []
+    if not trail:
+        raise HTTPException(status_code=404, detail=f"No recorded decision for transaction '{transaction_id}'")
+    return AuditView(
+        transaction_id=transaction_id,
+        records=[AuditRecordView.of(r) for r in trail],
+        replay=ReplayView.of(replay(trail[0], repo)),
+    )
 
 
 _REVIEW_LIMITED = {

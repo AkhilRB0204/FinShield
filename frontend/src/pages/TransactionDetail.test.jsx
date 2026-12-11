@@ -100,3 +100,55 @@ describe("Analyst review on the transaction detail page", () => {
     expect(screen.queryByRole("heading", { name: "Analyst review" })).toBeNull();
   });
 });
+
+function rulesVersion(overrides = {}) {
+  return {
+    scored_with: "v1.0",
+    scored_with_id: "870fcf3900be3342",
+    current: "v1.0",
+    current_id: "870fcf3900be3342",
+    rescored_differently: false,
+    current_risk_score: 43.75,
+    current_risk_level: "medium",
+    current_flagged_for_review: true,
+    ...overrides,
+  };
+}
+
+describe("Rules version on the transaction detail page", () => {
+  it("says which rules scored it, and nothing more when today's rules agree", async () => {
+    await show({ ...transaction({ flagged: true }), rules_version: rulesVersion() }, { reviewable: true });
+    expect(screen.getByText("Scored with rules v1.0.")).toBeTruthy();
+    expect(screen.queryByText(/current rules/)).toBeNull();
+  });
+
+  it("notes what the current rules would decide when they differ", async () => {
+    const version = rulesVersion({
+      current: "v1.1",
+      current_id: "9f00aa11bb22cc33",
+      rescored_differently: true,
+      current_risk_score: 27.5,
+      current_risk_level: "medium",
+      current_flagged_for_review: false,
+    });
+    await show({ ...transaction({ flagged: true }), rules_version: version }, { reviewable: true });
+    expect(screen.getByText("Scored with rules v1.0.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The current rules v1.1 would score this 27.5 (Medium) instead, and would no longer flag it for review.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("names unreleased rules by their version id", async () => {
+    const version = rulesVersion({
+      scored_with: "unreleased",
+      scored_with_id: "abcdef0123456789",
+      rescored_differently: true,
+      current_risk_score: 43.75,
+    });
+    await show({ ...transaction({ flagged: true }), rules_version: version }, { reviewable: true });
+    expect(screen.getByText("Scored with unreleased rules (version abcdef0123456789).")).toBeTruthy();
+    expect(screen.getByText("The current rules v1.0 reach the same score through different indicators.")).toBeTruthy();
+  });
+});

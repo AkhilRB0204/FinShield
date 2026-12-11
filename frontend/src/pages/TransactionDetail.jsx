@@ -8,7 +8,7 @@ import ErrorNotice from "../components/ErrorNotice.jsx";
 import ReviewPanel from "../components/ReviewPanel.jsx";
 import ScoreBar, { scoreSegments } from "../components/ScoreBar.jsx";
 import Skeleton from "../components/Skeleton.jsx";
-import { formatDateTime, formatMoney } from "../format.js";
+import { formatDateTime, formatMoney, formatPoints, riskLevelLabel } from "../format.js";
 import { useApi } from "../useApi.js";
 import "./TransactionDetail.css";
 
@@ -69,6 +69,7 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
           </dl>
         </div>
         <ScoreBar segments={segments} breakdown={txn.breakdown} level={txn.risk_level} onHighlight={setHighlighted} />
+        {txn.rules_version && <RulesVersion version={txn.rules_version} txn={txn} />}
       </Band>
 
       <Band>
@@ -92,6 +93,40 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
         </Band>
       )}
     </>
+  );
+}
+
+/**
+ * Which rules made this decision and, when today's rules would decide it
+ * differently, what they would decide. Every figure comes from the API.
+ */
+export function RulesVersion({ version, txn }) {
+  return (
+    <div className="txn-rules-version">
+      <p>Scored with {rulesName(version.scored_with, version.scored_with_id)}.</p>
+      {version.rescored_differently && <p>{differenceNote(version, txn)}</p>}
+    </div>
+  );
+}
+
+function rulesName(label, id) {
+  return label === "unreleased" ? `unreleased rules (version ${id})` : `rules ${label}`;
+}
+
+function differenceNote(version, txn) {
+  const current = `The current ${rulesName(version.current, version.current_id)}`;
+  if (version.current_risk_score === txn.risk_score && version.current_risk_level === txn.risk_level) {
+    return `${current} reach the same score through different indicators.`;
+  }
+  let flagged = "";
+  if (version.current_flagged_for_review !== txn.flagged_for_review) {
+    flagged = version.current_flagged_for_review
+      ? ", and would flag it for review"
+      : ", and would no longer flag it for review";
+  }
+  return (
+    `${current} would score this ${formatPoints(version.current_risk_score)} ` +
+    `(${riskLevelLabel(version.current_risk_level)}) instead${flagged}.`
   );
 }
 

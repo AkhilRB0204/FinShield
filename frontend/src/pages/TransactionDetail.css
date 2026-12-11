@@ -27,3 +27,15 @@
 .txn-fields dd {
   margin: 0;
 }
+
+/* Which rules made the decision: quiet, like other secondary text. */
+.txn-rules-version {
+  margin-top: var(--space-3);
+  max-width: var(--measure);
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.txn-rules-version p + p {
+  margin-top: var(--space-1);
+}
