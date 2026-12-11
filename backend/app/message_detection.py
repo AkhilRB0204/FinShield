@@ -20,10 +20,11 @@ import re
 from dataclasses import dataclass
 from email.utils import parseaddr
 from functools import lru_cache
+from itertools import groupby
 from typing import Callable, Mapping, Optional
 from urllib.parse import urlsplit
 
-from .message_rules import HOMOGLYPHS, MESSAGE_RULES, REVIEW_THRESHOLD, ZERO_WIDTH_CHARACTERS
+from .message_rules import HOMOGLYPHS, MESSAGE_RULES, REVIEW_THRESHOLD, TEXT_NORMALIZATION, ZERO_WIDTH_CHARACTERS
 from .models import ExplanationSubject, FraudFlag, RiskAssessment, RiskLevel
 from .rules import RuleConfig
 from .scoring import assessment_from_flags
@@ -197,19 +198,62 @@ def parse_message(text: str) -> ParsedMessage:
 # --- Matching helpers ------------------------------------------------------------
 
 
+_DIGIT_LETTERS = str.maketrans(TEXT_NORMALIZATION["digit_letters"])
+_DIGIT_WORD_RE = re.compile("[A-Za-z" + re.escape("".join(TEXT_NORMALIZATION["digit_letters"])) + "]+")
+
+
+def _undo_digit_letters(text: str) -> str:
+    """``text`` with digits written for letters turned back ("g1ft" -> "gift"), in
+    words that contain both. Character for character, so positions are unchanged."""
+    def undo(m: re.Match[str]) -> str:
+        word = m.group(0)
+        return word.translate(_DIGIT_LETTERS) if _LATIN_RE.search(word) and not word.isalpha() else word
+
+    return _DIGIT_WORD_RE.sub(undo, text)
+
+
+def _letters_re(part: str) -> str:
+    """One run of letters from a phrase word: doubled letters and, in long words, one
+    separator between letters do not stop it matching."""
+    n = TEXT_NORMALIZATION
+    runs = [(char, len(list(group))) for char, group in groupby(part)]
+    pieces = [re.escape(c) + (f"{{{k},}}" if n["repeated_letters"] else f"{{{k}}}") for c, k in runs]
+    if len(part) < n["split_min_length"]:
+        return "".join(pieces)
+    separator = "(?:" + "|".join(re.escape(s) for s in n["split_separators"]) + ")?"
+    return separator.join(pieces)
+
+
 @lru_cache(maxsize=1024)
 def _phrase_re(phrase: str) -> re.Pattern[str]:
-    words = [re.escape(word) for word in phrase.split()]
+    """A phrase's words in order, separated by whitespace. Within a word, letter runs
+    follow ``_letters_re``; a hyphen also matches a space or nothing ("sign-in",
+    "sign in", "signin"), and any other character must appear as written."""
+    words = []
+    for word in phrase.split():
+        out = []
+        for token in re.findall(r"[A-Za-z]+|-|[^A-Za-z-]", word):
+            if token == "-":
+                out.append(r"[-\s]?")
+            elif token.isalpha():
+                out.append(_letters_re(token))
+            else:
+                out.append(re.escape(token))
+        words.append("".join(out))
     return re.compile(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", re.IGNORECASE)
 
 
 def _find(text: str, phrases: list[str]) -> list[str]:
     """The phrases present in ``text``, as they appear there, in order of first
-    appearance and without repeats. Phrases contained in a longer match are dropped."""
+    appearance and without repeats. Phrases contained in a longer match are dropped.
+
+    Matching runs on ``text`` with digit-letters undone; what is quoted is the same
+    stretch of ``text`` as written."""
+    readable = _undo_digit_letters(text)
     hits: list[tuple[int, int, str]] = []
     for phrase in phrases:
-        for match in _phrase_re(phrase).finditer(text):
-            hits.append((match.start(), match.end(), match.group(0)))
+        for match in _phrase_re(phrase).finditer(readable):
+            hits.append((match.start(), match.end(), text[match.start():match.end()]))
     hits.sort(key=lambda h: (h[0], -(h[1] - h[0])))
     found: list[str] = []
     seen: set[str] = set()

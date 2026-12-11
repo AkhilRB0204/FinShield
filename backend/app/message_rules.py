@@ -14,6 +14,8 @@ whitespace.
 Before any rule reads a message, parsing removes ``ZERO_WIDTH_CHARACTERS`` and
 turns ``HOMOGLYPHS`` into the Latin letters they imitate inside words that mix
 the two alphabets, so phrases and brand names match however they are disguised.
+Phrase matching then follows ``TEXT_NORMALIZATION``: digits written for letters,
+a separator inside a word and doubled letters do not hide a phrase.
 """
 
 from __future__ import annotations
@@ -73,6 +75,22 @@ HOMOGLYPHS = {
     "С": "C",  # С
 }
 
+# How phrase matching sees through respelled keywords. Every phrase list in this
+# registry is matched this way; the message is quoted as written, so a flag shows
+# the disguised spelling ("g1ft c4rd"), not a cleaned-up one.
+TEXT_NORMALIZATION = {
+    # Digits and symbols standing in for letters ("g1ft", "p@yment"). Undone only in
+    # words that also contain a letter, so "4471" and "$97" stay numbers.
+    "digit_letters": {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a"},
+    # A phrase word of at least this many letters still matches with one of
+    # "split_separators" between any two of its letters ("rou-ting", "gi ft",
+    # "pass.word"). Shorter words are left alone: split, they read as other words.
+    "split_min_length": 4,
+    "split_separators": [" ", "-", "."],
+    # A letter written more than once ("baanking", "urrgent") still matches.
+    "repeated_letters": True,
+}
+
 # The currencies the crypto rule recognizes.
 _CRYPTO_ASSETS = ["bitcoin", "btc", "usdt", "tether", "ethereum", "eth", "crypto", "cryptocurrency"]
 
@@ -107,6 +125,9 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "don't delay",
                 "failure to respond",
                 "before it's too late",
+                "last reminder",
+                "final reminder",
+                "straight away",
             ],
             # severity = min(1.0, base_severity + severity_step * (distinct phrases - 1))
             "base_severity": 0.5,
@@ -132,6 +153,15 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         "steam card",
                         "card codes",
                         "scratch off the back",
+                        # Common rewordings of the same request.
+                        "prepaid card",
+                        "prepaid cards",
+                        "e-gift card",
+                        "e-gift cards",
+                        "store voucher",
+                        "store vouchers",
+                        "voucher code",
+                        "voucher codes",
                     ],
                 },
                 {
@@ -151,6 +181,14 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         "verification code",
                         "one-time code",
                         "social security number",
+                        # Common abbreviations and rewordings.
+                        "ssn",
+                        "cvv",
+                        "pin number",
+                        "one-time passcode",
+                        "otp",
+                        "login credentials",
+                        "sign-in credentials",
                     ],
                 },
                 {
@@ -167,6 +205,13 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         "payment details",
                         "send payment",
                         "make a payment",
+                        # Common abbreviations and rewordings.
+                        "bank info",
+                        "banking info",
+                        "iban",
+                        "aba number",
+                        "acct number",
+                        "acct no",
                         # A changed account is the scam-pattern rule's, which needs pressure
                         # alongside it. Cryptocurrency is the "crypto_request" rule's: a mention of
                         # Bitcoin is not a request for payment in it.
@@ -332,6 +377,11 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "deactivated",
                             "unusual activity",
                             "unusual sign-in activity",
+                            "has been restricted",
+                            "temporarily restricted",
+                            "suspicious activity",
+                            "suspicious login",
+                            "irregular login",
                         ],
                         [
                             "verify your account",
@@ -343,6 +393,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "click here",
                             "log in to",
                             "sign in to",
+                            "unlock your account",
+                            "validate your account",
                         ],
                     ],
                 },
@@ -481,6 +533,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "to the wallet address",
                 "to the following wallet",
                 "wallet address below",
+                "bitcoin kiosk",
+                "crypto kiosk",
             ],
             # Regular expressions, matched case-sensitively (Bitcoin's legacy format is).
             "wallet_patterns": [
