@@ -60,7 +60,7 @@ def _clean_state(monkeypatch):
     for name in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "LLM_PROVIDER", "LLM_MODEL"):
         monkeypatch.delenv(name, raising=False)
     api._EXPLANATION_CACHE.clear()
-    for budget in (limits.QUESTIONS, limits.EXPLANATIONS):
+    for budget in (limits.QUESTIONS, limits.EXPLANATIONS, limits.REVIEWS):
         budget.reset()
         monkeypatch.setattr(budget, "per_minute", 0)
         monkeypatch.setattr(budget, "per_day", 0)

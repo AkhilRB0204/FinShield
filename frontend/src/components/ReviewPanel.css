@@ -1,0 +1,72 @@
+.review-panel > h2,
+.review-panel > h3 {
+  margin-bottom: var(--space-3);
+}
+
+/* Each value is its own labelled field, like the transaction's own fields. */
+.review-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0 0 var(--space-4);
+}
+
+.review-current dt {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.review-current dd {
+  margin: 0;
+}
+
+.review-current-note {
+  flex-basis: 100%;
+  max-width: var(--measure);
+}
+
+.review-current-note dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-form {
+  max-width: var(--measure);
+}
+
+.review-note {
+  display: block;
+  min-height: 5rem;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  resize: vertical;
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* The current decision: --accent is the selected-state color. */
+.review-actions .button-secondary[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.review-actions .button-secondary:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+
+.review-status,
+.review-hint {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.review-hint {
+  margin-top: var(--space-2);
+}

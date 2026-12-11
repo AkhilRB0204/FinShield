@@ -213,6 +213,23 @@ export function getStats({ signal } = {}) {
   return request("/stats", { signal });
 }
 
+/**
+ * Record an analyst's decision on a transaction flagged for review, replacing
+ * any earlier one. `decision` is "confirmed" or "false_positive"; `note` is optional.
+ */
+export function reviewTransaction(transactionId, { decision, note = "" }, { signal } = {}) {
+  return request(`/transactions/${encodeURIComponent(transactionId)}/review`, {
+    method: "POST",
+    body: { decision, note },
+    signal,
+  });
+}
+
+/** Number reviewed, precision on reviewed flags, and false positives by indicators. */
+export function getReviewStats({ signal } = {}) {
+  return request("/reviews/stats", { signal });
+}
+
 // A question can take several model turns, each with lookups.
 const ASK_TIMEOUT_MS = 150_000;
 

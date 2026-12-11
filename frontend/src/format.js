@@ -70,6 +70,32 @@ export function formatRate(rate) {
   return `${(rate * 100).toFixed(2)}%`;
 }
 
+const REVIEW_DECISIONS = {
+  confirmed: "Flag confirmed by an analyst",
+  false_positive: "Marked as a false positive by an analyst",
+};
+
+/** Fixed lookup: a review `decision` arrives as an enum value and is never shown raw. */
+export function reviewDecisionLabel(decision) {
+  return REVIEW_DECISIONS[decision] ?? "Reviewed";
+}
+
+/**
+ * A time the API stores as naive UTC (no offset), such as a review's
+ * `reviewed_at`, formatted in the reader's time zone.
+ */
+export function formatUtcDateTime(iso) {
+  const hasOffset = /(Z|[+-]\d\d:\d\d)$/.test(iso);
+  return formatDateTime(hasOffset ? iso : `${iso}Z`);
+}
+
+const list = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
+
+/** ["Velocity", "Geographic anomaly"] → "Velocity and Geographic anomaly". */
+export function formatList(items) {
+  return list.format(items);
+}
+
 const EXPLANATION_SOURCES = {
   model:
     "Written by a language model from the indicators listed. The model explains the score; it did not set it.",

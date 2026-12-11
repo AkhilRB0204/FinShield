@@ -1,12 +1,14 @@
 """``TransactionRepository`` backed by SQL, using SQLite from the standard library.
 
-Four tables, one row per thing they describe:
+Five tables, one row per thing they describe:
 
 - ``customers``: one row per customer profile.
 - ``transactions``: one row per transaction, indexed by customer and time.
 - ``assessments``: one row per transaction, holding its risk score and level.
 - ``flags``: one row per indicator that fired on a transaction, in the order the
   detector reported them.
+- ``reviews``: one row per reviewed transaction, holding the analyst's current
+  decision. The only table written after the store is built.
 
 Scores are computed once by the detection engine when the store is built, then
 stored. Nothing here scores, rounds or re-derives a number: SQLite stores floats
@@ -30,6 +32,8 @@ from .generator import generate_dataset
 from .models import (
     Category,
     FraudFlag,
+    Review,
+    ReviewDecision,
     RiskAssessment,
     RiskLevel,
     Transaction,
@@ -85,6 +89,14 @@ CREATE TABLE flags (
     PRIMARY KEY (transaction_id, position)
 );
 CREATE INDEX flags_by_rule ON flags (rule);
+
+CREATE TABLE reviews (
+    transaction_id TEXT PRIMARY KEY REFERENCES transactions (transaction_id),
+    decision       TEXT NOT NULL CHECK (decision IN ('confirmed', 'false_positive')),
+    note           TEXT NOT NULL,
+    reviewed_at    TEXT NOT NULL  -- ISO 8601, naive UTC
+);
+CREATE INDEX reviews_by_time ON reviews (reviewed_at, transaction_id);
 """
 
 _TRANSACTION_COLUMNS = (
@@ -246,6 +258,44 @@ class SqliteRepository:
             (transaction_id, self.review_threshold),
         )
         return bool(rows)
+
+    # --- Reviews -------------------------------------------------------------
+
+    def save_review(self, review: Review) -> Review:
+        try:
+            with self._lock, self._db:
+                self._db.execute(
+                    "INSERT INTO reviews (transaction_id, decision, note, reviewed_at) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT (transaction_id) DO UPDATE SET "
+                    "decision = excluded.decision, note = excluded.note, reviewed_at = excluded.reviewed_at",
+                    (
+                        review.transaction_id, review.decision.value, review.note,
+                        review.reviewed_at.isoformat(timespec="microseconds"),
+                    ),
+                )
+        except sqlite3.IntegrityError:
+            raise KeyError(review.transaction_id) from None
+        return review.model_copy()
+
+    def get_review(self, transaction_id: str) -> Optional[Review]:
+        rows = self._rows(f"SELECT {_REVIEW_COLUMNS} FROM reviews WHERE transaction_id = ?", (transaction_id,))
+        return _review(rows[0]) if rows else None
+
+    def list_reviews(self) -> list[Review]:
+        rows = self._rows(f"SELECT {_REVIEW_COLUMNS} FROM reviews ORDER BY reviewed_at DESC, transaction_id DESC")
+        return [_review(r) for r in rows]
+
+
+_REVIEW_COLUMNS = "transaction_id, decision, note, reviewed_at"
+
+
+def _review(row: tuple) -> Review:
+    return Review(
+        transaction_id=row[0],
+        decision=ReviewDecision(row[1]),
+        note=row[2],
+        reviewed_at=datetime.fromisoformat(row[3]),
+    )
 
 
 def _profile(row: tuple) -> UserProfile:

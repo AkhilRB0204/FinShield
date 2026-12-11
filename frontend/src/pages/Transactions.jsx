@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { listTransactions } from "../api.js";
 import Band from "../components/Band.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
+import ReviewStats from "../components/ReviewStats.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import {
   customerLabel,
@@ -80,6 +81,10 @@ export default function Transactions() {
         <p className="table-count" aria-live="polite">
           {result.status === "ready" && countLine(result.data.length, { flaggedOnly, limit })}
         </p>
+      </Band>
+
+      <Band>
+        <ReviewStats />
       </Band>
 
       <Band aria-label="Transaction list">

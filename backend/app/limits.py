@@ -1,12 +1,14 @@
-"""Budgets for language-model calls on a public demo.
+"""Budgets for language-model calls and writes on a public demo.
 
 Scoring never consumes a budget: only the calls that reach a model provider do,
-so a visitor who runs out still gets every score, breakdown and indicator.
+and analyst reviews, which write to the store. A visitor who runs out still
+gets every score, breakdown and indicator.
 
-Two independent budgets, each with a per-visitor rate and a daily total:
+Independent budgets, each with a per-visitor rate and a daily total:
 
 - ``QUESTIONS`` for ``/ask``. One question can take several model turns.
 - ``EXPLANATIONS`` for plain-English explanations.
+- ``REVIEWS`` for analyst review decisions.
 
 Limits come from the environment so a deployment can tune them to its
 provider's quota without a code change. Counters live in memory, which suits a
@@ -83,6 +85,12 @@ QUESTIONS = Budget(
 EXPLANATIONS = Budget(
     per_minute=_env_int("EXPLAIN_PER_MINUTE", 20),
     per_day=_env_int("EXPLAIN_PER_DAY", 500),
+)
+# Analyst reviews are writes to a shared store, not model calls, but on a public
+# demo they get the same kind of budget so one visitor cannot flood it.
+REVIEWS = Budget(
+    per_minute=_env_int("REVIEW_PER_MINUTE", 20),
+    per_day=_env_int("REVIEW_PER_DAY", 1000),
 )
 
 

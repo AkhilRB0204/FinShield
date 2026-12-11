@@ -5,6 +5,7 @@ import { getTransaction } from "../api.js";
 import { AssessmentColumns, ColumnsSkeleton, ScoreHeadline, ScoreSkeleton } from "../components/Assessment.jsx";
 import Band from "../components/Band.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
+import ReviewPanel from "../components/ReviewPanel.jsx";
 import ScoreBar, { scoreSegments } from "../components/ScoreBar.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import { formatDateTime, formatMoney } from "../format.js";
@@ -13,16 +14,17 @@ import "./TransactionDetail.css";
 
 export default function TransactionDetail() {
   const { id } = useParams();
-  return <TransactionAssessment id={id} />;
+  return <TransactionAssessment id={id} reviewable />;
 }
 
 /**
  * One transaction's full assessment: score, bar, indicators and explanation.
  * Also the hero of the home page, where it sits under the page's own h1, so
  * `headingLevel` sets its title's level and the columns' headings follow.
- * `caption` is a line shown above the score.
+ * `caption` is a line shown above the score. `reviewable` adds the analyst
+ * review controls for a transaction flagged for review.
  */
-export function TransactionAssessment({ id, headingLevel = 1, caption }) {
+export function TransactionAssessment({ id, headingLevel = 1, caption, reviewable = false }) {
   // Two requests: without the explanation, so the score and its bar render
   // without waiting on the model, and with it. Scoring is deterministic, so both
   // carry the same assessment.
@@ -30,12 +32,16 @@ export function TransactionAssessment({ id, headingLevel = 1, caption }) {
   const explained = useApi((signal) => getTransaction(id, { signal }), [id]);
 
   const txn = scored.data ?? explained.data;
-  if (txn) return <Detail txn={txn} explained={explained} headingLevel={headingLevel} caption={caption} />;
+  if (txn) {
+    return (
+      <Detail txn={txn} explained={explained} headingLevel={headingLevel} caption={caption} reviewable={reviewable} />
+    );
+  }
   if (scored.status === "error") return <DetailError error={scored.error} onRetry={scored.retry} headingLevel={headingLevel} />;
   return <DetailSkeleton />;
 }
 
-function Detail({ txn, explained, headingLevel, caption }) {
+function Detail({ txn, explained, headingLevel, caption, reviewable }) {
   const [highlighted, setHighlighted] = useState(null);
   const segments = useMemo(() => scoreSegments(txn.indicators, txn.breakdown), [txn]);
   const titleId = useId();
@@ -74,6 +80,17 @@ function Detail({ txn, explained, headingLevel, caption }) {
           headingLevel={headingLevel + 1}
         />
       </Band>
+
+      {reviewable && txn.flagged_for_review && (
+        <Band>
+          <ReviewPanel
+            key={txn.transaction_id}
+            transactionId={txn.transaction_id}
+            review={txn.review ?? null}
+            headingLevel={headingLevel + 1}
+          />
+        </Band>
+      )}
     </>
   );
 }

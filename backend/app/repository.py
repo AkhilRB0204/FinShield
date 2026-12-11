@@ -10,11 +10,12 @@ computed one are the same assessment.
 
 from __future__ import annotations
 
+import threading
 from typing import Iterable, Mapping, Optional, Protocol, runtime_checkable
 
 from .detection import assess_all
 from .generator import generate_dataset
-from .models import RiskAssessment, Transaction, UserProfile
+from .models import Review, RiskAssessment, Transaction, UserProfile
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
 
 
@@ -48,6 +49,24 @@ class TransactionRepository(Protocol):
 
     def is_flagged(self, transaction_id: str) -> bool: ...
 
+    # Analyst reviews: the one thing a store holds that changes after it is built.
+    # A review never alters a transaction or its assessment.
+
+    def save_review(self, review: Review) -> Review:
+        """Store ``review``, replacing any earlier one for the same transaction.
+        Raises ``KeyError`` for a transaction the store does not hold."""
+        ...
+
+    def get_review(self, transaction_id: str) -> Optional[Review]: ...
+
+    def list_reviews(self) -> list[Review]:
+        """Every current review, most recently reviewed first; ties by transaction id."""
+        ...
+
+
+def newest_reviews_first(reviews: Iterable[Review]) -> list[Review]:
+    return sorted(reviews, key=lambda r: (r.reviewed_at, r.transaction_id), reverse=True)
+
 
 class InMemoryRepository:
     """``TransactionRepository`` over an in-memory dataset."""
@@ -77,6 +96,8 @@ class InMemoryRepository:
         self._assessment_by_id = {
             a.transaction_id: a for a in assess_all(chronological, self._profiles, rules)
         }
+        self._reviews: dict[str, Review] = {}
+        self._reviews_lock = threading.Lock()
 
     @classmethod
     def from_generated(cls, **kwargs) -> "InMemoryRepository":
@@ -123,3 +144,21 @@ class InMemoryRepository:
     def is_flagged(self, transaction_id: str) -> bool:
         assessment = self._assessment_by_id.get(transaction_id)
         return assessment is not None and assessment.risk_score >= self.review_threshold
+
+    def save_review(self, review: Review) -> Review:
+        if review.transaction_id not in self._transaction_by_id:
+            raise KeyError(review.transaction_id)
+        stored = review.model_copy()
+        with self._reviews_lock:
+            self._reviews[review.transaction_id] = stored
+        return stored.model_copy()
+
+    def get_review(self, transaction_id: str) -> Optional[Review]:
+        with self._reviews_lock:
+            review = self._reviews.get(transaction_id)
+        return review.model_copy() if review is not None else None
+
+    def list_reviews(self) -> list[Review]:
+        with self._reviews_lock:
+            reviews = [r.model_copy() for r in self._reviews.values()]
+        return newest_reviews_first(reviews)

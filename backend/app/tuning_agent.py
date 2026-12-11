@@ -12,7 +12,7 @@ candidate reaches it only after it has improved the tuning seeds.
 
 Run from ``backend/``::
 
-    python -m app.tuning_agent [--llm] [--rounds N]
+    python -m app.tuning_agent [--llm] [--rounds N] [--reviews FILE]
 
 - Offline (default): a bounded search. Every weight moves by -10, -5, +5 or +10,
   one or two weights at a time, for up to ``--rounds`` rounds, each starting
@@ -21,6 +21,14 @@ Run from ``backend/``::
   metrics and a summary of the tuning-seed misses, and proposes up to five
   changes with reasons as JSON. At most three calls per run. It never sees
   held-out numbers, a transaction, or the ground-truth label field.
+
+Analyst reviews (``--reviews FILE``, the JSON that ``GET /reviews`` returns, or
+``run(reviews=...)``) add labelled data to the tuning side only. Reviews are of
+the served dataset, which is generated from seed 42, a tuning seed, so they
+never touch held-out data. A confirmed flag counts as one more episode to
+catch; a transaction marked as a false positive counts as one more legitimate
+transaction not to flag. Held-out seeds still decide. Analyst notes are never
+read, and never reach the model.
 
 Only weights change; thresholds stay where they are. ``run`` writes nothing;
 the command line writes ``backend/evaluation/tuning_proposal.md``.
@@ -42,6 +50,8 @@ from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 from .detection import RULE_FUNCTIONS, assess_all
 from .evaluate import Dataset, Metrics, _measure, evaluate, generated_datasets
+from .generator import generate_dataset
+from .models import Review, ReviewDecision
 from .rules import MAX_SCORE, REVIEW_THRESHOLD, RULES, UNCORROBORATED_MAX_SCORE, RuleConfig, with_weights
 from .scoring import compound_multiplier
 
@@ -121,6 +131,108 @@ class FlagCache:
                 if score < self.threshold:
                     out.append({"kind": "missed episode", "score": round(score, 2), "indicators": [_label(r, self.rules) for r, _ in f]})
         return out
+
+
+# --- Analyst reviews as labelled data --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ReviewMetrics:
+    confirmed: int  # reviewed flags the analyst confirmed
+    confirmed_flagged: int  # of those, still flagged with these weights
+    false_positives: int  # reviewed flags the analyst marked as false positives
+    false_positives_flagged: int  # of those, still flagged with these weights
+
+
+def parse_reviews(items: Sequence[Any]) -> tuple[dict[str, ReviewDecision], int]:
+    """Transaction id -> decision from ``Review`` objects or the dicts that
+    ``GET /reviews`` returns. Notes are ignored. Returns the labels and how many
+    items were unusable."""
+    labels: dict[str, ReviewDecision] = {}
+    unusable = 0
+    for item in items:
+        if isinstance(item, Review):
+            labels[item.transaction_id] = item.decision
+            continue
+        try:
+            tid, decision = item["transaction_id"], ReviewDecision(item["decision"])
+        except (TypeError, KeyError, ValueError):
+            unusable += 1
+            continue
+        if not isinstance(tid, str):
+            unusable += 1
+            continue
+        labels[tid] = decision
+    return labels, unusable
+
+
+class ReviewLabels:
+    """Reviewed transactions of the served dataset, re-scored exactly like
+    ``FlagCache``. ``dataset`` defaults to the one the API serves (seed 42)."""
+
+    def __init__(
+        self,
+        labels: Mapping[str, ReviewDecision],
+        dataset: Optional[Dataset] = None,
+        rules: Registry = RULES,
+        threshold: float = REVIEW_THRESHOLD,
+    ):
+        cache = FlagCache([dataset if dataset is not None else generate_dataset()], rules, threshold)
+        txns, flags = cache.runs[0]
+        by_id = {t.transaction_id: f for t, f in zip(txns, flags)}
+        self.cache = cache
+        self.threshold = threshold
+        self.items = [(by_id[tid], decision) for tid, decision in sorted(labels.items()) if tid in by_id]
+        self.unknown = sum(tid not in by_id for tid in labels)
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def metrics(self, weights: Weights) -> ReviewMetrics:
+        counts = {ReviewDecision.CONFIRMED: [0, 0], ReviewDecision.FALSE_POSITIVE: [0, 0]}
+        for flags, decision in self.items:
+            counts[decision][0] += 1
+            counts[decision][1] += self.cache._score(flags, weights) >= self.threshold
+        (c, cf), (f, ff) = counts[ReviewDecision.CONFIRMED], counts[ReviewDecision.FALSE_POSITIVE]
+        return ReviewMetrics(c, cf, f, ff)
+
+    def misses(self, weights: Weights) -> list[dict[str, Any]]:
+        out = []
+        for flags, decision in self.items:
+            score = self.cache._score(flags, weights)
+            flagged = score >= self.threshold
+            if decision is ReviewDecision.FALSE_POSITIVE and flagged:
+                kind = "analyst-marked false positive"
+            elif decision is ReviewDecision.CONFIRMED and not flagged:
+                kind = "analyst-confirmed flag no longer flagged"
+            else:
+                continue
+            out.append({"kind": kind, "score": round(score, 2), "indicators": [_label(r, self.cache.rules) for r, _ in flags]})
+        return out
+
+
+class WithReviews:
+    """A tuning scorer plus analyst reviews: confirmed flags join the episodes,
+    false positives join the legitimate transactions."""
+
+    def __init__(self, base: Scorer, labels: ReviewLabels):
+        self.base = base
+        self.labels = labels
+
+    def metrics(self, weights: Weights) -> Metrics:
+        m, r = self.base.metrics(weights), self.labels.metrics(weights)
+        return Metrics(
+            threshold=m.threshold,
+            episodes=m.episodes + r.confirmed,
+            episodes_caught=m.episodes_caught + r.confirmed_flagged,
+            legitimate=m.legitimate + r.false_positives,
+            false_positives=m.false_positives + r.false_positives_flagged,
+            fraud_transactions=m.fraud_transactions + r.confirmed,
+            fraud_transactions_flagged=m.fraud_transactions_flagged + r.confirmed_flagged,
+        )
+
+    def misses(self, weights: Weights) -> list[dict[str, Any]]:
+        return self.base.misses(weights) + self.labels.misses(weights)
 
 
 # --- Judging --------------------------------------------------------------------------
@@ -249,7 +361,9 @@ class MalformedProposal(ValueError):
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
 
 
-def _model_prompt(base: Weights, metrics: Metrics, misses: list[dict[str, Any]], history: list[dict[str, Any]]) -> str:
+def _model_prompt(
+    base: Weights, metrics: Metrics, misses: list[dict[str, Any]], history: list[dict[str, Any]], reviewed: int = 0
+) -> str:
     registry = [
         {"indicator": cfg.label, "weight": base[name], "detects": cfg.description, "independent_signal": cfg.corroborates}
         for name, cfg in RULES.items()
@@ -264,7 +378,13 @@ def _model_prompt(base: Weights, metrics: Metrics, misses: list[dict[str, Any]],
         "Current results on the tuning data: "
         f"{metrics.episodes_caught} of {metrics.episodes} theft episodes caught, "
         f"{metrics.false_positives} of {metrics.legitimate} legitimate transactions flagged.\n"
-        f"Misses ({len(misses)} in total, first {len(shown_misses)} shown):\n{json.dumps(shown_misses, indent=2)}\n\n"
+        + (
+            f"These totals include {reviewed} analyst reviews of flagged transactions: each confirmed flag counts "
+            "as an episode, and each transaction an analyst marked as a false positive counts as a legitimate "
+            "transaction.\n"
+            if reviewed else ""
+        )
+        + f"Misses ({len(misses)} in total, first {len(shown_misses)} shown):\n{json.dumps(shown_misses, indent=2)}\n\n"
         + (f"Earlier proposals this run and their effect on the tuning data:\n{json.dumps(history, indent=2)}\n\n" if history else "")
         + f"Propose at most {MAX_MODEL_CHANGES} weight changes that would catch more episodes or flag fewer "
         "legitimate transactions without making the other worse. Weights must stay between "
@@ -324,12 +444,13 @@ def propose_with_model(client: Any, model: str, tuning: Scorer, base: Weights, r
     log: dict[str, Any] = {"mode": "model proposals", "calls": 0, "answered": 0, "events": [], "skipped": [], "start": start}
     candidates: list[Candidate] = []
     history: list[dict[str, Any]] = []
+    reviewed = len(tuning.labels) if isinstance(tuning, WithReviews) else 0
     for number in range(1, min(rounds, MAX_MODEL_CALLS) + 1):
         try:
             log["calls"] += 1
             response = client.chat.completions.create(
                 model=model,
-                messages=[{"role": "user", "content": _model_prompt(base, start, tuning.misses(base), history)}],
+                messages=[{"role": "user", "content": _model_prompt(base, start, tuning.misses(base), history, reviewed)}],
                 response_format={"type": "json_object"},
             )
             candidate, skipped = parse_model_proposal(response.choices[0].message.content, base)
@@ -396,11 +517,15 @@ def run(
     paysim_sample: Optional[int] = None,
     test_runner: Callable[[Weights], tuple[bool, str]] = run_test_suite,
     authoritative: bool = True,
+    reviews: Optional[Sequence[Any]] = None,
+    review_dataset: Optional[Dataset] = None,
 ) -> dict[str, Any]:
     """Search, verify and return the proposal. Writes nothing; never edits rules.
 
     ``tuning`` and ``held_out`` default to the seed split. With ``authoritative``,
     the before and after numbers reported come from the evaluation harness itself.
+    ``reviews`` (``Review`` objects or ``GET /reviews`` dicts) of ``review_dataset``
+    (default: the served dataset, seed 42) join the tuning side only.
     """
     base = current_weights()
     fingerprint = json.dumps({n: [c.weight, c.params] for n, c in RULES.items()}, sort_keys=True, default=str)
@@ -408,6 +533,15 @@ def run(
     held_data = generated_datasets(HELD_OUT_SEEDS) if held_out is None else None
     tuning = tuning or FlagCache(tuning_data)
     held_out = held_out or FlagCache(held_data)
+
+    review_labels: Optional[ReviewLabels] = None
+    unusable_reviews = 0
+    if reviews:
+        labels, unusable_reviews = parse_reviews(reviews)
+        review_labels = ReviewLabels(labels, review_dataset)
+        unusable_reviews += review_labels.unknown
+        if len(review_labels):
+            tuning = WithReviews(tuning, review_labels)
 
     # 1. Search on the tuning seeds only.
     log: dict[str, Any] = {}
@@ -460,13 +594,19 @@ def run(
                 passed = False
         accepted = passed
 
-    # 3. Authoritative numbers from the harness itself.
+    # 3. Authoritative numbers from the harness itself. These are the seeds alone;
+    # reviews are reported on their own row.
     if authoritative and tuning_data is not None and held_data is not None:
         start_tuning = evaluate(datasets=tuning_data)
         held_before = evaluate(datasets=held_data)
         if best is not None:
             after_tuning = evaluate(weights=best.changes, datasets=tuning_data)
             after_held = evaluate(weights=best.changes, datasets=held_data)
+    reviews_before = reviews_after = None
+    if review_labels is not None and len(review_labels):
+        reviews_before = review_labels.metrics(base)
+        if best is not None:
+            reviews_after = review_labels.metrics(best.weights(base))
 
     if json.dumps({n: [c.weight, c.params] for n, c in RULES.items()}, sort_keys=True, default=str) != fingerprint:
         raise RuntimeError("The rule registry changed during tuning. The tuning agent must never modify rules.")
@@ -489,6 +629,12 @@ def run(
         "held_out_after": after_held,
         "paysim_before": paysim_before,
         "paysim_after": paysim_after,
+        "reviews": None if reviews is None else {
+            "used": len(review_labels) if review_labels is not None else 0,
+            "unusable": unusable_reviews,
+            "before": reviews_before,
+            "after": reviews_after,
+        },
     }
 
 
@@ -501,6 +647,13 @@ def _row(label: str, m: Any) -> str:
     if hasattr(m, "episode_recall"):
         return f"{m.episodes_caught} of {m.episodes} episodes ({m.episode_recall:.1%}), {m.false_positives} of {m.legitimate} false positives"
     return f"{m.true_positives} of {m.fraud} labelled fraud ({m.recall:.2%}), {m.false_positives} of {m.legitimate} false positives"
+
+
+def _review_row(r: ReviewMetrics) -> str:
+    return (
+        f"{r.confirmed_flagged} of {r.confirmed} confirmed flags still flagged, "
+        f"{r.false_positives_flagged} of {r.false_positives} marked false positives still flagged"
+    )
 
 
 def markdown(result: dict[str, Any]) -> str:
@@ -517,7 +670,7 @@ def markdown(result: dict[str, Any]) -> str:
         out.append("**Nothing worth changing.** The current weights stay as they are; this is a valid outcome.")
         if cand is None:
             out.append(
-                "No candidate improved the tuning seeds, so none went on to held-out data. "
+                "No candidate improved the tuning data, so none went on to held-out data. "
                 f"On the tuning seeds the current weights already score {_row('', result['tuning_before'])}."
             )
         else:
@@ -539,9 +692,21 @@ def markdown(result: dict[str, Any]) -> str:
         f"| Tuning seeds {', '.join(map(str, result['tuning_seeds']))} (searched) | "
         f"{_row('', result['tuning_before'])} | {_row('', result['tuning_after']) if cand else 'no candidate'} |"
     )
+    reviews = result.get("reviews")
+    if reviews and reviews["before"] is not None:
+        lines.append(
+            f"| Analyst reviews, served dataset (searched) | {_review_row(reviews['before'])} | "
+            f"{_review_row(reviews['after']) if reviews['after'] is not None else 'no candidate'} |"
+        )
     out.append("\n".join(lines))
     if not result["paysim"]["used"]:
         out.append("PaySim was not used: `backend/data/external/paysim.csv` does not exist.")
+    if reviews is not None:
+        out.append(
+            f"Analyst reviews used as extra tuning labels: {reviews['used']}"
+            + (f" ({reviews['unusable']} skipped: unreadable or not in the served dataset)" if reviews["unusable"] else "")
+            + ". They come from the served dataset (seed 42, a tuning seed) and never from held-out data."
+        )
 
     if cand:
         out.append("## Weights")
@@ -556,8 +721,8 @@ def markdown(result: dict[str, Any]) -> str:
     how = [
         f"- Search: {result['mode']}. "
         + (
-            (f"{log['candidates_tried']:,} candidates tried; {log['rounds']} round{'s' if log['rounds'] != 1 else ''} improved the tuning seeds."
-             if log["rounds"] else f"{log['candidates_tried']:,} candidates tried; none improved the tuning seeds.")
+            (f"{log['candidates_tried']:,} candidates tried; {log['rounds']} round{'s' if log['rounds'] != 1 else ''} improved the tuning data."
+             if log["rounds"] else f"{log['candidates_tried']:,} candidates tried; none improved the tuning data.")
             if "candidates_tried" in log else ""
         )
         + (f" Model calls: {log['calls']}." if "calls" in log else ""),
@@ -593,7 +758,20 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS, help="search rounds, or model calls with --llm")
     parser.add_argument("--paysim-sample", type=int, default=None, help="score only the first N PaySim rows")
     parser.add_argument("--output", type=Path, default=REPORT_PATH)
+    parser.add_argument(
+        "--reviews", type=Path, default=None,
+        help="JSON list of analyst reviews, as GET /reviews returns it, used as extra tuning labels",
+    )
     args = parser.parse_args(argv)
+
+    reviews = None
+    if args.reviews is not None:
+        try:
+            reviews = json.loads(args.reviews.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"could not read reviews from {args.reviews}: {exc}")
+        if not isinstance(reviews, list):
+            parser.error(f"{args.reviews} must hold a JSON list of reviews")
 
     client, model = None, ""
     if args.llm:
@@ -603,7 +781,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
         load_dotenv()
         client, model = llm.openai_client(), llm.model_name()
-    result = run(use_model=args.llm, client=client, model=model, rounds=args.rounds, paysim_sample=args.paysim_sample)
+    result = run(
+        use_model=args.llm, client=client, model=model, rounds=args.rounds,
+        paysim_sample=args.paysim_sample, reviews=reviews,
+    )
     path = write_proposal(markdown(result), args.output)
     verdict = "proposal awaiting approval" if result["accepted"] else "nothing worth changing"
     print(f"Tuning agent ({result['mode']}): {verdict}.")

@@ -1,0 +1,36 @@
+.review-stats > h2,
+.review-stats > h3 {
+  margin-bottom: var(--space-3);
+}
+
+.review-stats-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0 0 var(--space-4);
+}
+
+.review-stats-fields dt {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.review-stats-fields dd {
+  margin: 0;
+}
+
+.review-stats-detail {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.review-stats-table {
+  max-width: var(--measure);
+}
+
+.review-stats-table caption {
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--slate);
+  padding-bottom: var(--space-2);
+}

@@ -106,3 +106,24 @@ class RiskAssessment(BaseModel):
         if score >= 25:
             return RiskLevel.MEDIUM
         return RiskLevel.LOW
+
+
+class ReviewDecision(str, Enum):
+    """An analyst's decision on a transaction flagged for review. An enum value
+    like ``risk_level``: clients map it to display text through a fixed lookup."""
+
+    # The flag was right: the analyst confirmed the risk.
+    CONFIRMED = "confirmed"
+    # The flag was wrong: the transaction is legitimate.
+    FALSE_POSITIVE = "false_positive"
+
+
+class Review(BaseModel):
+    """The current analyst decision on one transaction. A new decision replaces
+    the old one. It never changes the stored assessment: scores stay the engine's."""
+
+    transaction_id: str
+    decision: ReviewDecision
+    note: str = ""
+    # Naive UTC, like every other time FinShield stores.
+    reviewed_at: datetime

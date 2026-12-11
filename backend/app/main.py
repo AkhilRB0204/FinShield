@@ -36,8 +36,9 @@ from .generator import CITIES, haversine_miles
 from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
-from .models import Category, FraudFlag, RiskAssessment, RiskLevel, Transaction, UserProfile
+from .models import Category, FraudFlag, Review, ReviewDecision, RiskAssessment, RiskLevel, Transaction, UserProfile
 from .repository import InMemoryRepository, TransactionRepository
+from .reviews import review_stats
 from .sql_repository import SqliteRepository
 from .rules import MAX_SCORE, UNCORROBORATED_MAX_SCORE, RuleConfig
 from .scoring import score_cap
@@ -403,6 +404,20 @@ def _explain_now(http_request: Request, subject: Any, assessment: RiskAssessment
     return explain(subject, assessment, rules, allow_model=allow)
 
 
+class ReviewView(BaseModel):
+    """The current analyst decision. ``decision`` is an enum value the client maps
+    to display text; ``note`` is analyst-written text, to be rendered as text only."""
+
+    transaction_id: str
+    decision: ReviewDecision
+    note: str
+    reviewed_at: datetime
+
+    @classmethod
+    def of(cls, review: Review) -> "ReviewView":
+        return cls(**review.model_dump())
+
+
 class TransactionDetail(TransactionView):
     indicators: list[IndicatorView]
     # Labels of the rules that were checked and did not fire, in registry order.
@@ -411,6 +426,8 @@ class TransactionDetail(TransactionView):
     explanation: Optional[str] = None
     action: Optional[str] = None
     explanation_source: Optional[ExplanationSource] = None
+    # The analyst's current decision, if any. Never shown to the model.
+    review: Optional[ReviewView] = None
 
 
 class CustomerView(BaseModel):
@@ -574,6 +591,38 @@ class AnalyzeRequest(BaseModel):
                     f"coordinates within {KNOWN_CITY_RADIUS_MILES:g} miles of it, or leave them out"
                 )
         return self
+
+
+MAX_REVIEW_NOTE = 1000
+
+
+class ReviewRequest(BaseModel):
+    """An analyst's decision on a flagged transaction, with an optional note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: ReviewDecision
+    note: Text = Field("", max_length=MAX_REVIEW_NOTE)
+
+    @field_validator("note")
+    @classmethod
+    def _trimmed(cls, value: str) -> str:
+        return value.strip()
+
+
+class ReviewGroupView(BaseModel):
+    # Labels of the indicators that fired, in registry order.
+    indicators: list[str]
+    count: int
+
+
+class ReviewStatsView(BaseModel):
+    reviewed: int
+    confirmed: int
+    false_positives: int
+    # confirmed / reviewed; null when nothing has been reviewed.
+    precision: Optional[float]
+    false_positives_by_indicators: list[ReviewGroupView]
 
 
 class AskRequest(BaseModel):
@@ -773,7 +822,65 @@ def get_transaction(
         detail.explanation = written.explanation
         detail.action = written.action
         detail.explanation_source = explanation_source(written)
+    # Read after the explanation, which never sees it, so it is as fresh as possible.
+    review = repo.get_review(transaction_id)
+    detail.review = ReviewView.of(review) if review is not None else None
     return detail
+
+
+_REVIEW_LIMITED = {
+    "visitor": "You've saved several reviews in the last minute. Try again shortly.",
+    "daily": "The demo has used today's review budget. Reviews will be available again tomorrow.",
+}
+
+
+@app.post("/transactions/{transaction_id}/review", response_model=ReviewView)
+def review_transaction(
+    transaction_id: str,
+    request: ReviewRequest,
+    http_request: Request,
+    repo: TransactionRepository = Depends(get_repository),
+) -> ReviewView:
+    """Record an analyst's decision on a transaction flagged for review,
+    replacing any earlier decision. The score and indicators never change."""
+    if repo.get_transaction(transaction_id) is None:
+        raise HTTPException(status_code=404, detail=f"No transaction '{transaction_id}'")
+    if not repo.is_flagged(transaction_id):
+        raise HTTPException(status_code=409, detail="Only transactions flagged for review can be reviewed.")
+    denied = limits.REVIEWS.take(limits.visitor(http_request))
+    if denied is not None:
+        raise HTTPException(status_code=429, detail=_REVIEW_LIMITED[denied], headers={"Retry-After": "60"})
+    review = Review(
+        transaction_id=transaction_id,
+        decision=request.decision,
+        note=request.note,
+        reviewed_at=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    return ReviewView.of(repo.save_review(review))
+
+
+@app.get("/reviews", response_model=list[ReviewView])
+def list_reviews(repo: TransactionRepository = Depends(get_repository)) -> list[ReviewView]:
+    """Every current review, most recent first: the export the tuning agent reads
+    (``python -m app.tuning_agent --reviews FILE``)."""
+    return [ReviewView.of(r) for r in repo.list_reviews()]
+
+
+@app.get("/reviews/stats", response_model=ReviewStatsView)
+def get_review_stats(repo: TransactionRepository = Depends(get_repository)) -> ReviewStatsView:
+    """How many flags were reviewed, the share confirmed, and the false positives
+    grouped by which indicators fired. Computed on every request: reviews change."""
+    result = review_stats(repo.list_reviews(), repo.get_assessment, repo.rules)
+    return ReviewStatsView(
+        reviewed=result.reviewed,
+        confirmed=result.confirmed,
+        false_positives=result.false_positives,
+        precision=result.precision,
+        false_positives_by_indicators=[
+            ReviewGroupView(indicators=[indicator_label(rule, repo.rules) for rule in group], count=count)
+            for group, count in result.false_positives_by_rules
+        ],
+    )
 
 
 _ASK_UNAVAILABLE = {
@@ -847,7 +954,8 @@ def stats(repo: TransactionRepository = Depends(get_repository)) -> Stats:
     return _stats_for(repo)
 
 
-# Stores are read-only once built, so a store's figures never change. Computing
+# Transactions and assessments are read-only once a store is built (only reviews
+# change, and they are not part of these figures), so the figures never change. Computing
 # them reads every assessment, which on the SQL store means thousands of queries
 # behind one lock, so they are computed once per store and reused.
 @lru_cache(maxsize=4)
