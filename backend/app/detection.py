@@ -329,6 +329,47 @@ def rule_daily_spend_spike(
     )
 
 
+def rule_multi_day_spend(
+    txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
+) -> Optional[FraudFlag]:
+    """The last several days' total against the customer's usual spending over that
+    many days. Catches theft spread across days, where no single day spikes."""
+    cfg = rules["multi_day_spend"]
+    p = cfg.params
+    if not prior:
+        return None
+    window_start = txn.timestamp - timedelta(days=p["window_days"])
+    history_days = (window_start - prior[0].timestamp).total_seconds() / 86_400
+    days = min(p["baseline_days"], history_days)
+    if days < p["min_baseline_days"]:
+        return None
+    baseline_start = window_start - timedelta(days=days)
+    usual = sum(t.amount for t in prior if baseline_start <= t.timestamp < window_start) / days * p["window_days"]
+    if usual <= 0:
+        return None
+
+    in_window = [t for t in prior if t.timestamp >= window_start]
+    window_total = txn.amount + sum(t.amount for t in in_window)
+    ratio = window_total / usual
+    if ratio < p["ratio_threshold"] or window_total - usual < p["min_excess"]:
+        return None
+    if max([txn.amount] + [t.amount for t in in_window]) > p["max_single_share"] * window_total:
+        return None
+    last_day_start = txn.timestamp - timedelta(hours=24)
+    last_day = txn.amount + sum(t.amount for t in in_window if t.timestamp >= last_day_start)
+    if last_day > p["max_last_day_share"] * window_total:
+        return None
+    count = len(in_window) + 1
+    return _flag(
+        "multi_day_spend",
+        cfg,
+        _on_curve(p["severity_curve"], ratio),
+        f"{_money(window_total)} was spent across {count} transactions in the {_days(p['window_days'])} days up to "
+        f"and including this one, {ratio:.1f} times what this customer usually spends in {_days(p['window_days'])} "
+        f"days, {_money(usual)} (from the previous {_days(days)} days).",
+    )
+
+
 def rule_new_category_burst(
     txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
 ) -> Optional[FraudFlag]:
@@ -426,6 +467,7 @@ RULE_FUNCTIONS: dict[str, Rule] = {
     "geographic_anomaly": rule_geographic_anomaly,
     "round_amount": rule_round_amount,
     "daily_spend_spike": rule_daily_spend_spike,
+    "multi_day_spend": rule_multi_day_spend,
     "new_category_burst": rule_new_category_burst,
     "account_drain": rule_account_drain,
 }

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from dataclasses import dataclass
 from email.utils import parseaddr
 from functools import lru_cache
@@ -24,7 +25,14 @@ from itertools import groupby
 from typing import Callable, Mapping, Optional
 from urllib.parse import urlsplit
 
-from .message_rules import HOMOGLYPHS, MESSAGE_RULES, REVIEW_THRESHOLD, TEXT_NORMALIZATION, ZERO_WIDTH_CHARACTERS
+from .message_rules import (
+    HOMOGLYPHS,
+    MESSAGE_RULES,
+    REVIEW_THRESHOLD,
+    STRIP_FORMAT_CHARACTERS,
+    TEXT_NORMALIZATION,
+    ZERO_WIDTH_CHARACTERS,
+)
 from .models import ExplanationSubject, FraudFlag, RiskAssessment, RiskLevel
 from .rules import RuleConfig
 from .scoring import assessment_from_flags
@@ -43,6 +51,9 @@ class Link:
     host: str
     # The visible text of an HTML or Markdown link; None for a bare URL.
     text: Optional[str] = None
+    # Written so it cannot be clicked ("hxxps://", "example[.]com", "example dot com");
+    # ``url`` is as written and ``host`` the address it stands for.
+    obfuscated: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,12 +88,31 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _ADDRESS_TEXT_RE = re.compile(r"^\s*(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?\s*$", re.IGNORECASE)
 _IPV4_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
 
-_ZERO_WIDTH_TABLE = {ord(c): None for c in ZERO_WIDTH_CHARACTERS}
-_ZERO_WIDTH_CLASS = "[" + "".join(ZERO_WIDTH_CHARACTERS) + "]"
-# A zero-width character between two Latin letters or digits breaks up a word. Elsewhere,
-# such as between the parts of an emoji or in scripts that use them, it is ordinary.
-_ZERO_WIDTH_IN_WORD_RE = re.compile(rf"[A-Za-z0-9]{_ZERO_WIDTH_CLASS}+[A-Za-z0-9]")
+_ZERO_WIDTH_SET = frozenset(ZERO_WIDTH_CHARACTERS)
 _HOMOGLYPH_TABLE = {ord(c): latin for c, latin in HOMOGLYPHS.items()}
+
+# A link written so it cannot be clicked: "hxxps://", or a dot written as "[.]", "(.)",
+# "{.}", "[dot]", "(dot)" or " dot ". Labels may hold look-alike letters, so they are
+# any word characters; which labels make an address is decided in ``_defanged_links``.
+_DEFANG_DOT = r"(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)|[ \t]+dot[ \t]+|\.)"
+_DEFANG_LABEL = r"[^\W_](?:[\w-]*[^\W_])?"
+_DEFANGED_RE = re.compile(
+    r"(?<![\w.@/\[\]])(?P<scheme>h(?:xx|tt)ps?(?:\[:\]|:)//)?"
+    rf"(?P<host>{_DEFANG_LABEL}(?:{_DEFANG_DOT}{_DEFANG_LABEL})+)"
+    r"(?P<path>/[^\s<>\"'()]*)?",
+    re.IGNORECASE,
+)
+_DEFANG_DOT_RE = re.compile(_DEFANG_DOT, re.IGNORECASE)
+_EMAIL_BEFORE_RE = re.compile(r"(?:@|(?<!\w)at\s+)$", re.IGNORECASE)
+
+
+def _is_invisible(char: str) -> bool:
+    return char in _ZERO_WIDTH_SET or (STRIP_FORMAT_CHARACTERS and unicodedata.category(char) == "Cf")
+
+
+def _invisible_in(text: str) -> str:
+    """The invisible characters present in ``text``, in code-point order."""
+    return "".join(sorted(c for c in set(text) if _is_invisible(c)))
 _WORD_RE = re.compile(r"\w+")
 _LATIN_RE = re.compile(r"[A-Za-z]")
 
@@ -96,12 +126,15 @@ def _dedupe(items: list[str]) -> tuple[str, ...]:
     return tuple(first.values())
 
 
-def _zero_width_words(text: str) -> tuple[str, ...]:
-    words = [
-        re.sub(r"^\W+|\W+$", "", token.translate(_ZERO_WIDTH_TABLE))
-        for token in text.split()
-        if _ZERO_WIDTH_IN_WORD_RE.search(token)
-    ]
+def _zero_width_words(text: str, invisible: str) -> tuple[str, ...]:
+    """Words broken up by an invisible character. One between two Latin letters or
+    digits breaks up a word; elsewhere, such as between the parts of an emoji or in
+    scripts that use them, it is ordinary."""
+    if not invisible:
+        return ()
+    table = {ord(c): None for c in invisible}
+    in_word = re.compile("[A-Za-z0-9][" + re.escape(invisible) + "]+[A-Za-z0-9]")
+    words = [re.sub(r"^\W+|\W+$", "", token.translate(table)) for token in text.split() if in_word.search(token)]
     return _dedupe(words)
 
 
@@ -129,7 +162,39 @@ def _host(url: str) -> str:
     return host
 
 
-def _links(text: str) -> tuple[Link, ...]:
+def _defanged_links(text: str, endings: frozenset[str], covered: list[tuple[int, int]]) -> list[tuple[Link, tuple[int, int]]]:
+    """Links written so they cannot be clicked, with the span each covers.
+
+    An address counts when it ends in one of ``endings`` and is written in a disguised
+    way: "hxxp", or a dot as "[.]", "(.)", "{.}", "[dot]", "(dot)" or " dot ". With
+    only spelled-out dots it also needs a path or at least three parts, so "the dot
+    com era" is not a link, and one like that written after "@" or "at" is an email
+    address."""
+    found = []
+    for match in _DEFANGED_RE.finditer(text):
+        start = match.start()
+        if any(s <= start < e for s, e in covered):
+            continue
+        scheme, written, path = match.group("scheme") or "", match.group("host"), match.group("path") or ""
+        dots = _DEFANG_DOT_RE.findall(written)
+        labels = _DEFANG_DOT_RE.split(written)
+        bracketed = any("[" in d or "(" in d or "{" in d for d in dots)
+        spelled = any(d.strip().lower() == "dot" for d in dots)
+        hxxp = "xx" in scheme.lower()
+        if not (bracketed or spelled or hxxp) or labels[-1].lower() not in endings:
+            continue
+        if spelled and not (bracketed or hxxp) and not path:
+            # Spelled out with no path: too short to be an address, or an email address
+            # written out ("sam at mail dot example dot com").
+            if len(labels) < 3 or _EMAIL_BEFORE_RE.search(text[max(0, start - 4):start]):
+                continue
+        url = match.group(0).rstrip(".,;:!?")
+        host = ".".join(labels).lower()
+        found.append((Link(url=url, host=host, obfuscated=True), match.span()))
+    return found
+
+
+def _links(text: str, obfuscated_link_endings: tuple[str, ...] = ()) -> tuple[Link, ...]:
     links: list[Link] = []
     seen: set[tuple[str, Optional[str]]] = set()
 
@@ -147,26 +212,49 @@ def _links(text: str) -> tuple[Link, ...]:
     for match in _MARKDOWN_LINK_RE.finditer(text):
         add(match.group(2), match.group(1).strip() or None)
         covered.append(match.span())
+    if obfuscated_link_endings:
+        for link, span in _defanged_links(text, frozenset(e.lower() for e in obfuscated_link_endings), covered):
+            if (link.url, None) not in seen:
+                seen.add((link.url, None))
+                links.append(link)
+            covered.append(span)
     for match in _BARE_URL_RE.finditer(text):
         if not any(start <= match.start() < end for start, end in covered):
             add(match.group(0), None)
     return tuple(links)
 
 
+def _link_endings(rules: Registry) -> tuple[str, ...]:
+    """The endings a disguised address needs to be read as a link; none (so no
+    disguised links are read) when the registry does not list them."""
+    link_rule = rules.get("suspicious_link")
+    return tuple(link_rule.params.get("obfuscated_link_endings", ())) if link_rule else ()
+
+
+def _parsed(text: str, rules: Registry) -> ParsedMessage:
+    return parse_message(text, _link_endings(rules))
+
+
 @lru_cache(maxsize=64)
-def parse_message(text: str) -> ParsedMessage:
+def parse_message(text: str, obfuscated_link_endings: Optional[tuple[str, ...]] = None) -> ParsedMessage:
     """Split leading email headers from the body.
 
     Only known header names count (From, Reply-To, To, Cc, Subject, Date and
     Sender, in any case). Headers are optional: the body starts at the first line
     that is not one of them, so text that opens with anything else is all body.
 
-    Zero-width characters are removed first. Look-alike letters are then turned
+    Invisible characters are removed first. Look-alike letters are then turned
     into Latin ones in the sender name, subject and body, but not in links or
     addresses, where the suspicious-link rule needs to see them as written.
+    Disguised links are read when ``obfuscated_link_endings`` lists the endings
+    they may have; ``None`` means the live registry's.
     """
-    zero_width_words = _zero_width_words(text)
-    text = text.translate(_ZERO_WIDTH_TABLE)
+    if obfuscated_link_endings is None:
+        obfuscated_link_endings = _link_endings(MESSAGE_RULES)
+    invisible = _invisible_in(text)
+    zero_width_words = _zero_width_words(text, invisible)
+    if invisible:
+        text = text.translate({ord(c): None for c in invisible})
     headers: dict[str, str] = {}
     lines = text.strip("\n").splitlines()
     i = 0
@@ -189,7 +277,7 @@ def parse_message(text: str) -> ParsedMessage:
         reply_to=reply_to.strip().lower(),
         subject=_unmix(headers.get("subject", "")),
         body=_unmix(body),
-        links=_links(text),
+        links=_links(text, obfuscated_link_endings),
         zero_width_words=zero_width_words,
         mixed_alphabet_words=_dedupe(mixed),
     )
@@ -243,9 +331,46 @@ def _phrase_re(phrase: str) -> re.Pattern[str]:
     return re.compile(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", re.IGNORECASE)
 
 
-def _find(text: str, phrases: list[str]) -> list[str]:
-    """The phrases present in ``text``, as they appear there, in order of first
-    appearance and without repeats. Phrases contained in a longer match are dropped.
+_SPLIT_IN_WORD_RE = re.compile(
+    r"(?<=[A-Za-z])(?:"
+    + "|".join(re.escape(s) for s in TEXT_NORMALIZATION["split_separators"] if not s.isspace())
+    + r")(?=[A-Za-z])"
+)
+
+
+def _join_split_words(text: str) -> tuple[str, list[int]]:
+    """``text`` without the non-space separators of ``TEXT_NORMALIZATION`` between two
+    letters, and for each character kept its position in ``text``."""
+    drop = {m.start() for m in _SPLIT_IN_WORD_RE.finditer(text)}
+    if not drop:
+        return text, list(range(len(text)))
+    where = [i for i in range(len(text)) if i not in drop]
+    return "".join(text[i] for i in where), where
+
+
+@lru_cache(maxsize=64)
+def _pattern_re(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern)
+
+
+@lru_cache(maxsize=16)
+def _negation_re(negations: tuple[str, ...]) -> re.Pattern[str]:
+    return re.compile(r"(?<!\w)(?:" + "|".join(re.escape(n) for n in negations) + r")(?!\w)", re.IGNORECASE)
+
+
+def _negated(readable: str, start: int, negations: tuple[str, ...]) -> bool:
+    """Whether a negation comes before ``start`` in the same sentence."""
+    if not negations:
+        return False
+    sentence = re.split(r"[.!?\n]", readable[:start])[-1].replace("’", "'")
+    return bool(_negation_re(negations).search(sentence))
+
+
+def _find(text: str, phrases: list[str], patterns: tuple[str, ...] = (), negations: tuple[str, ...] = ()) -> list[str]:
+    """The phrases and regular-expression ``patterns`` present in ``text``, as they
+    appear there, in order of first appearance and without repeats. Matches
+    contained in a longer match are dropped, and so are pattern matches that come
+    after one of ``negations`` in the same sentence.
 
     Matching runs on ``text`` with digit-letters undone; what is quoted is the same
     stretch of ``text`` as written."""
@@ -254,6 +379,15 @@ def _find(text: str, phrases: list[str]) -> list[str]:
     for phrase in phrases:
         for match in _phrase_re(phrase).finditer(readable):
             hits.append((match.start(), match.end(), text[match.start():match.end()]))
+    if patterns:
+        # Patterns also read through a separator inside a word ("acco-unt", "ca.rd"),
+        # as phrases do; positions map back to ``text`` so the quote is as written.
+        joined, where = _join_split_words(readable)
+        for pattern in patterns:
+            for match in _pattern_re(pattern).finditer(joined):
+                if match.end() > match.start() and not _negated(joined, match.start(), negations):
+                    start, stop = where[match.start()], where[match.end() - 1] + 1
+                    hits.append((start, stop, text[start:stop]))
     hits.sort(key=lambda h: (h[0], -(h[1] - h[0])))
     found: list[str] = []
     seen: set[str] = set()
@@ -320,15 +454,31 @@ def _imitated_brand(host: str, p: Mapping) -> Optional[str]:
     subdomains = host[: -len(registrable)].rstrip(".").split(".") if host != registrable else []
     if p.get("read_hyphenated_subdomains"):
         # Hyphenated subdomain labels are read in parts too: "usps-redelivery.example.net".
-        subdomains += [part for label in subdomains if "-" in label for part in label.split("-") if part]
+        # With "join_hyphenated_subdomains", read joined as well, as site names are:
+        # "ch-ase.example.com" imitates "chase".
+        join = p.get("join_hyphenated_subdomains", False)
+        subdomains += [
+            piece
+            for label in subdomains if "-" in label
+            for piece in [*label.split("-"), *([label.replace("-", "")] if join else [])]
+            if piece
+        ]
     parts = [part for part in re.split(r"[-_]", site) if part]
     joined = ["".join(parts[i:j]) for i in range(len(parts)) for j in range(i + 2, len(parts) + 1)]
     candidates = [*parts, *joined, *subdomains]
     normalized = {_normalize(label, p["substitutions"]) for label in candidates if label}
+    collapse = p.get("collapse_repeated_letters", False)
+    if collapse:
+        # "paypall" and "netflixx" read as "paypal" and "netflix".
+        normalized |= {_collapse_repeats(label) for label in normalized}
     for brand in p["brands"]:
-        if brand in normalized:
+        if brand in normalized or (collapse and _collapse_repeats(brand) in normalized):
             return brand
     return None
+
+
+def _collapse_repeats(label: str) -> str:
+    return re.sub(r"(.)\1+", r"\1", label)
 
 
 # --- Rules -----------------------------------------------------------------------
@@ -337,7 +487,7 @@ def _imitated_brand(host: str, p: Mapping) -> Optional[str]:
 def rule_urgency(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["urgency"]
     p = cfg.params
-    found = _find(parse_message(text).content, p["phrases"])
+    found = _find(_parsed(text, rules).content, p["phrases"])
     if not found:
         return None
     severity = p["base_severity"] + p["severity_step"] * (len(found) - 1)
@@ -351,8 +501,12 @@ def rule_urgency(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFl
 
 def rule_sensitive_request(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["sensitive_request"]
-    content = parse_message(text).content
-    matched = [(kind, found) for kind in cfg.params["kinds"] if (found := _find(content, kind["phrases"]))]
+    content = _parsed(text, rules).content
+    matched = [
+        (kind, found)
+        for kind in cfg.params["kinds"]
+        if (found := _find(content, kind["phrases"], tuple(kind.get("patterns", ()))))
+    ]
     if not matched:
         return None
     severity = max(kind["severity"] for kind, _ in matched)
@@ -368,7 +522,13 @@ def rule_suspicious_link(text: str, rules: Registry = MESSAGE_RULES) -> Optional
     shorteners = {s.lower() for s in p["shorteners"]}
 
     findings: list[tuple[float, str]] = []
-    for link in parse_message(text).links:
+    for link in _parsed(text, rules).links:
+        if link.obfuscated and "obfuscated" in severities:
+            findings.append((
+                severities["obfuscated"],
+                f'The address "{link.url}" is written in a disguised form that cannot be clicked, which '
+                f'hides it from link filters; it stands for "{link.host}".',
+            ))
         if link.text:
             shown = _ADDRESS_TEXT_RE.match(link.text)
             if shown and not _same_site(shown.group(1).lower(), link.host):
@@ -408,7 +568,7 @@ def rule_suspicious_link(text: str, rules: Registry = MESSAGE_RULES) -> Optional
 def rule_sender_anomaly(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["sender_anomaly"]
     p = cfg.params
-    message = parse_message(text)
+    message = _parsed(text, rules)
     sender = message.sender_address
     if not sender:
         return None
@@ -444,14 +604,9 @@ def _is_pattern(entry: str) -> bool:
     return entry.startswith("{") and entry.endswith("}")
 
 
-@lru_cache(maxsize=64)
-def _pattern_re(pattern: str) -> re.Pattern[str]:
-    return re.compile(pattern)
-
-
 def rule_scam_structure(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["scam_structure"]
-    message = parse_message(text)
+    message = _parsed(text, rules)
     content = message.content
     # Links that can stand in for a group: any link except to a listed brand's own site.
     outside_links = [
@@ -459,6 +614,8 @@ def rule_scam_structure(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
         if _registrable(link.host).split(".")[0] not in cfg.params.get("brands", [])
     ]
     patterns = cfg.params.get("patterns", {})
+    negations = tuple(cfg.params.get("negations", ()))
+    negated = set(cfg.params.get("negated_patterns", ()))
     sentences = []
     for structure in cfg.params["structures"]:
         link_group = structure.get("link_satisfies_group")
@@ -466,11 +623,10 @@ def rule_scam_structure(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
         for i, group in enumerate(structure["groups"]):
             found = _find(content, [entry for entry in group if not _is_pattern(entry)])
             if not found:
-                found = [
-                    m.group(0)
-                    for entry in group
-                    if _is_pattern(entry) and (m := _pattern_re(patterns[entry[1:-1]]).search(content))
-                ][:1]
+                names = [entry[1:-1] for entry in group if _is_pattern(entry)]
+                found = _find(content, [], tuple(patterns[n] for n in names if n not in negated))
+                found += _find(content, [], tuple(patterns[n] for n in names if n in negated), negations)
+                found = found[:1]
             if found:
                 evidence.append(f'"{found[0]}"')
             elif i == link_group and outside_links:
@@ -505,7 +661,7 @@ def rule_crypto_request(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
     cfg = rules["crypto_request"]
     p = cfg.params
     severities = p["severities"]
-    content = parse_message(text).content
+    content = _parsed(text, rules).content
 
     payment_re = _crypto_payment_re(tuple(p["verbs"]), tuple(p["connector_words"]), tuple(p["assets"]), p["max_gap"])
     requests = list(_dedupe([
@@ -547,7 +703,7 @@ def rule_crypto_request(text: str, rules: Registry = MESSAGE_RULES) -> Optional[
 def rule_disguised_text(text: str, rules: Registry = MESSAGE_RULES) -> Optional[FraudFlag]:
     cfg = rules["disguised_text"]
     p = cfg.params
-    message = parse_message(text)
+    message = _parsed(text, rules)
     limit = p["max_details"]
 
     findings: list[tuple[float, str]] = []

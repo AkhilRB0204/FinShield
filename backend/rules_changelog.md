@@ -61,3 +61,27 @@ episodes, 1 false positive, the same as v1.0), because that data has no transfer
 On the PaySim tuning set (steps 1 to 400) it never fired, because almost every
 transfer there comes from an account with no earlier history; see
 `backend/evaluation/paysim.md`.
+
+## v1.2 (2026-12-11)
+
+Version id: `3ac516cf0952fe35`
+
+What changed: Adds an eleventh rule, Multi-day spending (weight 25, corroborating).
+It compares the last 3 days' spending, including this transaction, with what the
+customer usually spends in 3 days (their daily average over the previous 30 days,
+with at least 14 days of history). It fires from 1.8 times the usual amount and at
+least $150 above it. It stays quiet when one purchase is more than half the 3 days'
+total, which Amount anomaly scores, or when the last 24 hours hold more than half
+of it, which Daily spend spike scores. Severity rises from 0.4 at 1.8 times to 1.0
+at 4 times. All other rules, the threshold, caps, compound bonus and levels are
+unchanged.
+
+Why: The red team spread thefts across several days so that no single day spiked
+(the "Spread across days" tactic). The rule corroborates for the same reason Daily
+spend spike does: it measures spending behaviour over days, never one purchase's
+size. The window and guards were chosen on the seed-42 red team and the generated
+data. Windows of 5 and 7 days, and versions without the last-day guard, added up
+to 30 false positives on legitimate customers whose one big day already fired
+Daily spend spike. On the generated data it changes nothing (40 of 40 episodes, 1
+false positive, the same transaction as in v1.1). The red-team results before and
+after are in `backend/evaluation/redteam_before_after.md`.

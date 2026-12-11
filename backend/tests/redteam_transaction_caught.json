@@ -1,0 +1,22 @@
+{
+  "label": "Synthetic test data",
+  "about": "Red-team evasions that a later rule change caught. Each must stay caught.",
+  "cases": [
+    {
+      "id": "geographic-spread_days",
+      "dataset_seed": 45,
+      "user_id": "user_011",
+      "tactic": "spread_days",
+      "seed": 42,
+      "original_total": 1433.13,
+      "stolen": 1433.13,
+      "reason": "Spread across days on a distant location episode evades detection: $1,433.13 across 3 transactions, highest score 24.1 (review threshold 30). Suggested fix: It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains.",
+      "caught_score": 39.69,
+      "caught_by": [
+        "Amount anomaly",
+        "Multi-day spending",
+        "Category mismatch"
+      ]
+    }
+  ]
+}

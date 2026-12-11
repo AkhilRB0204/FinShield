@@ -11,11 +11,14 @@ multiplier and the maximum score are the ones in ``rules.py``. Phrases are
 matched case-insensitively as whole words; a space matches any run of
 whitespace.
 
-Before any rule reads a message, parsing removes ``ZERO_WIDTH_CHARACTERS`` and
+Before any rule reads a message, parsing removes ``ZERO_WIDTH_CHARACTERS`` (and,
+with ``STRIP_FORMAT_CHARACTERS``, every other invisible formatting character) and
 turns ``HOMOGLYPHS`` into the Latin letters they imitate inside words that mix
-the two alphabets, so phrases and brand names match however they are disguised.
+alphabets, so phrases and brand names match however they are disguised.
 Phrase matching then follows ``TEXT_NORMALIZATION``: digits written for letters,
 a separator inside a word and doubled letters do not hide a phrase.
+``REQUEST_PATTERNS`` are regular expressions for families of wording, matched on
+the same text with digits for letters undone.
 """
 
 from __future__ import annotations
@@ -54,12 +57,26 @@ IMPERSONATED_BRANDS = [
 
 # Invisible characters inserted to break up words ("pay​pal") so that filters
 # miss them. Removed before matching; see the "disguised_text" rule.
-ZERO_WIDTH_CHARACTERS = ["​", "‌", "‍", "⁠", "﻿"]
+ZERO_WIDTH_CHARACTERS = [
+    "​",  # zero-width space
+    "‌",  # zero-width non-joiner
+    "‍",  # zero-width joiner
+    "⁠",  # word joiner
+    "﻿",  # zero-width no-break space
+    "­",  # soft hyphen
+    "͏",  # combining grapheme joiner
+    "᠎",  # Mongolian vowel separator
+]
+# Also remove every other invisible formatting character (Unicode category "Cf"),
+# so a filter-dodging character that is missing from the list above still cannot
+# break up a word.
+STRIP_FORMAT_CHARACTERS = True
 
-# Cyrillic letters that look like Latin ones, and the Latin letter each imitates.
-# Applied only inside words that also contain Latin letters, so text written in
-# Cyrillic is left as it is.
+# Cyrillic and Greek letters that look like Latin ones, and the Latin letter each
+# imitates. Applied only inside words that also contain Latin letters, so text
+# written in Cyrillic or Greek is left as it is.
 HOMOGLYPHS = {
+    # Cyrillic
     "а": "a",  # а
     "е": "e",  # е
     "о": "o",  # о
@@ -69,10 +86,37 @@ HOMOGLYPHS = {
     "у": "y",  # у
     "і": "i",  # і
     "А": "A",  # А
+    "В": "B",  # В
     "Е": "E",  # Е
+    "К": "K",  # К
+    "М": "M",  # М
+    "Н": "H",  # Н
     "О": "O",  # О
     "Р": "P",  # Р
     "С": "C",  # С
+    "Т": "T",  # Т
+    "Х": "X",  # Х
+    # Greek
+    "α": "a",  # α
+    "ε": "e",  # ε
+    "ι": "i",  # ι
+    "κ": "k",  # κ
+    "ν": "v",  # ν
+    "ο": "o",  # ο
+    "ρ": "p",  # ρ
+    "ϲ": "c",  # ϲ
+    "Α": "A",  # Α
+    "Β": "B",  # Β
+    "Ε": "E",  # Ε
+    "Η": "H",  # Η
+    "Ι": "I",  # Ι
+    "Κ": "K",  # Κ
+    "Μ": "M",  # Μ
+    "Ν": "N",  # Ν
+    "Ο": "O",  # Ο
+    "Ρ": "P",  # Ρ
+    "Τ": "T",  # Τ
+    "Χ": "X",  # Χ
 }
 
 # How phrase matching sees through respelled keywords. Every phrase list in this
@@ -89,6 +133,67 @@ TEXT_NORMALIZATION = {
     "split_separators": [" ", "-", "."],
     # A letter written more than once ("baanking", "urrgent") still matches.
     "repeated_letters": True,
+}
+
+# Families of wording, as regular expressions, shared by the sensitive-request and
+# scam-pattern rules. A family covers every combination of its parts ("e-gift
+# voucher", "prepaid cards", "steam codes"), so a reworded request still matches
+# without listing each wording.
+REQUEST_PATTERNS = {
+    # Gift cards and vouchers under any of their usual names.
+    "gift card": (
+        r"(?i)\b(?:e-?gift|gift|prepaid|itunes|google\s+play|steam|razer\s+gold)[\s-]+(?:cards?|vouchers?|codes?)\b"
+        r"|\bstore\s+vouchers?\b"
+    ),
+    # A secret that signs someone in: "login phrase", "sign-in key", "access PIN", "your PIN".
+    "login secret": (
+        r"(?i)\b(?:log[\s-]?in|sign[\s-]?in|account|access|online\s+banking|banking)\s+"
+        r"(?:phrase|pass\s?phrase|key|pin|passcode|password|credentials)\b"
+        r"|\b(?:your|the|card|atm|debit)\s+pins?\b|\bpassphrase\b"
+    ),
+    # A card or account number however it is abbreviated: "acct no.", "account #", "ABA no.", "card digits".
+    "account number": r"(?i)\b(?:card|account|acct|routing|aba|iban)\s*(?:number|no\b\.?|#|digits)|\bsort\s+code\b",
+    # Asking the reader to hand over a credential or payment detail: "reply with your SSN",
+    # "have your account number and password ready", "provide your card digits".
+    "credential request": (
+        r"(?i)\b(?:verify|confirm|validate|re-?validate|re-?enter|enter|provide|submit|send(?:\s+(?:us|me))?"
+        r"|reply\s+with|share|give\s+(?:us|me)|have)\s+your\s+(?:[\w-]+\s+){0,3}?"
+        r"(?:password|passcode|pin|ssn|social\s+security|cvv|security\s+code|credentials"
+        r"|(?:log[\s-]?in|sign[\s-]?in)\s+(?:details|credentials|phrase|key)"
+        r"|(?:card|account|acct|routing|aba)\s*(?:number|no\b\.?|#|digits)"
+        r"|bank(?:ing)?\s+(?:details|info)|payment\s+(?:details|info))"
+    ),
+    # Asking the reader to check in again after a restriction: "re-validate your login",
+    # "complete a quick verification", "confirm your sign-in details".
+    "verification request": (
+        r"(?i)\b(?:verify|validate|re-?validate|confirm|re-?confirm|complete)\s+(?:your|a|the)\s+(?:[\w-]+\s+){0,2}?"
+        r"(?:login|log-?in|sign-?in|identity|account|verification|details)\b"
+    ),
+    # An account reported as restricted: "your account is on hold", "access has been paused".
+    "account restricted": (
+        r"(?i)\b(?:account|access|card|profile)\s+(?:[\w-]+\s+){0,2}?(?:is|has\s+been|was|will\s+be|is\s+being)\s+"
+        r"(?:temporarily\s+|now\s+)?(?:on\s+hold|paused|frozen|blocked|restricted|limited|locked|suspended|disabled|deactivated)\b"
+    ),
+    # A parcel held back: "parcel is on hold", "shipment is waiting at our depot", "incomplete address".
+    "delivery problem": (
+        r"(?i)\b(?:parcel|package|shipment|delivery|item)s?\b[^.!?\n]{0,40}?"
+        r"\b(?:on\s+hold|held|waiting|awaiting|could\s*n[o']t\s+be\s+delivered|cannot\s+be\s+delivered"
+        r"|undeliverable|failed|incomplete\s+address|missing\s+address|address\s+(?:is\s+)?incomplete)\b"
+    ),
+    # A change of bank or payment instructions: "switched banks", "moved to a different bank",
+    # "new remittance info", "revised payment coordinates", "updated banking details".
+    "bank change": (
+        r"(?i)\b(?:changed|switched|moved\s+to|new|updated|revised|different)\s+(?:[\w-]+\s+){0,2}?"
+        r"(?:banks?\b(?!\s+(?:holiday|statement|app))|bank(?:ing)?\s+(?:details|info|account)"
+        r"|remittance(?:\s+(?:details|info|information|instructions|account))?"
+        r"|payment\s+(?:details|info|information|instructions|coordinates))"
+    ),
+    # Remitting to an account other than the usual one: "remit to the account below",
+    # "send the payment to the other account".
+    "redirected payment": (
+        r"(?i)\b(?:remit|pay|send|wire|transfer)\b[^.!?\n]{0,30}?\bto\s+(?:the|our)\s+"
+        r"(?:(?:other|new|different|following)\s+account\b|account\s+(?:below|above|listed|attached)\b)"
+    ),
 }
 
 # The currencies the crypto rule recognizes.
@@ -128,6 +233,10 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "last reminder",
                 "final reminder",
                 "straight away",
+                "promptly",
+                # Also its shortened form, "at your earliest".
+                "at your earliest convenience",
+                "at your earliest",
                 "today",
                 # Threats are pressure to act now.
                 "arrest",
@@ -172,6 +281,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         "voucher code",
                         "voucher codes",
                     ],
+                    # Regular expressions matched alongside the phrases.
+                    "patterns": [REQUEST_PATTERNS["gift card"]],
                 },
                 {
                     "name": "login credentials",
@@ -198,11 +309,16 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         "otp",
                         "login credentials",
                         "sign-in credentials",
+                        "login phrase",
                     ],
+                    "patterns": [REQUEST_PATTERNS["login secret"]],
                 },
                 {
+                    # Weighs as much as a credential request: asked for alone it stays low
+                    # (22.5), and any one more signal, such as urgency or a look-alike link,
+                    # takes it to the review threshold.
                     "name": "payment or bank details",
-                    "severity": 0.6,
+                    "severity": 0.9,
                     "phrases": [
                         "wire transfer",
                         "bank transfer",
@@ -225,6 +341,7 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                         # alongside it. Cryptocurrency is the "crypto_request" rule's: a mention of
                         # Bitcoin is not a request for payment in it.
                     ],
+                    "patterns": [REQUEST_PATTERNS["account number"]],
                 },
                 {
                     # Ordinary between friends ("Venmo me $42"), so it counts for little on its
@@ -247,7 +364,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
         label="Suspicious link",
         description=(
             "A link whose text names a different address than it opens, a domain imitating a "
-            "well-known name, a URL shortener, or a raw IP address."
+            "well-known name, a URL shortener, a raw IP address, or a link written in a disguised, "
+            "unclickable form."
         ),
         params={
             "severities": {
@@ -255,7 +373,22 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "lookalike_domain": 0.9,
                 "raw_ip": 0.8,
                 "shortener": 0.5,
+                # Written so it is not clickable ("hxxps://", "example[.]com", "example dot com"),
+                # which also hides it from link filters. Low on its own: people do spell
+                # addresses out.
+                "obfuscated": 0.5,
             },
+            # A disguised address counts as a link only when it ends in one of these.
+            # Spelled-out dots ("example dot com") also need a path or at least three
+            # parts, so "the dot com era" is not a link; and one of those written after
+            # "at" with no path is read as an email address ("sam at mail dot example dot com").
+            "obfuscated_link_endings": [
+                "com", "net", "org", "info", "biz", "io", "co", "us", "uk", "ca", "au", "de", "fr",
+                "ru", "cn", "xyz", "top", "online", "site", "app", "live", "shop", "club", "icu",
+                "vip", "cc", "me", "tk", "gov", "edu",
+            ],
+            # A brand name with a letter written twice ("paypall", "netflixx") still imitates it.
+            "collapse_repeated_letters": True,
             "shorteners": [
                 "bit.ly",
                 "tinyurl.com",
@@ -286,6 +419,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
             "max_details": 3,
             # Read a brand name in a hyphenated subdomain label too ("usps-redelivery.example.net").
             "read_hyphenated_subdomains": True,
+            # And with its parts joined ("ch-ase.example.com" imitates "chase"), as site names are.
+            "join_hyphenated_subdomains": True,
         },
     ),
     "sender_anomaly": RuleConfig(
@@ -343,8 +478,9 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
         description=(
             "The structure of a known scam: an invoice with changed bank details, an executive "
             "asking for an urgent wire, an account-suspension notice asking the reader to act, "
-            "an unpaid toll or failed delivery asking for payment or a click, or a change of "
-            "bank account pressed with urgency or a refusal to talk by phone."
+            "an unpaid toll or failed delivery asking for payment or a click, a change of "
+            "bank account pressed with urgency or a refusal to talk by phone, a prize with a fee, "
+            "or an organisation asking for credentials or payment details, among others."
         ),
         params={
             "severity": 1.0,
@@ -354,7 +490,14 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
             # "brands"' own sites. A group entry in braces, such as "{phone number}", is
             # one of "patterns" below rather than a phrase.
             "brands": IMPERSONATED_BRANDS,
+            # A match for one of "negated_patterns" does not count when one of these words
+            # comes before it in the same sentence: "We will never ask you to provide your
+            # password." Other patterns, such as a phone number, are not requests and
+            # are not negated.
+            "negations": ["never", "not", "don't", "won't", "doesn't", "no one", "nobody"],
+            "negated_patterns": ["credential request", "verification request"],
             "patterns": {
+                **REQUEST_PATTERNS,
                 "phone number": r"(?<!\d)(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]\d{4}(?!\d)",
                 "amount": r"[$€£]\s?\d[\d,]*(?:\.\d{2})?",
                 # "guaranteed 20% weekly returns", "guaranteed daily profit"
@@ -375,6 +518,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "new account number",
                             "update your records",
                             "update the payment details",
+                            "{bank change}",
+                            "{redirected payment}",
                         ],
                     ],
                 },
@@ -413,6 +558,7 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "suspicious activity",
                             "suspicious login",
                             "irregular login",
+                            "{account restricted}",
                         ],
                         [
                             "verify your account",
@@ -426,6 +572,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "sign in to",
                             "unlock your account",
                             "validate your account",
+                            "{verification request}",
+                            "{credential request}",
                         ],
                     ],
                 },
@@ -452,6 +600,7 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "delivery attempt failed",
                             "redelivery fee",
                             "redelivery charge",
+                            "{delivery problem}",
                         ],
                         [
                             "pay now",
@@ -495,6 +644,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "bank details have changed",
                             "banking details have changed",
                             "bank account has changed",
+                            "{bank change}",
+                            "{redirected payment}",
                         ],
                         [
                             "don't call",
@@ -552,6 +703,10 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "virus", "trojan", "malware", "infected", "hacked", "breached", "compromised",
                             "suspicious activity", "unauthorized", "has been charged", "will be charged", "renewal",
                             "subscription", "you have sent", "you sent", "tried to buy", "security alert",
+                            # A charge the reader is told to dispute.
+                            "if this wasn't you", "if this was not you", "if it wasn't you", "if it was not you",
+                            "if you didn't authorize", "if you did not authorize", "if you don't recognize",
+                            "if you do not recognize",
                         ],
                         ["call", "contact", "helpline", "hotline", "speak to", "press 1"],
                         # A real bank alert says "call the number on the back of your card";
@@ -635,11 +790,11 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                     "groups": [
                         [
                             "gift card", "gift cards", "itunes card", "itunes cards", "google play card",
-                            "google play cards", "steam card", "prepaid card", "prepaid cards",
+                            "google play cards", "steam card", "prepaid card", "prepaid cards", "{gift card}",
                         ],
                         [
                             "codes", "the code", "pin", "pins", "scratch off", "scratch the back", "photo of the",
-                            "photos of the", "picture of the", "pictures of the",
+                            "photos of the", "picture of the", "pictures of the", "numbers", "reply with",
                         ],
                     ],
                 },
@@ -662,6 +817,31 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "zelle", "venmo", "cash app", "western union", "moneygram", "gift card", "gift cards",
                             "usdt", "bitcoin", "crypto", "wire",
                         ],
+                    ],
+                },
+                {
+                    # Real prizes are not paid for: a fee to receive one is the scam.
+                    "name": "a prize that has to be paid for first",
+                    "groups": [
+                        ["you won", "you've won", "you have won", "winner", "lottery", "prize", "sweepstakes"],
+                        ["fee", "fees", "charge", "tax", "taxes"],
+                        ["{amount}"],
+                    ],
+                },
+                {
+                    # Who the sender claims to be, and a request to hand over a credential or
+                    # payment detail. Telling the reader to keep one secret ("we will never ask
+                    # for your password") does not count. A bare "bank" is left out: it is part
+                    # of the request itself in "send your bank details".
+                    "name": "an organisation asking for credentials or payment details",
+                    "groups": [
+                        [
+                            *IMPERSONATED_BRANDS, "wells fargo", "bank of america", "support",
+                            "security team", "fraud department", "billing", "helpdesk", "help desk",
+                            "it department", "customer care", "customer service", "accounts department",
+                            "payroll", "alert",
+                        ],
+                        ["{credential request}"],
                     ],
                 },
             ],

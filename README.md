@@ -72,6 +72,7 @@ Each rule that fires adds **points = weight × severity**, where severity runs f
 | Geographic anomaly | 35 | The transaction is 100 or more miles from home, or reaching it from a transaction in the previous 12 hours would mean travelling faster than 500 mph. |
 | Round amount | 10 | The amount is $100 or more and an exact multiple of $500, $100 or $50. Utilities are exempt. |
 | Daily spend spike | 25 | The last 24 hours' total is at least 2.5 times the customer's usual day and at least $100 above it, and no single purchase is more than half of that total. |
+| Multi-day spending | 25 | The last 3 days' total is at least 1.8 times what the customer usually spends in 3 days and at least $150 above it, with no single purchase, and not the last 24 hours, holding more than half of it. Needs 14 days of history. |
 | New category burst | 30 | 2 or more purchases fell in categories the customer doesn't usually buy in, within 6 hours. |
 | Account drain | 40 | A transfer or cash-out, together with other money sent out in the previous 6 hours, adds up to at least half of the customer's usual monthly spending, **and** it goes to a payee the customer has never paid or is a cash-out soon after a transfer. Needs 5 earlier transactions over at least 7 days. |
 
@@ -80,19 +81,19 @@ Each rule that fires adds **points = weight × severity**, where severity runs f
 | Rule | Weight | Fires when |
 |---|---:|---|
 | Urgent language | 15 | Deadlines, final warnings and other pressure to act quickly. |
-| Sensitive request | 25 | A request for gift cards (severity 1.0), login credentials (0.9), or payment or bank details (0.6). |
-| Suspicious link | 30 | Link text naming a different address from the link's target, a domain imitating a known brand, a raw IP address, or a URL shortener. |
+| Sensitive request | 25 | A request for gift cards (severity 1.0), login credentials (0.9), payment or bank details (0.9), or payment by wire service or payment app (0.6). |
+| Suspicious link | 30 | Link text naming a different address from the link's target, a domain imitating a known brand, a raw IP address, a URL shortener, or a link written so it can't be clicked ("hxxps://", "example[.]com", "example dot com"). |
 | Sender anomaly | 20 | A reply-to address on a different domain from the sender, or a free email address whose sender name claims to be an institution. |
-| Known scam pattern | 35 | The structure of an invoice redirect, an executive wire request, an account-suspension notice, a toll or delivery payment demand, or a bank-account change pressed with urgency. |
+| Known scam pattern | 35 | The structure of a known scam, such as an invoice redirect, an executive wire request, an account-suspension notice, a toll or delivery payment demand, a bank-account change pressed with urgency, a prize with a fee, or an organisation asking for credentials or payment details. |
 | Cryptocurrency request | 35 | A request to pay or verify with cryptocurrency, a crypto ATM or a wallet address, or a promise of guaranteed or doubled returns. |
 | Disguised text | 20 | Invisible characters inside words, or words that mix look-alike letters from another alphabet. |
 
-Before any message rule runs, zero-width characters are removed. Look-alike Cyrillic letters are converted to Latin ones inside words that mix the two alphabets.
+Before any message rule runs, invisible formatting characters are removed. Look-alike Cyrillic and Greek letters are converted to Latin ones inside words that mix alphabets.
 
 ### Combining the points
 
 - **Compound bonus.** When 3 or more rules fire, the summed points are multiplied by 1.08 for 3 rules, 1.16 for 4, 1.24 for 5 and 1.30 for 6 or more. The score is then capped at 100.
-- **Uncorroborated cap.** Amount anomaly, category mismatch and round amount only describe the purchase itself. A transaction flagged by those rules alone is held at **45**: high enough to be reviewed, but only a combination with an independent signal reaches high (50) or critical (75). Every message rule counts as independent, so the cap never applies to messages.
+- **Uncorroborated cap.** Amount anomaly, category mismatch and round amount only describe the purchase itself (Daily spend spike and Multi-day spending describe spending over time, so they count as independent). A transaction flagged by those rules alone is held at **45**: high enough to be reviewed, but only a combination with an independent signal reaches high (50) or critical (75). Every message rule counts as independent, so the cap never applies to messages.
 - **Travel suppression.** A purchase in the travel category makes being away from home expected for the next 7 days, so the geographic rule stays silent on distance. Travel faster than 500 mph is still flagged.
 - **Review threshold.** `REVIEW_THRESHOLD = 30` for both engines. Scores at or above it are flagged for review.
 
@@ -189,9 +190,33 @@ The proposal never decides anything. Shadow scores live in their own store, neve
 
 ## Red-team results
 
-`python -m app.redteam` tries to evade both detectors with synthetic attacks and reports what got through. The reports are in `backend/evaluation/` (seed 42, offline mode).
+`python -m app.redteam` tries to evade both detectors with synthetic attacks and reports what got through. The reports are in `backend/evaluation/` (offline mode). Seed 42 is used to find problems; seed 7 is held out and opened only once fixes are final. The full before-and-after report is `backend/evaluation/redteam_before_after.md`.
 
-### Messages: evasion down from 48.2% to 38.6%
+### Latest fixes: before and after
+
+The fixes target tactics rather than single messages, and each has legitimate counterexample tests:
+- messages: invisible characters and Greek look-alikes, families of reworded requests, links written so they can't be clicked, and a payment request weighted like a credential request;
+- transactions: a new Multi-day spending rule (registry v1.2).
+
+| Variants evading | Seed 42 before | Seed 42 after | Seed 7 before (held out) | Seed 7 after (held out) |
+|---|---:|---:|---:|---:|
+| Messages | 53 of 199 (26.6%) | **2 of 199 (1.0%)** | 60 of 199 (30.2%) | **2 of 199 (1.0%)** |
+| Transactions | 48 of 171 (28.1%) | **46 of 171 (26.9%)** | 43 of 186 (23.1%) | **43 of 186 (23.1%)** |
+
+**Legitimate messages:** on the labelled set, precision stays at 100.0% on both halves. No legitimate message's score changed, and none is flagged. Held-out recall rose from 29 to 30 of 31, but that one scam was a known miss when the fix was designed.
+
+**The generated evaluation:** still 40 of 40 episodes, with the same 1 false positive.
+
+**How far to trust the message numbers.** Both seeds draw replacement wording from the same synonym list. The new wording patterns were designed after reading seed-42 variants, so they include some of that list's words ("remittance", "on hold", "vouchers"). The held-out seed checks that the fixes aren't fitted to particular variants. It doesn't check new vocabulary, so 1.0% overstates how well a real scammer's new wording would be caught. Removing the four phrases copied word for word from the red team's list changed nothing (still 2 of 199 at both seeds).
+
+**Known gaps:**
+
+- **Respelling inside the new patterns.** The four message variants that still evade all hide a pattern word with doubled letters ("acccount is on hold", "paymennt coordinates") or a space ("e-gi ft vouchers"). None evades through urgency removal or politeness alone.
+- **The multi-day rule didn't help on held-out data.** At seed 42 it caught 2 of 4 "spread across days" thefts ($1,433.13 and $488.39). At seed 7 it changed nothing: that seed's one miss is $700 from a customer who usually spends about $350 a day.
+- **All tactics combined still evades every time** (39 of 39 and 40 of 40). The thief keeps each day's theft near one usual day, so 3-day totals peak at about twice usual. The rule fires on some of these but adds only 10 to 12 points. Making it score more on its own added false positives on the generated data.
+- **Small card testing and single nearby purchases.** These still evade ($21.53 and $38.60 card-testing runs, and single purchases of $168 to $210 near home). Totals can't see them; merchant novelty or a longer velocity window might.
+
+### Earlier: respelling fix (messages, 48.2% to 38.6%)
 
 One fix has been applied to the message detector: **phrase matching now sees through respelled keywords.** Digits written for letters ("g1ft c4rd"), one separator inside a word ("rou-ting", "pass.word") and doubled letters ("baanking") no longer hide a phrase, and flags still quote the message as written. A few common synonyms were also added (SSN, CVV, prepaid cards, IBAN, "has been restricted" and others). A variant counts as evading only if it scores below 30 **and** still asks for money, credentials or a payment. All 15 seed scams are still caught before mutation (lowest seed score 32.5).
 
@@ -217,7 +242,7 @@ Every misspelled variant that still evades also uses synonym rewording: respelli
 
 **Legitimate messages still score low.** The tests hold 31 legitimate messages, 20 of them written for this change to stress it: numbers inside words ("2FA", "4x4", "k1ds"), hyphens ("Re-sign", "Co-op"), doubled letters ("Sooo"), "in voice mode" (which the new matching reads as "invoice"), and innocent mentions of passwords, an SSN card and a parcel on hold. All 31 stay low risk. Only one score changed: a message mentioning "mom's SSN card" now scores 22.5 instead of 0, below the medium level (25) and the review threshold (30). Thirty-one messages is a small sample, not a measured false-positive rate.
 
-### Messages: scam shapes, measured on a labelled set
+### Earlier: scam shapes (messages), measured on a labelled set
 
 The detector used to miss common real-world scams almost entirely: a "Hi Mum, new number" request, a bank "safe account" transfer, a callback number in a fake security alert. It now recognizes scams by their **shape**: who the sender claims to be (a relative on a new number, a tax office, a romantic partner, a prize, a job) **and** what they ask for (money by payment app or wire, a callback to a number the message supplies, gift-card codes, a deposit). Neither part alone is enough, which keeps "Venmo me for dinner" and "call the number on the back of your card" low.
 
@@ -229,23 +254,23 @@ It is measured on 126 synthetic labelled messages (`backend/evaluation/messages/
 | Held-out, after | **29 of 31 (93.5%)** | 100.0% | **0 of 31** |
 | Design half, after | 32 of 32 (100.0%) | 100.0% | 0 of 32 |
 
-The same author wrote every message and every rule, so even the held-out numbers are optimistic about real scammers' wording. A test written after the freeze found one false positive outside the set (an ordinary subscription-renewal notice with a support number); it is recorded as an expected failure, not yet fixed. The offline red team (seed 42) now gets 53 of 199 variants past the detector (26.6%), down from 64 of 197 (32.5%) after the respelling fix.
+The same author wrote every message and every rule, so even the held-out numbers are optimistic about real scammers' wording. A test written after the freeze found one false positive outside the set (an ordinary subscription-renewal notice with a support number); it is recorded as an expected failure, not yet fixed. After that change the offline red team (seed 42) got 53 of 199 variants past the detector (26.6%), down from 64 of 197 (32.5%) after the respelling fix.
 
-### Transactions: 48 of 171 variants evaded (28.1%), $31,199.76 across evading variants
+### Transactions by tactic (seed 42)
 
 Every tactic keeps the amount stolen the same or greater. Unmodified, 39 of 40 episodes were caught (in datasets 42–46). The one missed with no tactic at all is a distant-location episode of $186.75 scoring 25.94, and it isn't rewritten.
 
-| Tactic | Variants | Evaded | Evasion rate (before fixes) | Dollars evaded |
+| Tactic | Variants | Evaded before | Evaded after | Dollars evaded after |
 |---|---:|---:|---:|---:|
-| Split amounts | 29 | 0 | 0.0% | $0.00 |
-| Spread beyond velocity window | 24 | 1 | 4.2% | $21.53 |
-| Usual hours and categories | 35 | 2 | 5.7% | $60.13 |
-| Stay within plausible distance | 9 | 2 | 22.2% | $378.10 |
-| Avoid round amounts | 10 | 0 | 0.0% | $0.00 |
-| Spread across days | 25 | 4 | 16.0% | $1,981.65 |
-| All tactics combined | 39 | 39 | 100.0% | $28,758.35 |
+| Split amounts | 29 | 0 (0.0%) | 0 (0.0%) | $0.00 |
+| Spread beyond velocity window | 24 | 1 (4.2%) | 1 (4.2%) | $21.53 |
+| Usual hours and categories | 35 | 2 (5.7%) | 2 (5.7%) | $60.13 |
+| Stay within plausible distance | 9 | 2 (22.2%) | 2 (22.2%) | $378.10 |
+| Avoid round amounts | 10 | 0 (0.0%) | 0 (0.0%) | $0.00 |
+| Spread across days | 25 | 4 (16.0%) | **2 (8.0%)** | $60.13 (was $1,981.65) |
+| All tactics combined | 39 | 39 (100.0%) | 39 (100.0%) | $28,758.35 |
 
-Single tactics rarely work, but all of them combined evade every time: the rules look at each purchase and at a 24-hour window, and nothing adds spending up across several days. Each distinct transaction evasion is kept as an expected-failure regression test (`backend/tests/test_redteam_regressions.py`), so a fix shows up as an unexpected pass.
+Single tactics rarely work, but all of them combined evade every time. Each distinct transaction evasion is kept as an expected-failure regression test (`backend/tests/test_redteam_regressions.py`). When a rule change catches one, the next seed-42 run moves it to `backend/tests/redteam_transaction_caught.json`, where it runs as an ordinary test that must stay caught. The Multi-day spending rule moved one there: the $1,433.13 distant-location theft spread over three days.
 
 ---
 
@@ -282,9 +307,9 @@ An experiment (`python -m experiments.new_payee_signal`, tuning set only, not in
 ### Limitations
 
 - **Synthetic tuning data.** Rules were tuned on synthetic data built around the patterns they target.
-- **Keyword- and structure-based message rules.** New scam wording can get through; the red team still gets 53 of 199 message variants (26.6%) past the detector, mostly by rewording requests, and the scam patterns were designed and measured on messages written by one author.
+- **Keyword- and structure-based message rules.** New scam wording can get through. The red team gets 2 of 199 message variants past the detector at both seeds, but its wording comes from one fixed synonym list that the patterns were designed after. The scam patterns were also designed and measured on messages written by one author.
 - **PaySim has no location or merchant data,** so it can't test the geographic rule or anything merchant-based.
-- **No multi-day spending window.** Slow drains spread over several days evade the transaction rules, as the red team's combined tactic shows.
+- **Thefts that spend like the customer.** The Multi-day spending rule catches thefts that push a few days' total well above usual. A thief who keeps each day near one usual day's spending, in usual places, categories and hours, still evades: the red team's combined tactic gets through every time.
 
 ---
 
@@ -381,6 +406,7 @@ python -m app.message_eval --report     # before and after, both halves: writes 
 
 python -m app.redteam                   # message red team, offline (deterministic), seed 42
 python -m app.redteam --target transactions
+python -m app.redteam --offline --seed 7  # held-out seed: writes ..._seed7 reports, never the test files
 python -m app.redteam --llm             # model rewrites, at most 3 calls; needs GEMINI_API_KEY
 
 # PaySim: download the CSV and place it at backend/data/external/paysim.csv
@@ -393,7 +419,7 @@ python -m experiments.new_payee_signal       # the bank-wide new-payee experimen
 cd ../frontend && npm test              # frontend tests (Vitest)
 ```
 
-The red team and the PaySim evaluation write their reports to `backend/evaluation/`. The transaction red team also rewrites `backend/tests/redteam_transaction_evasions.json`. The PaySim dataset itself isn't distributed with this repository.
+The red team and the PaySim evaluation write their reports to `backend/evaluation/`. At seed 42 the transaction red team also rewrites `backend/tests/redteam_transaction_evasions.json`, and moves cases that a rule change now catches to `backend/tests/redteam_transaction_caught.json`. The PaySim dataset itself isn't distributed with this repository.
 
 ---
 
@@ -402,11 +428,13 @@ The red team and the PaySim evaluation write their reports to `backend/evaluatio
 From an actual run of `python -m pytest tests`:
 
 ```
-537 passed, 10 skipped, 9 xfailed
+726 passed, 10 skipped, 9 xfailed
 ```
 
 - **10 skipped:** live tests against a running model deployment, which run only when `FINSHIELD_LIVE_URL` is set.
-- **9 xfailed:** the red team's recorded transaction evasions. They're expected to fail until a rule change catches them.
+- **9 xfailed:** expected failures for known gaps:
+  - 8 transaction evasions the red team recorded, expected to fail until a rule change catches them;
+  - the subscription-renewal false positive described under the scam-shapes results.
 
 ---
 

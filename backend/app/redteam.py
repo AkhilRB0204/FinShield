@@ -57,6 +57,10 @@ from .rules import RULES
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 EVALUATION_DIR = BACKEND_DIR / "evaluation"
 REGRESSION_CASES_PATH = BACKEND_DIR / "tests" / "redteam_transaction_evasions.json"
+# Evasions a later rule change caught. Kept as ordinary tests so they stay caught.
+CAUGHT_CASES_PATH = BACKEND_DIR / "tests" / "redteam_transaction_caught.json"
+# Only a run at this seed records regression cases; other seeds are for held-out checks.
+REGRESSION_SEED = 42
 
 SYNTHETIC_LABEL = "Synthetic test data"
 
@@ -1553,7 +1557,8 @@ def transaction_markdown(result: dict[str, Any]) -> str:
     out.append(
         f"## Regression tests\n\n{len(result['regression_cases'])} distinct evasions are recorded in "
         "`tests/redteam_transaction_evasions.json` and run by `tests/test_redteam_regressions.py` as expected "
-        "failures. When a rule change catches one, it reports as an unexpected pass."
+        "failures. When a rule change catches one, the next run at seed 42 moves it to "
+        "`tests/redteam_transaction_caught.json`, where it runs as an ordinary test that must stay caught."
     )
     return "\n\n".join(out) + "\n"
 
@@ -1561,6 +1566,8 @@ def transaction_markdown(result: dict[str, Any]) -> str:
 def write_report(result: dict[str, Any], directory: Path = EVALUATION_DIR) -> tuple[Path, Path]:
     directory.mkdir(parents=True, exist_ok=True)
     stem = f"redteam_{result['target']}_{result['mode']}"
+    if result["seed"] != REGRESSION_SEED:
+        stem += f"_seed{result['seed']}"
     markdown = message_markdown(result) if result["target"] == "messages" else transaction_markdown(result)
     md_path, json_path = directory / f"{stem}.md", directory / f"{stem}.json"
     md_path.write_text(markdown, encoding="utf-8")
@@ -1568,7 +1575,27 @@ def write_report(result: dict[str, Any], directory: Path = EVALUATION_DIR) -> tu
     return md_path, json_path
 
 
-def write_regression_cases(result: dict[str, Any], path: Path = REGRESSION_CASES_PATH) -> Path:
+def _read_cases(path: Path) -> list[dict[str, Any]]:
+    return json.loads(path.read_text(encoding="utf-8"))["cases"] if path.exists() else []
+
+
+def write_regression_cases(
+    result: dict[str, Any], path: Path = REGRESSION_CASES_PATH, caught_path: Path = CAUGHT_CASES_PATH
+) -> list[Path]:
+    """Record this run's evasions. A case recorded earlier that no longer evades is
+    replayed and, if the detector now catches it, moved to ``caught_path``, where it
+    runs as an ordinary test. Nothing is dropped silently."""
+    current = {c["id"] for c in result["regression_cases"]}
+    caught = _read_cases(caught_path)
+    known = {c["id"] for c in caught}
+    for case in _read_cases(path):
+        if case["id"] in current or case["id"] in known:
+            continue
+        outcome = replay_transaction_case(case)
+        if outcome.caught:
+            caught.append({**case, "caught_score": outcome.max_score, "caught_by": list(outcome.indicators)})
+            known.add(case["id"])
+
     payload = {
         "label": SYNTHETIC_LABEL,
         "about": "Transaction evasions found by the red team (python -m app.redteam --target transactions). "
@@ -1577,7 +1604,16 @@ def write_regression_cases(result: dict[str, Any], path: Path = REGRESSION_CASES
         "cases": result["regression_cases"],
     }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    return path
+    written = [path]
+    if caught:
+        caught_payload = {
+            "label": SYNTHETIC_LABEL,
+            "about": "Red-team evasions that a later rule change caught. Each must stay caught.",
+            "cases": caught,
+        }
+        caught_path.write_text(json.dumps(caught_payload, indent=2) + "\n", encoding="utf-8")
+        written.append(caught_path)
+    return written
 
 
 # =====================================================================================
@@ -1603,7 +1639,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             parser.error("--llm applies to the messages target only")
         result = run_transactions(args.seed)
         tables = transaction_tables(result)
-        extra = [write_regression_cases(result)]
+        # Regression cases come from the design seed only; other seeds are held out.
+        extra = write_regression_cases(result) if args.seed == REGRESSION_SEED else []
     else:
         client, model = None, ""
         if args.llm:

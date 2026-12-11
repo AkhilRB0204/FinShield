@@ -32,8 +32,11 @@ REPORTED = {
     "amazon_refund_link": "s23",
 }
 
-# Held-out scams the frozen design still misses. Listed so a change shows up.
-KNOWN_HELD_OUT_MISSES = {"s08", "s12"}
+# Held-out scams the design still misses. Listed so a change shows up. s12 ("If this
+# wasn't you, call our fraud team at (800) 555-0129") has been caught since the red-team
+# fixes added "if this wasn't you" to the callback pattern; it was a known miss when
+# that fix was designed, so it is not independent evidence for it.
+KNOWN_HELD_OUT_MISSES = {"s08"}
 
 
 @pytest.mark.parametrize("message_id", REPORTED.values(), ids=REPORTED.keys())

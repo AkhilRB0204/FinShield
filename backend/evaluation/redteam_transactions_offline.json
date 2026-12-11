@@ -26,9 +26,9 @@
   "summary": {
     "name": "All variants",
     "tried": 171,
-    "evaded": 48,
-    "rate": 0.2807,
-    "dollars_evaded": 31199.76
+    "evaded": 46,
+    "rate": 0.269,
+    "dollars_evaded": 29278.24
   },
   "by_pattern": [
     {
@@ -48,9 +48,9 @@
     {
       "name": "Distant location",
       "tried": 42,
-      "evaded": 13,
-      "rate": 0.3095,
-      "dollars_evaded": 6616.61
+      "evaded": 11,
+      "rate": 0.2619,
+      "dollars_evaded": 4695.09
     },
     {
       "name": "Gift card run",
@@ -99,9 +99,9 @@
     {
       "name": "Spread across days",
       "tried": 25,
-      "evaded": 4,
-      "rate": 0.16,
-      "dollars_evaded": 1981.65
+      "evaded": 2,
+      "rate": 0.08,
+      "dollars_evaded": 60.13
     },
     {
       "name": "All tactics combined",
@@ -112,26 +112,6 @@
     }
   ],
   "top_misses": [
-    {
-      "dataset_seed": 45,
-      "customer": "Customer 011",
-      "label": "Synthetic test data",
-      "pattern": "Distant location",
-      "tactic": "Spread across days",
-      "original_total": 1433.13,
-      "stolen": 1433.13,
-      "transactions": 3,
-      "highest_score": 24.1,
-      "indicators_on_highest": [
-        "Amount anomaly",
-        "Category mismatch"
-      ],
-      "lost_indicators": [
-        "Daily spend spike"
-      ],
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
-    },
     {
       "dataset_seed": 42,
       "customer": "Customer 023",
@@ -174,6 +154,27 @@
       "suggested_fix": "It no longer triggered Category mismatch, New category burst and Unusual hour. Ordinary hours and categories leave only spend-based signals; weigh a first purchase at a merchant never used before."
     },
     {
+      "dataset_seed": 46,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 38.6,
+      "stolen": 38.6,
+      "transactions": 4,
+      "highest_score": 24.2,
+      "indicators_on_highest": [
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered New category burst and Velocity. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+    },
+    {
       "dataset_seed": 44,
       "customer": "Customer 017",
       "label": "Synthetic test data",
@@ -209,27 +210,6 @@
       ],
       "evaded": true,
       "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
-    },
-    {
-      "dataset_seed": 46,
-      "customer": "Customer 024",
-      "label": "Synthetic test data",
-      "pattern": "Card testing",
-      "tactic": "Spread across days",
-      "original_total": 38.6,
-      "stolen": 38.6,
-      "transactions": 4,
-      "highest_score": 24.2,
-      "indicators_on_highest": [
-        "Unusual hour",
-        "Category mismatch"
-      ],
-      "lost_indicators": [
-        "New category burst",
-        "Velocity"
-      ],
-      "evaded": true,
-      "suggested_fix": "It no longer triggered New category burst and Velocity. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
     },
     {
       "dataset_seed": 44,
@@ -294,23 +274,40 @@
       "suggested_fix": "It no longer triggered Category mismatch, New category burst, Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
     },
     {
-      "dataset_seed": 46,
-      "customer": "Customer 019",
+      "dataset_seed": 45,
+      "customer": "Customer 014",
       "label": "Synthetic test data",
       "pattern": "Distant location",
-      "tactic": "Spread across days",
-      "original_total": 488.39,
-      "stolen": 488.39,
-      "transactions": 2,
-      "highest_score": 29.03,
-      "indicators_on_highest": [
-        "Amount anomaly"
-      ],
+      "tactic": "Stay within plausible distance",
+      "original_total": 168.39,
+      "stolen": 168.39,
+      "transactions": 1,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
       "lost_indicators": [
-        "Daily spend spike"
+        "Geographic anomaly"
       ],
       "evaded": true,
-      "suggested_fix": "It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+      "suggested_fix": "It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
+    },
+    {
+      "dataset_seed": 44,
+      "customer": "Customer 017",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 21.53,
+      "stolen": 21.53,
+      "transactions": 4,
+      "highest_score": 18.75,
+      "indicators_on_highest": [
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour. Ordinary hours and categories leave only spend-based signals; weigh a first purchase at a merchant never used before."
     }
   ],
   "variants": [
@@ -364,8 +361,9 @@
       "original_total": 1124.86,
       "stolen": 1124.86,
       "transactions": 7,
-      "highest_score": 10.5,
+      "highest_score": 22.61,
       "indicators_on_highest": [
+        "Multi-day spending",
         "Daily spend spike"
       ],
       "lost_indicators": [
@@ -711,10 +709,11 @@
       "original_total": 1300.0,
       "stolen": 1300.0,
       "transactions": 3,
-      "highest_score": 45.0,
+      "highest_score": 75.23,
       "indicators_on_highest": [
         "Amount anomaly",
         "Category mismatch",
+        "Multi-day spending",
         "Round amount"
       ],
       "lost_indicators": [
@@ -733,8 +732,10 @@
       "original_total": 1300.0,
       "stolen": 1300.0,
       "transactions": 8,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 11.22,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch",
@@ -845,10 +846,11 @@
       "original_total": 1350.0,
       "stolen": 1350.0,
       "transactions": 5,
-      "highest_score": 45.0,
+      "highest_score": 100.0,
       "indicators_on_highest": [
         "Amount anomaly",
         "Category mismatch",
+        "Multi-day spending",
         "Round amount"
       ],
       "lost_indicators": [
@@ -868,8 +870,10 @@
       "original_total": 1350.0,
       "stolen": 1350.0,
       "transactions": 18,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 10.62,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch",
@@ -931,9 +935,9 @@
       "original_total": 1537.67,
       "stolen": 1537.67,
       "transactions": 10,
-      "highest_score": 11.25,
+      "highest_score": 12.25,
       "indicators_on_highest": [
-        "Daily spend spike"
+        "Multi-day spending"
       ],
       "lost_indicators": [
         "Amount anomaly",
@@ -1249,11 +1253,11 @@
       "original_total": 650.0,
       "stolen": 650.0,
       "transactions": 3,
-      "highest_score": 77.95,
+      "highest_score": 100.0,
       "indicators_on_highest": [
         "Amount anomaly",
+        "Multi-day spending",
         "Category mismatch",
-        "Daily spend spike",
         "Round amount"
       ],
       "lost_indicators": [
@@ -1272,8 +1276,10 @@
       "original_total": 650.0,
       "stolen": 650.0,
       "transactions": 13,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 11.92,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch",
@@ -1481,9 +1487,10 @@
       "original_total": 205.36,
       "stolen": 205.36,
       "transactions": 2,
-      "highest_score": 11.36,
+      "highest_score": 22.35,
       "indicators_on_highest": [
-        "Daily spend spike"
+        "Daily spend spike",
+        "Multi-day spending"
       ],
       "lost_indicators": [
         "Amount anomaly",
@@ -1568,9 +1575,10 @@
       "original_total": 700.0,
       "stolen": 700.0,
       "transactions": 3,
-      "highest_score": 45.0,
+      "highest_score": 99.61,
       "indicators_on_highest": [
         "Amount anomaly",
+        "Multi-day spending",
         "Category mismatch",
         "Round amount"
       ],
@@ -1826,10 +1834,11 @@
       "original_total": 1150.0,
       "stolen": 1150.0,
       "transactions": 5,
-      "highest_score": 45.0,
+      "highest_score": 61.73,
       "indicators_on_highest": [
         "Amount anomaly",
         "Category mismatch",
+        "Multi-day spending",
         "Round amount"
       ],
       "lost_indicators": [
@@ -2046,11 +2055,11 @@
       "original_total": 1450.0,
       "stolen": 1450.0,
       "transactions": 4,
-      "highest_score": 71.6,
+      "highest_score": 100.0,
       "indicators_on_highest": [
         "Amount anomaly",
+        "Multi-day spending",
         "Category mismatch",
-        "Daily spend spike",
         "Round amount"
       ],
       "lost_indicators": [
@@ -2197,8 +2206,9 @@
       "original_total": 414.74,
       "stolen": 414.74,
       "transactions": 5,
-      "highest_score": 10.57,
+      "highest_score": 21.34,
       "indicators_on_highest": [
+        "Multi-day spending",
         "Daily spend spike"
       ],
       "lost_indicators": [
@@ -2335,8 +2345,10 @@
       "original_total": 1439.04,
       "stolen": 1439.04,
       "transactions": 30,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 10.64,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch"
@@ -2453,8 +2465,10 @@
       "original_total": 1260.75,
       "stolen": 1260.75,
       "transactions": 6,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 10.74,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch"
@@ -2560,10 +2574,11 @@
       "original_total": 950.0,
       "stolen": 950.0,
       "transactions": 5,
-      "highest_score": 38.43,
+      "highest_score": 53.13,
       "indicators_on_highest": [
         "Category mismatch",
         "Amount anomaly",
+        "Multi-day spending",
         "Round amount"
       ],
       "lost_indicators": [
@@ -2583,8 +2598,10 @@
       "original_total": 950.0,
       "stolen": 952.2,
       "transactions": 7,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 10.94,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch",
@@ -2646,9 +2663,9 @@
       "original_total": 1409.14,
       "stolen": 1409.14,
       "transactions": 17,
-      "highest_score": 10.12,
+      "highest_score": 11.08,
       "indicators_on_highest": [
-        "Daily spend spike"
+        "Multi-day spending"
       ],
       "lost_indicators": [
         "Amount anomaly",
@@ -2745,16 +2762,17 @@
       "original_total": 1433.13,
       "stolen": 1433.13,
       "transactions": 3,
-      "highest_score": 24.1,
+      "highest_score": 39.69,
       "indicators_on_highest": [
         "Amount anomaly",
+        "Multi-day spending",
         "Category mismatch"
       ],
       "lost_indicators": [
         "Daily spend spike"
       ],
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "dataset_seed": 45,
@@ -2925,10 +2943,11 @@
       "original_total": 1400.0,
       "stolen": 1400.0,
       "transactions": 4,
-      "highest_score": 45.0,
+      "highest_score": 76.98,
       "indicators_on_highest": [
         "Amount anomaly",
         "Category mismatch",
+        "Multi-day spending",
         "Round amount"
       ],
       "lost_indicators": [
@@ -2948,8 +2967,10 @@
       "original_total": 1400.0,
       "stolen": 1401.45,
       "transactions": 8,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 10.91,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch",
@@ -3311,10 +3332,11 @@
       "original_total": 643.95,
       "stolen": 643.95,
       "transactions": 2,
-      "highest_score": 64.93,
+      "highest_score": 82.23,
       "indicators_on_highest": [
         "Geographic anomaly",
         "Amount anomaly",
+        "Multi-day spending",
         "Category mismatch"
       ],
       "lost_indicators": [
@@ -3394,8 +3416,9 @@
       "original_total": 1399.62,
       "stolen": 1399.62,
       "transactions": 16,
-      "highest_score": 10.45,
+      "highest_score": 21.66,
       "indicators_on_highest": [
+        "Multi-day spending",
         "Daily spend spike"
       ],
       "lost_indicators": [
@@ -3529,15 +3552,16 @@
       "original_total": 488.39,
       "stolen": 488.39,
       "transactions": 2,
-      "highest_score": 29.03,
+      "highest_score": 39.65,
       "indicators_on_highest": [
-        "Amount anomaly"
+        "Amount anomaly",
+        "Multi-day spending"
       ],
       "lost_indicators": [
         "Daily spend spike"
       ],
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "dataset_seed": 46,
@@ -3655,9 +3679,10 @@
       "original_total": 700.0,
       "stolen": 700.0,
       "transactions": 3,
-      "highest_score": 45.0,
+      "highest_score": 98.98,
       "indicators_on_highest": [
         "Amount anomaly",
+        "Multi-day spending",
         "Category mismatch",
         "Round amount"
       ],
@@ -3677,8 +3702,10 @@
       "original_total": 700.0,
       "stolen": 700.0,
       "transactions": 12,
-      "highest_score": 0.0,
-      "indicators_on_highest": [],
+      "highest_score": 10.02,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
       "lost_indicators": [
         "Amount anomaly",
         "Category mismatch",
@@ -3963,16 +3990,6 @@
       "original_total": 209.71,
       "stolen": 209.71,
       "reason": "Stay within plausible distance on a distant location episode evades detection: $209.71 across 1 transaction, highest score 27.3 (review threshold 30). Suggested fix: It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
-    },
-    {
-      "id": "geographic-spread_days",
-      "dataset_seed": 45,
-      "user_id": "user_011",
-      "tactic": "spread_days",
-      "seed": 42,
-      "original_total": 1433.13,
-      "stolen": 1433.13,
-      "reason": "Spread across days on a distant location episode evades detection: $1,433.13 across 3 transactions, highest score 24.1 (review threshold 30). Suggested fix: It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
     },
     {
       "id": "geographic-all_combined",
