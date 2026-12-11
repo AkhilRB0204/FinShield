@@ -151,6 +151,21 @@ An improvement passes but isn't recorded on its own. To record one, or any other
 
 ---
 
+## Performance
+
+Measured with Locust on an Apple M4 (10 cores, 16 GB) against one uvicorn worker, with the SQLite store in memory and `LLM_PROVIDER=none`, so explanations come from the template and no request waits on a model. Each run lasted 30 seconds, and no request failed.
+
+| `POST /analyze` | Users | req/s | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|---:|
+| Scoring only | 10 | 2,756 | 3 ms | 4 ms | 7 ms |
+| | 100 | 3,273 | 30 ms | 35 ms | 45 ms |
+| With template explanation | 10 | 3,292 | 3 ms | 4 ms | 5 ms |
+| | 100 | 3,228 | 31 ms | 33 ms | 34 ms |
+
+One worker saturates at about 3,300 requests a second. Beyond that, latency grows with concurrency instead of throughput. Profiling showed that before a fix, about 85% of each check went to rebuilding the customer's whole history from database rows. The SQL store now reads each history once, which cut the scoring path from 538 µs to 34 µs per check and raised throughput from about 1,000 req/s. Scores and responses are byte-identical before and after. The first request after a start takes about 5 seconds, because it builds the store. All runs, the profile and how to reproduce them: [`backend/evaluation/performance.md`](backend/evaluation/performance.md).
+
+---
+
 ## Audit trail and rule versions
 
 A bank that uses an automated decision has to be able to say afterwards why it was made, and to show that the same inputs and the same rules give the same result. Regulators, auditors and customers who dispute a decision all ask that question, and "the rules have changed since" is not an answer. Explaining a decision months later means knowing exactly which rules made it.

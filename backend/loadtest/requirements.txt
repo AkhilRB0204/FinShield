@@ -1,0 +1,3 @@
+# The load test's own tool, kept out of the app's and the tests' requirements.
+-r ../requirements.txt
+locust==2.48.0

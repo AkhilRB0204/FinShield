@@ -207,6 +207,9 @@ class SqliteRepository:
         # FastAPI runs sync routes on a thread pool, so one connection is shared
         # across threads and every use of it holds this lock.
         self._lock = threading.Lock()
+        # Customer histories, read once (see ``get_user_transactions``). Two
+        # threads may both read one before it is kept; they read the same rows.
+        self._histories: dict[str, tuple[Transaction, ...]] = {}
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.execute("PRAGMA foreign_keys = ON")
 
@@ -350,13 +353,27 @@ class SqliteRepository:
         return _profile(rows[0]) if rows else None
 
     def get_user_transactions(self, user_id: str) -> list[Transaction]:
-        """This user's transactions, oldest first."""
-        rows = self._rows(
-            f"SELECT {_TRANSACTION_COLUMNS} FROM transactions t "
-            "WHERE t.user_id = ? ORDER BY t.timestamp, t.transaction_id",
-            (user_id,),
-        )
-        return [_transaction(r) for r in rows]
+        """This user's transactions, oldest first.
+
+        Every POST /analyze reads one customer's whole history, and building
+        a few hundred ``Transaction`` objects from rows was most of the time each
+        check took. Stored transactions never change once the store is built
+        (only reviews and the audit trail are written later), so each customer's
+        history is read once and kept. Callers get a new list each time, as before.
+        """
+        cached = self._histories.get(user_id)
+        if cached is None:
+            rows = self._rows(
+                f"SELECT {_TRANSACTION_COLUMNS} FROM transactions t "
+                "WHERE t.user_id = ? ORDER BY t.timestamp, t.transaction_id",
+                (user_id,),
+            )
+            cached = tuple(_transaction(r) for r in rows)
+            # Only customers who have transactions, so lookups of unknown ids
+            # cannot grow the cache.
+            if cached:
+                self._histories[user_id] = cached
+        return list(cached)
 
     def list_transactions(
         self,

@@ -9,3 +9,6 @@ dist/
 
 # External datasets (PaySim and others): large, separately licensed, never committed.
 backend/data/external/
+
+# Load test output (backend/evaluation/performance.md records the numbers).
+backend/loadtest/results/
