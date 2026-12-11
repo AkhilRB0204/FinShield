@@ -742,6 +742,25 @@ def markdown(result: dict[str, Any]) -> str:
     return "\n\n".join(out) + "\n"
 
 
+PROPOSAL_FORMAT = "finshield-tuning-proposal/1"
+
+
+def proposal_record(result: Mapping[str, Any]) -> dict[str, Any]:
+    """The proposal as data, for shadow mode (``SHADOW_REGISTRY``) to load: the
+    weights it was made against and the weights it proposes. Applying it is
+    still a person's decision; shadow mode only scores alongside the live rules."""
+    cand = result["candidate"]
+    return {
+        "format": PROPOSAL_FORMAT,
+        "accepted": bool(result["accepted"]),
+        "threshold": result["threshold"],
+        "current_weights": dict(result["current_weights"]),
+        "changes": {} if cand is None else dict(cand["changes"]),
+        "reasons": {} if cand is None else dict(cand["reasons"]),
+        "source": None if cand is None else cand["source"],
+    }
+
+
 def write_proposal(text: str, path: Path = REPORT_PATH) -> Path:
     """Write the report. Refuses any path inside the application code."""
     target = Path(path).resolve()
@@ -786,12 +805,14 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         paysim_sample=args.paysim_sample, reviews=reviews,
     )
     path = write_proposal(markdown(result), args.output)
+    data_path = write_proposal(json.dumps(proposal_record(result), indent=2, sort_keys=True) + "\n", args.output.with_suffix(".json"))
     verdict = "proposal awaiting approval" if result["accepted"] else "nothing worth changing"
     print(f"Tuning agent ({result['mode']}): {verdict}.")
     print(f"Held-out before: {_row('', result['held_out_before'])}")
     if result["held_out_after"] is not None:
         print(f"Held-out after:  {_row('', result['held_out_after'])}")
     print(f"Wrote {path}")
+    print(f"Wrote {data_path} (load it in shadow mode with SHADOW_REGISTRY)")
 
 
 if __name__ == "__main__":

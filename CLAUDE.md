@@ -90,6 +90,7 @@ The backend modules are all in `backend/app/`:
 | `repository.py`                               | The `TransactionRepository` protocol the API depends on, and the in-memory store |
 | `registry_version.py`                         | The transaction registry's version id (a hash of everything that can change a decision) and its label from `backend/rules_changelog.md` |
 | `audit.py`, `replay.py`                       | The append-only audit trail of decisions, and replaying one against the current rules (`python -m app.replay --transaction <id>`) |
+| `shadow.py`, `shadow_report.py`               | Shadow mode (`SHADOW_REGISTRY`): scores with a proposed registry alongside the live one and reports what would change. It never writes to the live store or changes a response |
 | `reviews.py`                                  | Analyst review stats: number reviewed, precision on reviewed flags, false positives by the rules that fired. Reviews never change a score |
 | `sql_repository.py`                           | The SQL store (SQLite): customers, transactions, assessments and flags tables. Chosen with `STORAGE=sqlite` (default) or `memory`; both must return identical results |
 | `evaluate.py`                                 | The evaluation harness (`evaluate`, `sweep`): episode recall and false positives on seeded synthetic data |

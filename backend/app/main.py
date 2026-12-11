@@ -56,6 +56,7 @@ from .reviews import review_stats
 from .sql_repository import SqliteRepository
 from .rules import MAX_SCORE, UNCORROBORATED_MAX_SCORE, RuleConfig
 from .scoring import score_cap
+from .shadow import DEFAULT_EXAMPLES, MAX_EXAMPLES, SHADOW_ENV, ShadowSetting, ShadowSummary, shadow_from_env
 
 load_dotenv()
 
@@ -84,6 +85,9 @@ async def lifespan(_: FastAPI):
     # actually parsed, not what the dashboard was believed to say.
     logger.info("CORS allowed origins: %s", _origins)
     logger.info("CORS allowed origin pattern: %s", _origin_regex or "none")
+    shadow = get_shadow()
+    if shadow.mode is not None:
+        logger.info("Shadow mode is on: %s, which never affects a decision.", shadow.mode.registry.source.name)
     yield
 
 
@@ -215,6 +219,28 @@ async def _validation_error(request: Request, exc: RequestValidationError) -> JS
 def get_repository() -> TransactionRepository:
     """Dependency override point: tests and other stores replace this."""
     return _default_repository()
+
+
+@lru_cache(maxsize=1)
+def _default_shadow() -> ShadowSetting:
+    """Shadow mode from ``SHADOW_REGISTRY``: off by default."""
+    return shadow_from_env()
+
+
+def get_shadow() -> ShadowSetting:
+    """Dependency override point for shadow mode, like ``get_repository``."""
+    return _default_shadow()
+
+
+def _shadow_check(shadow: ShadowSetting, repo: TransactionRepository, txn, profile, history, assessment) -> None:
+    """Shadow a live check after it is scored. Never raises: shadow mode cannot
+    change or fail a live answer."""
+    if shadow.mode is None:
+        return
+    try:
+        shadow.mode.observe(txn, profile, history, assessment, repo.review_threshold, repo.registry_version.version_id)
+    except Exception:
+        logger.exception("Shadow scoring failed; the live answer is unaffected.")
 
 
 # --- Views ---------------------------------------------------------------------
@@ -833,19 +859,24 @@ def analyze(
     http_request: Request,
     explanation: bool = Query(True, description="Include a plain-English explanation."),
     repo: TransactionRepository = Depends(get_repository),
+    shadow: ShadowSetting = Depends(get_shadow),
 ) -> AnalyzeResponse:
     """Score one transaction against the customer's profile and prior activity.
 
     Scoring is deterministic and happens before any explanation is requested, so
-    the response is identical whether or not an explanation is included.
+    the response is identical whether or not an explanation is included. In
+    shadow mode the proposed rules score it too, afterwards; that score is kept
+    for the shadow summary and never returned here.
     """
     profile = repo.get_profile(request.user_id)
     if profile is None:
         raise HTTPException(status_code=404, detail=f"No customer profile for '{request.user_id}'")
 
     txn = Transaction(**request.model_dump())
-    assessment = assess(txn, profile, repo.get_user_transactions(request.user_id))
+    history = repo.get_user_transactions(request.user_id)
+    assessment = assess(txn, profile, history)
     view = AssessmentView.of(assessment, repo.review_threshold, repo.rules)
+    _shadow_check(shadow, repo, txn, profile, history, assessment)
     if not explanation:
         return AnalyzeResponse(assessment=view)
 
@@ -1128,6 +1159,21 @@ def ask(
             for call in result.calls
         ],
     )
+
+
+@app.get("/shadow/summary", response_model=ShadowSummary)
+def shadow_summary(
+    examples: int = Query(DEFAULT_EXAMPLES, ge=0, le=MAX_EXAMPLES, description="Examples of each kind of changed decision."),
+    repo: TransactionRepository = Depends(get_repository),
+    shadow: ShadowSetting = Depends(get_shadow),
+) -> ShadowSummary:
+    """What the proposed rules would decide differently from the live ones.
+    Read-only, and only in shadow mode: the proposal never affects a decision."""
+    if shadow.mode is None:
+        if shadow.problem is not None:
+            raise HTTPException(status_code=503, detail=f"Shadow mode is off because the proposal could not be loaded. {shadow.problem}")
+        raise HTTPException(status_code=404, detail=f"Shadow mode is off. Set {SHADOW_ENV} to a proposal file to turn it on.")
+    return shadow.mode.summary(repo, examples=examples)
 
 
 @app.get("/stats", response_model=Stats)

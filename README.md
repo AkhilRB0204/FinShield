@@ -159,7 +159,15 @@ A bank that uses an automated decision has to be able to say afterwards why it w
 - **Every decision is recorded, append-only.** Each record holds the transaction, when it was recorded, the registry version, the score, the level, each indicator with its weight, severity and points, and whether the explanation came from the language model or the template. A new record is added when an explanation is shown and what a reader sees has changed. The stores have no way to change or remove a record, the SQLite tables refuse `UPDATE` and `DELETE` with triggers, and the API's `GET /audit/{transaction_id}` is read-only.
 - **Any decision can be replayed.** `python -m app.replay --transaction <id>` and `GET /audit/{transaction_id}` put the original decision next to a re-score with today's rules, and mark each indicator and registry setting that differs. When the registry version is unchanged but the score isn't, the difference comes from the rule code or the customer's history, and replay says so. The transaction page shows "Scored with rules v1.0", plus a short note when today's rules would decide differently.
 
-The version covers the registry's data, not the rule code itself; replay is what catches a change in rule logic. What-if scores from `POST /analyze` aren't recorded, because they describe transactions no store holds. The demo builds its data fresh at every start, so its trail begins at that start; keeping decisions across rule changes needs a store that persists.
+The version covers the registry's data, not the rule code itself; replay is what catches a change in rule logic. What-if scores from `POST /analyze` aren't recorded, because they describe transactions no store holds. The demo builds its data fresh at every start, so its trail begins at that start; with `SQLITE_PATH` set, the store and its trail persist across restarts and rule changes.
+
+## Shadow mode
+
+Before a proposed registry goes live, shadow mode shows what it would do to real decisions. Set `SHADOW_REGISTRY` to the tuning agent's `backend/evaluation/tuning_proposal.json` (or any JSON file of weights). Every stored transaction, and every check sent to `POST /analyze`, is then scored with the proposal as well as the live rules, and both results are kept, linked to the audit record of the live decision.
+
+The proposal never decides anything. Shadow scores live in their own store, never in the live one, and never appear in a live response; a test sends the same requests with shadow mode off and on and requires byte-identical responses. If shadow scoring fails, it's logged and the live answer stands. A proposal file that can't be loaded leaves shadow mode off and the service running.
+
+`python -m app.shadow_report` and `GET /shadow/summary` report how many decisions would change, which transactions only the live rules flag and which only the proposal flags, with examples and the indicators whose points changed, plus episode recall and false positives for both on the served dataset and the five seeded datasets. Shadow mode is off by default.
 
 ---
 
@@ -274,6 +282,7 @@ Put them in `backend/.env`. All are optional. Never commit real keys.
 | `GEMINI_API_KEY` | Google AI Studio key for explanations and the query agent. Without it, detection works the same and explanations use the deterministic fallback. |
 | `STORAGE` | `sqlite` (the default) or `memory`. |
 | `SQLITE_PATH` | A database file; the SQLite database is in memory unless this is set. The first start builds the file; later starts open it as it is, so reviews and the audit trail survive restarts, and decisions keep the rule version they were made with. A file from before the audit trail is refused with a message: move it aside and a new one is built. |
+| `SHADOW_REGISTRY` | A proposal file (such as `evaluation/tuning_proposal.json`) to score alongside the live rules. Off when unset; it never changes a decision. |
 | `LLM_PROVIDER` | `gemini`, `ollama` or `none`. Unset, Gemini is used when `GEMINI_API_KEY` is set. |
 | `LLM_MODEL` | Overrides the model name. |
 | `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS. |
@@ -298,6 +307,7 @@ python -m app.evaluate --update-baseline  # record a deliberate change; commit t
 python -m app.registry_version          # the rule registry's version id and label
 python -m app.registry_version --check  # CI: fails if the changelog doesn't record the current version
 python -m app.replay --transaction 000123  # a recorded decision next to today's rules
+python -m app.shadow_report             # what the tuning agent's proposal would decide differently
 
 python -m app.redteam                   # message red team, offline (deterministic), seed 42
 python -m app.redteam --target transactions
