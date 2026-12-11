@@ -1,0 +1,575 @@
+{
+  "urgency": {
+    "weight": 15.0,
+    "label": "Urgent language",
+    "params": {
+      "phrases": [
+        "urgent",
+        "urgently",
+        "immediately",
+        "immediate action",
+        "act now",
+        "right away",
+        "as soon as possible",
+        "asap",
+        "within 24 hours",
+        "within 48 hours",
+        "within the hour",
+        "by end of day",
+        "final notice",
+        "final warning",
+        "last chance",
+        "expires today",
+        "time-sensitive",
+        "time sensitive",
+        "do not delay",
+        "don't delay",
+        "failure to respond",
+        "before it's too late",
+        "last reminder",
+        "final reminder",
+        "straight away"
+      ],
+      "base_severity": 0.5,
+      "severity_step": 0.25
+    },
+    "description": "Language that pressures the reader to act quickly, such as deadlines and final warnings.",
+    "corroborates": true
+  },
+  "sensitive_request": {
+    "weight": 25.0,
+    "label": "Sensitive request",
+    "params": {
+      "kinds": [
+        {
+          "name": "gift cards",
+          "severity": 1.0,
+          "phrases": [
+            "gift card",
+            "gift cards",
+            "itunes card",
+            "google play card",
+            "google play cards",
+            "steam card",
+            "card codes",
+            "scratch off the back",
+            "prepaid card",
+            "prepaid cards",
+            "e-gift card",
+            "e-gift cards",
+            "store voucher",
+            "store vouchers",
+            "voucher code",
+            "voucher codes"
+          ]
+        },
+        {
+          "name": "login credentials",
+          "severity": 0.9,
+          "phrases": [
+            "password",
+            "passcode",
+            "login details",
+            "log in details",
+            "sign-in details",
+            "username and password",
+            "verify your account",
+            "verify your identity",
+            "confirm your identity",
+            "security code",
+            "verification code",
+            "one-time code",
+            "social security number",
+            "ssn",
+            "cvv",
+            "pin number",
+            "one-time passcode",
+            "otp",
+            "login credentials",
+            "sign-in credentials"
+          ]
+        },
+        {
+          "name": "payment or bank details",
+          "severity": 0.6,
+          "phrases": [
+            "wire transfer",
+            "bank transfer",
+            "bank details",
+            "banking details",
+            "routing number",
+            "account number",
+            "card number",
+            "payment details",
+            "send payment",
+            "make a payment",
+            "bank info",
+            "banking info",
+            "iban",
+            "aba number",
+            "acct number",
+            "acct no"
+          ]
+        }
+      ]
+    },
+    "description": "A request for login credentials, payment or bank details, or gift cards.",
+    "corroborates": true
+  },
+  "suspicious_link": {
+    "weight": 30.0,
+    "label": "Suspicious link",
+    "params": {
+      "severities": {
+        "mismatched_text": 1.0,
+        "lookalike_domain": 0.9,
+        "raw_ip": 0.8,
+        "shortener": 0.5
+      },
+      "shorteners": [
+        "bit.ly",
+        "tinyurl.com",
+        "t.co",
+        "goo.gl",
+        "ow.ly",
+        "is.gd",
+        "buff.ly",
+        "rebrand.ly",
+        "cutt.ly",
+        "shorturl.at",
+        "tiny.cc",
+        "rb.gy"
+      ],
+      "brands": [
+        "paypal",
+        "apple",
+        "microsoft",
+        "amazon",
+        "netflix",
+        "google",
+        "chase",
+        "wellsfargo",
+        "bankofamerica",
+        "citibank",
+        "docusign",
+        "dropbox",
+        "fedex",
+        "coinbase",
+        "usps",
+        "dhl",
+        "royalmail",
+        "ezpass",
+        "sunpass",
+        "fastrak"
+      ],
+      "substitutions": {
+        "а": "a",
+        "е": "e",
+        "о": "o",
+        "р": "p",
+        "с": "c",
+        "х": "x",
+        "у": "y",
+        "і": "i",
+        "0": "o",
+        "1": "l",
+        "3": "e",
+        "5": "s",
+        "rn": "m",
+        "vv": "w"
+      },
+      "max_details": 3
+    },
+    "description": "A link whose text names a different address than it opens, a domain imitating a well-known name, a URL shortener, or a raw IP address.",
+    "corroborates": true
+  },
+  "sender_anomaly": {
+    "weight": 20.0,
+    "label": "Sender anomaly",
+    "params": {
+      "severities": {
+        "reply_to_mismatch": 0.8,
+        "free_mail_institution": 0.7
+      },
+      "free_mail_domains": [
+        "gmail.com",
+        "googlemail.com",
+        "yahoo.com",
+        "outlook.com",
+        "hotmail.com",
+        "live.com",
+        "aol.com",
+        "icloud.com",
+        "me.com",
+        "proton.me",
+        "protonmail.com",
+        "gmx.com",
+        "mail.com",
+        "yandex.com",
+        "zoho.com"
+      ],
+      "institutional_words": [
+        "bank",
+        "support",
+        "security",
+        "billing",
+        "accounts",
+        "payroll",
+        "helpdesk",
+        "help desk",
+        "service",
+        "services",
+        "department",
+        "administrator",
+        "compliance",
+        "fraud prevention",
+        "paypal",
+        "apple",
+        "microsoft",
+        "amazon",
+        "netflix",
+        "google",
+        "chase",
+        "wellsfargo",
+        "bankofamerica",
+        "citibank",
+        "docusign",
+        "dropbox",
+        "fedex",
+        "coinbase",
+        "usps",
+        "dhl",
+        "royalmail",
+        "ezpass",
+        "sunpass",
+        "fastrak"
+      ]
+    },
+    "description": "A reply-to address on a different domain from the sender, or a free email address whose sender name claims to be an institution.",
+    "corroborates": true
+  },
+  "scam_structure": {
+    "weight": 35.0,
+    "label": "Known scam pattern",
+    "params": {
+      "severity": 1.0,
+      "brands": [
+        "paypal",
+        "apple",
+        "microsoft",
+        "amazon",
+        "netflix",
+        "google",
+        "chase",
+        "wellsfargo",
+        "bankofamerica",
+        "citibank",
+        "docusign",
+        "dropbox",
+        "fedex",
+        "coinbase",
+        "usps",
+        "dhl",
+        "royalmail",
+        "ezpass",
+        "sunpass",
+        "fastrak"
+      ],
+      "structures": [
+        {
+          "name": "an invoice redirect",
+          "groups": [
+            [
+              "invoice",
+              "invoices",
+              "outstanding payment",
+              "remittance",
+              "amount due"
+            ],
+            [
+              "new bank details",
+              "new banking details",
+              "updated bank details",
+              "updated banking details",
+              "changed our bank",
+              "new account details",
+              "new account number",
+              "update your records",
+              "update the payment details"
+            ]
+          ]
+        },
+        {
+          "name": "an executive wire request",
+          "groups": [
+            [
+              "wire transfer",
+              "wire the",
+              "wire funds",
+              "bank transfer",
+              "transfer the funds"
+            ],
+            [
+              "ceo",
+              "cfo",
+              "chief executive",
+              "president",
+              "keep this confidential",
+              "keep this between us",
+              "i'm in a meeting",
+              "i am in a meeting",
+              "don't call",
+              "do not call"
+            ]
+          ]
+        },
+        {
+          "name": "an account-suspension notice",
+          "groups": [
+            [
+              "suspended",
+              "will be suspended",
+              "has been locked",
+              "has been limited",
+              "has been disabled",
+              "deactivated",
+              "unusual activity",
+              "unusual sign-in activity",
+              "has been restricted",
+              "temporarily restricted",
+              "suspicious activity",
+              "suspicious login",
+              "irregular login"
+            ],
+            [
+              "verify your account",
+              "confirm your identity",
+              "verify your identity",
+              "restore access",
+              "reactivate",
+              "click the link",
+              "click here",
+              "log in to",
+              "sign in to",
+              "unlock your account",
+              "validate your account"
+            ]
+          ]
+        },
+        {
+          "name": "a toll or delivery payment demand",
+          "link_satisfies_group": 1,
+          "groups": [
+            [
+              "unpaid toll",
+              "unpaid tolls",
+              "outstanding toll",
+              "outstanding tolls",
+              "toll balance",
+              "toll violation",
+              "toll charges",
+              "e-zpass",
+              "ezpass",
+              "sunpass",
+              "fastrak",
+              "package could not be delivered",
+              "parcel could not be delivered",
+              "shipment could not be delivered",
+              "unable to deliver your package",
+              "delivery attempt failed",
+              "redelivery fee",
+              "redelivery charge"
+            ],
+            [
+              "pay now",
+              "pay the",
+              "pay your",
+              "pay a",
+              "pay online",
+              "make a payment",
+              "submit payment",
+              "complete payment",
+              "payment required",
+              "payment is required",
+              "settle",
+              "late fee",
+              "late fees",
+              "penalty",
+              "redelivery fee",
+              "redelivery charge",
+              "card number",
+              "card details"
+            ]
+          ]
+        },
+        {
+          "name": "a change of bank account under pressure",
+          "groups": [
+            [
+              "changed our bank",
+              "changed our banking",
+              "new bank account",
+              "new bank details",
+              "new banking details",
+              "updated bank details",
+              "updated banking details",
+              "updated bank account",
+              "new account for payment",
+              "new account for payments",
+              "wire to the new account",
+              "transfer to the new account",
+              "pay into the new account",
+              "bank details have changed",
+              "banking details have changed",
+              "bank account has changed"
+            ],
+            [
+              "don't call",
+              "do not call",
+              "email only",
+              "only by email",
+              "only via email",
+              "can't take calls",
+              "cannot take calls",
+              "unable to take calls",
+              "keep this confidential",
+              "urgent",
+              "urgently",
+              "immediately",
+              "asap",
+              "as soon as possible",
+              "right away",
+              "by end of day"
+            ]
+          ]
+        }
+      ]
+    },
+    "description": "The structure of a known scam: an invoice with changed bank details, an executive asking for an urgent wire, an account-suspension notice asking the reader to act, an unpaid toll or failed delivery asking for payment or a click, or a change of bank account pressed with urgency or a refusal to talk by phone.",
+    "corroborates": true
+  },
+  "crypto_request": {
+    "weight": 35.0,
+    "label": "Cryptocurrency request",
+    "params": {
+      "severities": {
+        "payment_request": 1.0,
+        "wallet_address": 1.0,
+        "promise_with_crypto": 1.0,
+        "promise_alone": 0.6
+      },
+      "assets": [
+        "bitcoin",
+        "btc",
+        "usdt",
+        "tether",
+        "ethereum",
+        "eth",
+        "crypto",
+        "cryptocurrency"
+      ],
+      "verbs": [
+        "send",
+        "pay",
+        "deposit",
+        "transfer",
+        "verify"
+      ],
+      "connector_words": [
+        "the",
+        "this",
+        "that",
+        "a",
+        "an",
+        "your",
+        "my",
+        "me",
+        "us",
+        "it",
+        "them",
+        "fee",
+        "fine",
+        "amount",
+        "balance",
+        "payment",
+        "deposit",
+        "small",
+        "account",
+        "identity",
+        "wallet",
+        "in",
+        "with",
+        "via",
+        "using",
+        "through",
+        "as",
+        "of",
+        "worth",
+        "usd",
+        "dollars"
+      ],
+      "max_gap": 5,
+      "request_phrases": [
+        "crypto atm",
+        "bitcoin atm",
+        "btc atm",
+        "cryptocurrency atm",
+        "coin atm",
+        "verify your wallet",
+        "validate your wallet",
+        "connect your wallet",
+        "sync your wallet",
+        "wallet verification",
+        "to this wallet",
+        "to the wallet address",
+        "to the following wallet",
+        "wallet address below",
+        "bitcoin kiosk",
+        "crypto kiosk"
+      ],
+      "wallet_patterns": [
+        {
+          "name": "a Bitcoin wallet address",
+          "pattern": "\\bbc1[ac-hj-np-z02-9]{39,59}\\b"
+        },
+        {
+          "name": "a Bitcoin wallet address",
+          "pattern": "\\b[13][a-km-zA-HJ-NP-Z1-9]{25,34}\\b"
+        },
+        {
+          "name": "an Ethereum wallet address",
+          "pattern": "\\b0x[0-9a-fA-F]{40}\\b"
+        }
+      ],
+      "promise_phrases": [
+        "guaranteed returns",
+        "guaranteed return",
+        "guaranteed profit",
+        "guaranteed profits",
+        "guaranteed daily profit",
+        "risk-free returns",
+        "risk-free profit",
+        "double your crypto",
+        "double your bitcoin",
+        "double your money",
+        "double your investment",
+        "triple your investment"
+      ]
+    },
+    "description": "A request to pay or verify with cryptocurrency, a crypto ATM or a wallet address, or a promise of guaranteed or doubled returns.",
+    "corroborates": true
+  },
+  "disguised_text": {
+    "weight": 20.0,
+    "label": "Disguised text",
+    "params": {
+      "severities": {
+        "zero_width": 1.0,
+        "mixed_alphabet": 1.0
+      },
+      "max_details": 3
+    },
+    "description": "Invisible characters inside words, or words that mix in look-alike letters from another alphabet, which are used to slip words past filters.",
+    "corroborates": true
+  }
+}

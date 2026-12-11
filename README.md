@@ -217,6 +217,20 @@ Every misspelled variant that still evades also uses synonym rewording: respelli
 
 **Legitimate messages still score low.** The tests hold 31 legitimate messages, 20 of them written for this change to stress it: numbers inside words ("2FA", "4x4", "k1ds"), hyphens ("Re-sign", "Co-op"), doubled letters ("Sooo"), "in voice mode" (which the new matching reads as "invoice"), and innocent mentions of passwords, an SSN card and a parcel on hold. All 31 stay low risk. Only one score changed: a message mentioning "mom's SSN card" now scores 22.5 instead of 0, below the medium level (25) and the review threshold (30). Thirty-one messages is a small sample, not a measured false-positive rate.
 
+### Messages: scam shapes, measured on a labelled set
+
+The detector used to miss common real-world scams almost entirely: a "Hi Mum, new number" request, a bank "safe account" transfer, a callback number in a fake security alert. It now recognizes scams by their **shape**: who the sender claims to be (a relative on a new number, a tax office, a romantic partner, a prize, a job) **and** what they ask for (money by payment app or wire, a callback to a number the message supplies, gift-card codes, a deposit). Neither part alone is enough, which keeps "Venmo me for dinner" and "call the number on the back of your card" low.
+
+It is measured on 126 synthetic labelled messages (`backend/evaluation/messages/`), half used to design the patterns and half held out and scored once. Full report: `backend/evaluation/messages.md`.
+
+| At threshold 30 | Scams caught | Precision | Legitimate flagged |
+|---|---:|---:|---:|
+| Held-out, before | 5 of 31 (16.1%) | 100.0% | 0 of 31 |
+| Held-out, after | **29 of 31 (93.5%)** | 100.0% | **0 of 31** |
+| Design half, after | 32 of 32 (100.0%) | 100.0% | 0 of 32 |
+
+The same author wrote every message and every rule, so even the held-out numbers are optimistic about real scammers' wording. A test written after the freeze found one false positive outside the set (an ordinary subscription-renewal notice with a support number); it is recorded as an expected failure, not yet fixed. The offline red team (seed 42) now gets 53 of 199 variants past the detector (26.6%), down from 64 of 197 (32.5%) after the respelling fix.
+
 ### Transactions: 48 of 171 variants evaded (28.1%), $31,199.76 across evading variants
 
 Every tactic keeps the amount stolen the same or greater. Unmodified, 39 of 40 episodes were caught (in datasets 42–46). The one missed with no tactic at all is a distant-location episode of $186.75 scoring 25.94, and it isn't rewritten.
@@ -268,7 +282,7 @@ An experiment (`python -m experiments.new_payee_signal`, tuning set only, not in
 ### Limitations
 
 - **Synthetic tuning data.** Rules were tuned on synthetic data built around the patterns they target.
-- **Keyword- and structure-based message rules.** New scam wording can get through; after the respelling fix the red team still got 76 of 197 message variants (38.6%) past the detector, mostly by rewording requests.
+- **Keyword- and structure-based message rules.** New scam wording can get through; the red team still gets 53 of 199 message variants (26.6%) past the detector, mostly by rewording requests, and the scam patterns were designed and measured on messages written by one author.
 - **PaySim has no location or merchant data,** so it can't test the geographic rule or anything merchant-based.
 - **No multi-day spending window.** Slow drains spread over several days evade the transaction rules, as the red team's combined tactic shows.
 
@@ -361,6 +375,9 @@ python -m app.registry_version          # the rule registry's version id and lab
 python -m app.registry_version --check  # CI: fails if the changelog doesn't record the current version
 python -m app.replay --transaction 000123  # a recorded decision next to today's rules
 python -m app.shadow_report             # what the tuning agent's proposal would decide differently
+
+python -m app.message_eval --split design   # message detector on the labelled set's design half
+python -m app.message_eval --report     # before and after, both halves: writes evaluation/messages.md
 
 python -m app.redteam                   # message red team, offline (deterministic), seed 42
 python -m app.redteam --target transactions
