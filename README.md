@@ -1,0 +1,303 @@
+# FinShield
+
+FinShield is fraud detection for people and small businesses who have been priced out of enterprise security tooling. It has two deterministic detection engines: one scores card transactions against each customer's own spending baseline, the other screens messages such as emails and texts for the patterns scam messages share. Both use the same scoring module and the same weighted rules held as data in a registry. A language model then explains a result in plain English, and never decides it. The same input always gets the same score, and every score can be traced to the rules that produced it.
+
+- **Live demo:** https://finshield-mu.vercel.app
+- **API (Render):** https://finshield-api-av4h.onrender.com ([health check](https://finshield-api-av4h.onrender.com/health))
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React frontend<br/>(Vite, on Vercel)"] --> API["FastAPI<br/>(on Render)"]
+
+    API --> TX["Transaction scoring engine<br/>detection.py"]
+    API --> MSG["Message scoring engine<br/>message_detection.py"]
+    TX --> SC["Shared scoring module<br/>scoring.py"]
+    MSG --> SC
+    SC --> REG[("Rule registries<br/>rules.py, message_rules.py")]
+
+    API --> EXP["LLM explainer<br/>explainer.py"]
+    EXP --> GEM["Gemini"]
+    EXP -.->|"no key, over budget or error"| FB["Deterministic fallback"]
+
+    API --> ASK["Query agent<br/>ask.py, read-only tools"]
+    ASK --> GEM
+    ASK --> REPO
+    ASK --> MSG
+    API --> REPO[("Repository<br/>SQLite or in-memory")]
+
+    subgraph OFFLINE["Offline tools (command line, never in the request path)"]
+        RT["Red-team agent<br/>redteam.py"]
+        EV["Evaluation harness<br/>evaluate.py, external_eval.py"]
+    end
+    RT --> TX
+    RT --> MSG
+    EV --> TX
+```
+
+| Part | What it does |
+|---|---|
+| Transaction engine | Scores a transaction against the customer's profile and their earlier transactions. |
+| Message engine | Parses optional email headers, then screens the text, links and sender. |
+| Shared scoring | Turns either engine's flags into a 0–100 score: summed points, compound bonus, caps. |
+| Rule registries | Weights, thresholds and phrase lists as plain, serializable data. The rule code holds no numbers of its own. |
+| LLM explainer | Gets the already-computed score and only the indicators that fired. With no API key, over budget or on error, it uses a deterministic explanation built from the same indicators. |
+| Query agent | Answers questions about the data by calling six read-only tools: search transactions, get a transaction, get stats, get a customer's baseline, list rules, and screen a message. It reports only figures the tools return. |
+| Repository | SQLite by default (`STORAGE=sqlite`) or in memory (`STORAGE=memory`). A test checks that both return identical results. |
+| Red-team agent | Generates evasive variants of synthetic attacks and reports what got through. It never changes a rule. |
+| Evaluation harness | Callable in-process: takes a registry and datasets and returns metrics. |
+
+The frontend has three routes: `/` (overview and live demo), `/transactions` (transaction table and query interface) and `/check` (analyze a transaction, screen a message or upload a CSV).
+
+---
+
+## How scoring works
+
+Each rule that fires adds **points = weight × severity**, where severity runs from 0 to 1. The points are summed, multiplied by the compound bonus, and capped.
+
+### Transaction rules (`backend/app/rules.py`)
+
+| Rule | Weight | Fires when |
+|---|---:|---|
+| Amount anomaly | 50 | The amount is 3 or more standard deviations above the customer's average, or at least 10 times their largest earlier amount (once they have 10 earlier transactions). |
+| Micro amount | 22 | The amount is under $12 **and** 2 or more standard deviations below the customer's average, a pattern consistent with card testing. |
+| Velocity | 25 | 2 or more earlier transactions fell within the 30 minutes before this one. |
+| Unusual hour | 18 | The transaction falls outside the customer's usual hours, with higher severity from 00:00 to 05:59. |
+| Category mismatch | 20 | The category isn't one the customer usually buys in. Gift cards, cash advance, jewelry and electronics carry higher severity. |
+| Geographic anomaly | 35 | The transaction is 100 or more miles from home, or reaching it from a transaction in the previous 12 hours would mean travelling faster than 500 mph. |
+| Round amount | 10 | The amount is $100 or more and an exact multiple of $500, $100 or $50. Utilities are exempt. |
+| Daily spend spike | 25 | The last 24 hours' total is at least 2.5 times the customer's usual day and at least $100 above it, and no single purchase is more than half of that total. |
+| New category burst | 30 | 2 or more purchases fell in categories the customer doesn't usually buy in, within 6 hours. |
+
+### Message rules (`backend/app/message_rules.py`)
+
+| Rule | Weight | Fires when |
+|---|---:|---|
+| Urgent language | 15 | Deadlines, final warnings and other pressure to act quickly. |
+| Sensitive request | 25 | A request for gift cards (severity 1.0), login credentials (0.9), or payment or bank details (0.6). |
+| Suspicious link | 30 | Link text naming a different address from the link's target, a domain imitating a known brand, a raw IP address, or a URL shortener. |
+| Sender anomaly | 20 | A reply-to address on a different domain from the sender, or a free email address whose sender name claims to be an institution. |
+| Known scam pattern | 35 | The structure of an invoice redirect, an executive wire request, an account-suspension notice, a toll or delivery payment demand, or a bank-account change pressed with urgency. |
+| Cryptocurrency request | 35 | A request to pay or verify with cryptocurrency, a crypto ATM or a wallet address, or a promise of guaranteed or doubled returns. |
+| Disguised text | 20 | Invisible characters inside words, or words that mix look-alike letters from another alphabet. |
+
+Before any message rule runs, zero-width characters are removed. Look-alike Cyrillic letters are converted to Latin ones inside words that mix the two alphabets.
+
+### Combining the points
+
+- **Compound bonus.** When 3 or more rules fire, the summed points are multiplied by 1.08 for 3 rules, 1.16 for 4, 1.24 for 5 and 1.30 for 6 or more. The score is then capped at 100.
+- **Uncorroborated cap.** Amount anomaly, category mismatch and round amount only describe the purchase itself. A transaction flagged by those rules alone is held at **45**: high enough to be reviewed, but only a combination with an independent signal reaches high (50) or critical (75). Every message rule counts as independent, so the cap never applies to messages.
+- **Travel suppression.** A purchase in the travel category makes being away from home expected for the next 7 days, so the geographic rule stays silent on distance. Travel faster than 500 mph is still flagged.
+- **Review threshold.** `REVIEW_THRESHOLD = 30` for both engines. Scores at or above it are flagged for review.
+
+| Risk level | Score |
+|---|---|
+| Low | below 25 |
+| Medium | 25 to below 50 |
+| High | 50 to below 75 |
+| Critical | 75 and above |
+
+---
+
+## Design decisions
+
+- **Rules over a trained model.** Each flag carries a sentence quoting the figures behind it, such as "$525.84 was spent across 8 transactions in the 24 hours…". A reviewer can see exactly why something scored as it did, and the same input always gets the same score. No randomness or model call enters the scoring path.
+- **The LLM explains; it never decides.** The explainer receives the computed score and only the indicators that fired. It can't change a score, add or remove an indicator, choose a risk level or decide an outcome. If the model is unavailable, detection carries on and a deterministic explanation is shown. Explanations never state that something is fraud; they describe risk.
+- **Weights stored as data.** Weights, thresholds, curves and phrase lists live in the registries as plain dictionaries and lists, which a future tuning agent can read and propose changes to. The evaluation harness takes a registry (or weight overrides) and returns metrics without writing files, so a proposal can be checked in-process.
+- **Gemini as the LLM provider.** Gemini is used through its OpenAI-compatible endpoint and has a free tier, so the hosted demo uses it. The same code path serves a local Ollama model for development. Model calls have per-visitor and daily budgets; scoring never spends one.
+- **Agents report; they never change rules.** The query agent's tools only read data and run the engines. The red-team agent fingerprints both registries and thresholds before a run and refuses to finish if anything changed. Its suggested fixes are proposals that no code applies.
+
+---
+
+## Evaluation
+
+`python -m app.evaluate` scores five seeded synthetic datasets (seeds 42, 7, 1234, 2026, 99). Each has 25 customers over 90 days, and 30% of customers get one theft episode: a large purchase, a card-testing run, purchases in a distant location, or a gift-card run. An episode counts as caught if any of its transactions reaches the threshold.
+
+| Threshold | Episodes caught | Recall | False positives | False-positive rate |
+|---:|---:|---:|---:|---:|
+| 20 | 40 of 40 | 100.0% | 303 of 28067 | 1.08% |
+| 25 | 40 of 40 | 100.0% | 16 of 28067 | 0.06% |
+| **30 (current)** | **40 of 40** | **100.0%** | **1 of 28067** | **0.00%** |
+| 35 | 40 of 40 | 100.0% | 1 of 28067 | 0.00% |
+| 40 | 40 of 40 | 100.0% | 1 of 28067 | 0.00% |
+| 45 | 40 of 40 | 100.0% | 0 of 28067 | 0.00% |
+| 50 | 29 of 40 | 72.5% | 0 of 28067 | 0.00% |
+
+### Why 30 and not 45
+
+At 45 recall is still 100.0% with no false positives, but one step higher, at 50, recall falls to 72.5%. A lone unusual purchase is held at exactly 45 by the uncorroborated cap, so a threshold of 45 catches it with no room to spare, and 50 can never catch it. A threshold of 30 keeps the same 100.0% recall with margin below that edge, at the cost of the one false positive explained next. Going down to 25 would raise false positives from 1 to 16.
+
+### The one false positive at 30
+
+It's a legitimate **$41.87 Expedia** booking at 10:36 by Customer 015 (dataset seed 99), scoring **43.75**:
+
+- **Daily spend spike (25 points):** $525.84 across 8 transactions in 24 hours, 6.1 times the customer's usual $85.86 day.
+- **Velocity (18.75 points):** 3 earlier transactions within 30 minutes.
+
+The booking was made in the middle of a gift-card run on the same card: theft-labelled gift-card purchases at 10:11 ($100), 10:24 ($150) and 10:29 ($100), then 10:46 ($250) and 10:55 ($200). The surrounding gift-card purchases drove both rules. Flagging it puts an account under active attack in front of a reviewer, which is reasonable, but it is still counted and reported as a false positive.
+
+These numbers come from synthetic data built around the patterns the rules were written for. They show the rules do what they were designed to do; they aren't an estimate of performance on real fraud.
+
+---
+
+## Red-team results
+
+`python -m app.redteam` tries to evade both detectors with synthetic attacks and reports what got through. The reports are in `backend/evaluation/` (seed 42, offline mode).
+
+> **No fixes have been applied yet.** The numbers below are the *before* baseline. The red team's suggested fixes are written into its reports but deliberately not applied. Re-running after a rule change will give the *after* numbers.
+
+### Messages: 95 of 197 variants evaded (48.2%)
+
+All 15 seed scams are caught before mutation (lowest seed score 32.5). A variant counts as evading only if it scores below 30 **and** still asks for money, credentials or a payment.
+
+| Category | Variants | Evaded | Evasion rate (before fixes) |
+|---|---:|---:|---:|
+| Gift card | 26 | 14 | 53.8% |
+| Credentials | 42 | 17 | 40.5% |
+| Toll or delivery | 26 | 9 | 34.6% |
+| Cryptocurrency | 24 | 8 | 33.3% |
+| Bank-account change | 26 | 15 | 57.7% |
+| Impersonated bank | 26 | 14 | 53.8% |
+| Prize or lottery | 27 | 18 | 66.7% |
+
+The weakest points by mutation are synonym rewording (85.1% evaded) and split or misspelled keywords (75.0%). Zero-width characters are the strongest defence (15.2% evaded).
+
+### Transactions: 48 of 171 variants evaded (28.1%), $31,199.76 across evading variants
+
+Every tactic keeps the amount stolen the same or greater. Unmodified, 39 of 40 episodes were caught (in datasets 42–46). The one missed with no tactic at all is a distant-location episode of $186.75 scoring 25.94, and it isn't rewritten.
+
+| Tactic | Variants | Evaded | Evasion rate (before fixes) | Dollars evaded |
+|---|---:|---:|---:|---:|
+| Split amounts | 29 | 0 | 0.0% | $0.00 |
+| Spread beyond velocity window | 24 | 1 | 4.2% | $21.53 |
+| Usual hours and categories | 35 | 2 | 5.7% | $60.13 |
+| Stay within plausible distance | 9 | 2 | 22.2% | $378.10 |
+| Avoid round amounts | 10 | 0 | 0.0% | $0.00 |
+| Spread across days | 25 | 4 | 16.0% | $1,981.65 |
+| All tactics combined | 39 | 39 | 100.0% | $28,758.35 |
+
+Single tactics rarely work, but all of them combined evade every time: the rules look at each purchase and at a 24-hour window, and nothing adds spending up across several days. Each distinct transaction evasion is kept as an expected-failure regression test (`backend/tests/test_redteam_regressions.py`), so a fix shows up as an unexpected pass.
+
+---
+
+## Outside data: PaySim
+
+`python -m app.external_eval` scores the transaction rules on PaySim, a public synthetic mobile-money dataset that FinShield was never tuned on. The full report is `backend/evaluation/paysim.md`.
+
+| Measure (threshold 30) | Value |
+|---|---:|
+| Rows | 6,362,620 (4,963,320 scored) |
+| Labelled fraud | 8,213 |
+| Caught (recall) | 0 (0.00%) |
+| Precision | 0.00% |
+| Legitimate transactions flagged | 0 of 4,955,123 (0.00%) |
+
+At threshold 10 recall is 3.49%, precision 8.57% and the false-positive rate 0.06% (287 caught, 3,060 legitimate flagged). From 15 upward, nothing is flagged.
+
+**Why the numbers differ so much from the synthetic evaluation:**
+
+- **The fraud is a pattern FinShield has no rule for.** All of PaySim's labelled fraud (100.0%) is transfers and cash-outs: an account's balance is transferred out, then cashed out. 8,153 of the 8,213 missed transactions (99.3%) sit in a labelled transfer and cash-out pair of the same amount in the same hour.
+- **There's almost no customer history.** Only 9,298 customers appear more than once, and 99.6% of missed fraud came from a customer with no earlier transaction. No labelled-fraud transaction had the 5 earlier transactions a profile needs, so the amount, category, hour and burst rules never apply.
+- **Most transactions couldn't reach 30 at all.** For 8,204 of the 8,213 labelled-fraud transactions, the rules that could apply would score below 30 even at full strength. Where round amount is the only one, the ceiling is 10 points.
+- **Two rules can't run.** PaySim has no location data (geographic anomaly), and its hourly timestamps are too coarse for the 30-minute velocity window. Both are reported as not applicable rather than scored as zero.
+
+The most common missed pattern is a cash-out from an account with no earlier transactions: 4,094 of 8,213 (49.8%).
+
+---
+
+## Why these numbers are less flattering than typical fraud demos
+
+- **No leaking columns.** PaySim's balance columns give the label away, because labelled fraud was cancelled. They are never read, and neither is PaySim's own flag column. Only step, type, amount, origin account and the label (for scoring) are used.
+- **Every false positive is reported,** including the single one at threshold 30, with the transaction and the reasons behind it.
+- **Tuned on one dataset, tested on another.** The rules were written and tuned on FinShield's own synthetic generator, and PaySim was scored without any rule change. The synthetic sweep above is **not** a held-out test: its five seeds are the ones the rules were checked against while they were being developed. PaySim is the out-of-sample check, and the red team is the adversarial one.
+- **Not-applicable rules aren't silently zero.** When a rule can't run on a dataset, the report says so.
+
+### Limitations
+
+- **Synthetic tuning data.** Rules were tuned on synthetic data built around the patterns they target.
+- **Keyword- and structure-based message rules.** New scam wording can get through; the red team got 95 of 197 message variants past the detector.
+- **PaySim has no location or merchant data,** so it can't test the geographic rule or anything merchant-based.
+- **No multi-day spending window.** Slow drains spread over several days evade the transaction rules, as the red team's combined tactic shows.
+
+---
+
+## Setup
+
+### Backend (Python; Render runs 3.12.7)
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload          # http://localhost:8000
+```
+
+### Frontend (Vite + React)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend reads the API address from `VITE_API_URL` (see `frontend/.env.example`) and uses `http://localhost:8000` in development.
+
+### Environment variables (backend)
+
+Put them in `backend/.env`. All are optional. Never commit real keys.
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Google AI Studio key for explanations and the query agent. Without it, detection works the same and explanations use the deterministic fallback. |
+| `STORAGE` | `sqlite` (the default) or `memory`. |
+| `SQLITE_PATH` | A database file; the SQLite database is in memory unless this is set. |
+| `LLM_PROVIDER` | `gemini`, `ollama` or `none`. Unset, Gemini is used when `GEMINI_API_KEY` is set. |
+| `LLM_MODEL` | Overrides the model name. |
+| `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS. |
+
+```bash
+# backend/.env (example — not a real key)
+GEMINI_API_KEY=your-key-here
+STORAGE=sqlite
+```
+
+### Tests, evaluation and red team
+
+```bash
+cd backend && source .venv/bin/activate
+pip install -r requirements-dev.txt     # adds pytest and httpx
+
+python -m pytest tests                  # full test suite
+python -m app.evaluate                  # threshold sweep over five seeded datasets
+
+python -m app.redteam                   # message red team, offline (deterministic), seed 42
+python -m app.redteam --target transactions
+python -m app.redteam --llm             # model rewrites, at most 3 calls; needs GEMINI_API_KEY
+
+# PaySim: download the CSV and place it at backend/data/external/paysim.csv
+python -m app.external_eval --path data/external/paysim.csv [--sample N]
+```
+
+The red team and the PaySim evaluation write their reports to `backend/evaluation/`. The transaction red team also rewrites `backend/tests/redteam_transaction_evasions.json`. The PaySim dataset itself isn't distributed with this repository.
+
+---
+
+## Tests
+
+From an actual run of `python -m pytest tests`:
+
+```
+410 passed, 10 skipped, 9 xfailed
+```
+
+- **10 skipped:** live tests against a running model deployment, which run only when `FINSHIELD_LIVE_URL` is set.
+- **9 xfailed:** the red team's recorded transaction evasions. They're expected to fail until a rule change catches them.
+
+---
+
+## License
+
+MIT. See [LICENSE](LICENSE).
