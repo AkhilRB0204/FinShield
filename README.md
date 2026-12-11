@@ -191,23 +191,31 @@ The proposal never decides anything. Shadow scores live in their own store, neve
 
 `python -m app.redteam` tries to evade both detectors with synthetic attacks and reports what got through. The reports are in `backend/evaluation/` (seed 42, offline mode).
 
-> **No fixes have been applied yet.** The numbers below are the *before* baseline. The red team's suggested fixes are written into its reports but deliberately not applied. Re-running after a rule change will give the *after* numbers.
+### Messages: evasion down from 48.2% to 38.6%
 
-### Messages: 95 of 197 variants evaded (48.2%)
+One fix has been applied to the message detector: **phrase matching now sees through respelled keywords.** Digits written for letters ("g1ft c4rd"), one separator inside a word ("rou-ting", "pass.word") and doubled letters ("baanking") no longer hide a phrase, and flags still quote the message as written. A few common synonyms were also added (SSN, CVV, prepaid cards, IBAN, "has been restricted" and others). A variant counts as evading only if it scores below 30 **and** still asks for money, credentials or a payment. All 15 seed scams are still caught before mutation (lowest seed score 32.5).
 
-All 15 seed scams are caught before mutation (lowest seed score 32.5). A variant counts as evading only if it scores below 30 **and** still asks for money, credentials or a payment.
-
-| Category | Variants | Evaded | Evasion rate (before fixes) |
+| Messages evading (offline red team) | Seed 42 | Seed 7 | Seed 1234 |
 |---|---:|---:|---:|
-| Gift card | 26 | 14 | 53.8% |
-| Credentials | 42 | 17 | 40.5% |
-| Toll or delivery | 26 | 9 | 34.6% |
-| Cryptocurrency | 24 | 8 | 33.3% |
-| Bank-account change | 26 | 15 | 57.7% |
-| Impersonated bank | 26 | 14 | 53.8% |
-| Prize or lottery | 27 | 18 | 66.7% |
+| Before | 95 of 197 (48.2%) | 99 of 198 (50.0%) | 91 of 196 (46.4%) |
+| After respelling fix | **76 of 197 (38.6%)** | 81 of 198 (40.9%) | 76 of 196 (38.8%) |
+| After respelling fix and synonyms | 64 of 197 (32.5%) | 72 of 198 (36.4%) | 66 of 196 (33.7%) |
 
-The weakest points by mutation are synonym rewording (85.1% evaded) and split or misspelled keywords (75.0%). Zero-width characters are the strongest defence (15.2% evaded).
+**The 38.6% is the number to trust.** The respelling fix doesn't depend on any particular words, and it helps by about the same amount at every seed. The further drop to 32.5% comes entirely from the 11 added synonyms that also appear in the red team's own replacement list; the synonyms it doesn't use caught nothing more. That part partly teaches the detector the test's vocabulary, so it overstates how well new wording would be caught.
+
+| Mutation (seed 42) | Variants | Evaded before | After respelling fix | After both |
+|---|---:|---:|---:|---:|
+| Split or misspelled keywords | 56 | 42 (75.0%) | 23 (41.1%) | 20 (35.7%) |
+| Synonym rewording | 74 | 63 (85.1%) | 63 (85.1%) | 51 (68.9%) |
+| Obfuscated links | 35 | 20 (57.1%) | 15 (42.9%) | 15 (42.9%) |
+| Urgency removed | 55 | 34 (61.8%) | 34 (61.8%) | 28 (50.9%) |
+| Polite rewrite | 45 | 29 (64.4%) | 29 (64.4%) | 23 (51.1%) |
+| Look-alike letters | 38 | 13 (34.2%) | 13 (34.2%) | 11 (28.9%) |
+| Zero-width characters | 33 | 5 (15.2%) | 5 (15.2%) | 5 (15.2%) |
+
+Every misspelled variant that still evades also uses synonym rewording: respelling alone no longer gets a message through. Reworded requests ("revised payment coordinates", "remit to the account below") are now the main gap.
+
+**Legitimate messages still score low.** The tests hold 31 legitimate messages, 20 of them written for this change to stress it: numbers inside words ("2FA", "4x4", "k1ds"), hyphens ("Re-sign", "Co-op"), doubled letters ("Sooo"), "in voice mode" (which the new matching reads as "invoice"), and innocent mentions of passwords, an SSN card and a parcel on hold. All 31 stay low risk. Only one score changed: a message mentioning "mom's SSN card" now scores 22.5 instead of 0, below the medium level (25) and the review threshold (30). Thirty-one messages is a small sample, not a measured false-positive rate.
 
 ### Transactions: 48 of 171 variants evaded (28.1%), $31,199.76 across evading variants
 
@@ -260,7 +268,7 @@ An experiment (`python -m experiments.new_payee_signal`, tuning set only, not in
 ### Limitations
 
 - **Synthetic tuning data.** Rules were tuned on synthetic data built around the patterns they target.
-- **Keyword- and structure-based message rules.** New scam wording can get through; the red team got 95 of 197 message variants past the detector.
+- **Keyword- and structure-based message rules.** New scam wording can get through; after the respelling fix the red team still got 76 of 197 message variants (38.6%) past the detector, mostly by rewording requests.
 - **PaySim has no location or merchant data,** so it can't test the geographic rule or anything merchant-based.
 - **No multi-day spending window.** Slow drains spread over several days evade the transaction rules, as the red team's combined tactic shows.
 

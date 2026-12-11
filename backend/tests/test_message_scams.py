@@ -134,6 +134,32 @@ LEGITIMATE = {
     "russian_text": "Привет! Как дела? Увидимся в субботу.",
 }
 
+# Everyday messages written to stress the disguise-tolerant matching: digits inside
+# words, hyphens and dots, doubled letters, and two real words that read as one
+# keyword when joined ("in voice"). Written before the matching was changed.
+EVERYDAY = {
+    "two_factor_and_times": "Your 2FA is on. Next time you sign in on a new device we'll text a code to your phone.",
+    "meeting_room_numbers": "Meeting moved to 3pm in room 4B. Bring the Q3 numbers and the 2024 plan.",
+    "in_voice_mode": "Can you send me the memo? I'll listen to it in voice mode on the drive.",
+    "release_notes": "The b2b team shipped v1.3 today; release notes are in the wiki.",
+    "excited_weekend": "Sooo excited for the weekend!!! Let's gooo 🎉",
+    "order_on_hold_restock": "Your order #A1B2 is on hold while we restock. We'll email you when it ships.",
+    "running_late": "I'll be 5 min late, parking now.",
+    "four_by_four": "The 4x4 needs new tyres; the garage says 3-4 days.",
+    "re_sign_lease": "Re-sign the lease by Friday and drop it at the office.",
+    "bank_holiday_payroll": "Bank holiday Monday, the office is closed. Payroll goes out Friday as usual.",
+    "statement_ready": "Your account statement for March is ready to view in the app.",
+    "loan_paid_off": "Car loan paid off!!! 🥳 Finallyyy",
+    "birthday_card_and_cake": "Grandma's 80th: bring a card for the guestbook and $10 for the cake fund.",
+    "parcel_held_at_counter": "Your parcel is on hold at the post office counter; bring ID to collect it.",
+    "router_password_sticker": "The router password is on the sticker under the box.",
+    "forms_for_hospital": "I'll bring the folder with mom's SSN card for the hospital forms tomorrow.",
+    "football_score": "3-1 at halftime, the k1ds are going wild",
+    "pin_the_post": "Can someone pin the post about Saturday's cleanup? Thanks!",
+    "pay_back_lunch": "I'll pay you back for lunch tomorrow, thanks for covering!",
+    "co_op_shift": "Co-op shift swap: I'll take Tuesday if you take Thursday.",
+}
+
 
 @pytest.mark.parametrize("label, text", SCAMS.values(), ids=SCAMS.keys())
 def test_scam_is_flagged_by_its_indicator(label, text):
@@ -142,10 +168,58 @@ def test_scam_is_flagged_by_its_indicator(label, text):
     assert assessment.risk_score >= REVIEW_THRESHOLD, (assessment.risk_score, _labels(text))
 
 
-@pytest.mark.parametrize("text", LEGITIMATE.values(), ids=LEGITIMATE.keys())
+@pytest.mark.parametrize("text", [*LEGITIMATE.values(), *EVERYDAY.values()], ids=[*LEGITIMATE, *EVERYDAY])
 def test_legitimate_message_stays_low(text):
     assessment = assess_message(text)
     assert assessment.risk_level == RiskLevel.LOW, [(f.rule, f.points, f.detail) for f in assessment.flags]
+
+
+# --- Respelled keywords ------------------------------------------------------------
+
+RESPELLED = {
+    "digits_for_letters": (
+        "Gift cards",
+        "Hi, it's your manager. I need 5 g1ft c4rds for a client today. Send me the c4rd c0des.",
+    ),
+    "split_keyword": (
+        "payment or bank details",
+        "Please confirm the rou-ting number and acc.ount number so we can process your refund.",
+    ),
+    "doubled_letters": (
+        "payment or bank details",
+        "Your baanking details need updating. Reply with your bank detailss today.",
+    ),
+    "split_with_space": (
+        "login credentials",
+        "IT desk: reply with your pass word so we can move your mailbox.",
+    ),
+}
+
+
+@pytest.mark.parametrize("expected, text", RESPELLED.values(), ids=RESPELLED.keys())
+def test_respelled_keywords_still_match_and_are_quoted_as_written(expected, text):
+    flag = next(f for f in assess_message(text).flags if f.rule == "sensitive_request")
+    assert expected.lower() in flag.detail.lower()
+    # The detail quotes the message's own spelling, not a cleaned-up one.
+    quoted = re.findall(r'"([^"]+)"', flag.detail)
+    assert quoted and all(q in text for q in quoted), (quoted, text)
+
+
+def test_a_respelled_request_scores_the_same_as_the_plain_one():
+    plain = "URGENT: buy 4 gift cards immediately and send me the card codes. Don't call, I'm in a meeting."
+    respelled = "URGENT: buy 4 g1ft c4rds immediately and send me the card c0des. Don't call, I'm in a meeting."
+    assert assess_message(plain).risk_score >= REVIEW_THRESHOLD
+    assert assess_message(respelled).risk_score == assess_message(plain).risk_score
+
+
+def test_numbers_are_not_read_as_letters():
+    from app.message_detection import _undo_digit_letters
+
+    assert _undo_digit_letters("Invoice 4471 for $97, due 3/15") == "Invoice 4471 for $97, due 3/15"
+    assert _undo_digit_letters("g1ft c4rd p@ss") == "gift card pass"
+    # Same length, so a match on the readable copy quotes the same stretch of the original.
+    text = "Send the c4rd c0des n0w"
+    assert len(_undo_digit_letters(text)) == len(text)
 
 
 @pytest.mark.parametrize("text", [t for _, t in SCAMS.values()] + list(LEGITIMATE.values()))
