@@ -25,6 +25,7 @@ from app.replay import registry_changes, replay
 from app.repository import InMemoryRepository, TransactionRepository
 from app.rules import RULES, with_weights
 from app.sql_repository import SqliteRepository
+from tests.keys import AUTH_HEADERS
 
 CLOCK = lambda: datetime(2026, 12, 11, 9, 30, 15, 123456)  # noqa: E731
 BACKEND = Path(__file__).resolve().parents[1]
@@ -289,7 +290,7 @@ def test_the_database_refuses_changes_to_audit_tables(dataset, sql):
 @pytest.fixture
 def client():
     api.app.dependency_overrides.clear()
-    yield TestClient(api.app, raise_server_exceptions=False)
+    yield TestClient(api.app, raise_server_exceptions=False, headers=AUTH_HEADERS)
     api.app.dependency_overrides.clear()
 
 

@@ -78,7 +78,10 @@ The scoring path as `/analyze` runs it, profiled with cProfile: read the custome
 cd backend && source .venv/bin/activate
 pip install -r loadtest/requirements.txt
 
-LLM_PROVIDER=none uvicorn app.main:app --port 8001 --log-level warning &
+# /analyze needs an API key since these numbers were taken: give the server a
+# full key and Locust the same one.
+export LOADTEST_API_KEY=local-load-test-key
+API_KEYS=$LOADTEST_API_KEY LLM_PROVIDER=none uvicorn app.main:app --port 8001 --log-level warning &
 for mode in scoring explained; do
   for users in 10 50 100; do
     locust -f loadtest/locustfile.py --host http://127.0.0.1:8001 --headless \

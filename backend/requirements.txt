@@ -1,5 +1,8 @@
-fastapi==0.115.6
+fastapi==0.167.0
+# Pinned on its own because it is FastAPI's web layer and the subject of the
+# advisories pip-audit found in 0.41.3 (CI runs pip-audit on every push).
+starlette==1.10.0
 uvicorn[standard]==0.34.0
 pydantic==2.10.4
 openai==3.57.0
-python-dotenv==1.0.1
+python-dotenv==1.2.4

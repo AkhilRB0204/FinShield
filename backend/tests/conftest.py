@@ -13,6 +13,13 @@ import json
 import os
 from dataclasses import replace
 
+from tests.keys import TEST_API_KEY, TEST_DEMO_KEY
+
+# Test keys, whatever backend/.env says: protected endpoints refuse requests
+# when no keys are configured, and tests send ``tests.keys.AUTH_HEADERS``.
+os.environ["API_KEYS"] = TEST_API_KEY
+os.environ["DEMO_API_KEYS"] = TEST_DEMO_KEY
+
 _weights = os.environ.get("FINSHIELD_TEST_WEIGHTS")
 if _weights:
     from app.rules import RULES

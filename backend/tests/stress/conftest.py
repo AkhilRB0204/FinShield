@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 
 from app import limits, llm
 from app import main as api
+from tests.keys import AUTH_HEADERS
 
 PHISHING = (
     "From: Security Team <alerts@paypa1-secure.com>\n"
@@ -72,7 +73,7 @@ def _clean_state(monkeypatch):
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(api.app)
+    return TestClient(api.app, headers=AUTH_HEADERS)
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ from app.detection import assess
 from app.generator import generate_dataset
 from app.repository import InMemoryRepository
 from app.sql_repository import SqliteRepository
+from tests.keys import AUTH_HEADERS
 
 CLOCK = lambda: datetime(2026, 12, 11, 9, 30, 15, 123456)  # noqa: E731
 
@@ -86,7 +87,7 @@ def test_scores_and_responses_are_unchanged(dataset):
         profile = sql.get_profile(txn.user_id)
         assert assess(txn, profile, sql.get_user_transactions(txn.user_id)) == assess(txn, profile, _uncached(sql, txn.user_id))
 
-    client = TestClient(api.app)
+    client = TestClient(api.app, headers=AUTH_HEADERS)
     try:
         bodies = []
         for repo in (sql, memory):

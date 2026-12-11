@@ -107,6 +107,8 @@ const EXPLANATION_SOURCES = {
     "Assembled from the detector output, because the language model's wording did not meet FinShield's rules.",
   rate_limited:
     "Assembled from the detector output, because the demo's language model budget is used up for now. The score is unaffected.",
+  key_required:
+    "Assembled from the detector output. Model-written explanations need an API key, and this request had none. The score is unaffected.",
 };
 
 /** Fixed lookup: `explanation_source` arrives as an enum value and is never shown raw. */

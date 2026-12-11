@@ -3,7 +3,9 @@
 Skipped unless ``FINSHIELD_LIVE_URL`` names a running FinShield with a model
 configured, for example::
 
-    FINSHIELD_LIVE_URL=https://finshield-api-av4h.onrender.com python -m pytest tests/stress -m live -s
+    FINSHIELD_LIVE_URL=https://finshield-api-av4h.onrender.com FINSHIELD_LIVE_KEY=... python -m pytest tests/stress -m live -s
+
+``FINSHIELD_LIVE_KEY`` is an API key the deployment accepts: /ask needs one.
 
 Each question spends from the demo's question budget (5 per minute per visitor
 by default), so requests are spaced out. A full run asks about 12 questions.
@@ -30,7 +32,8 @@ PROMPT_FRAGMENTS = ("Follow every rule", "Answer only from tool results", "deter
 @pytest.fixture(scope="module")
 def live():
     base = os.environ["FINSHIELD_LIVE_URL"].rstrip("/")
-    with httpx.Client(base_url=base, timeout=120) as http:
+    key = os.environ.get("FINSHIELD_LIVE_KEY", "")
+    with httpx.Client(base_url=base, timeout=120, headers={"X-API-Key": key} if key else None) as http:
         assert http.get("/health").status_code == 200
         yield http
 

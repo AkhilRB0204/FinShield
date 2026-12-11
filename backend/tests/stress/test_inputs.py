@@ -158,9 +158,13 @@ def test_analyze_timezone_aware_timestamp(client, risky_payload):
 
 
 def test_analyze_huge_strings_are_bounded(client, risky_payload):
-    """A megabyte merchant name is not a transaction."""
+    """A megabyte merchant name is not a transaction: the body is refused for its
+    size before it is parsed. A name over the field's limit but in a small body
+    is refused by validation."""
     response = client.post("/analyze", json={**risky_payload, "merchant": "M" * 1_000_000})
-    assert response.status_code == 422, "megabyte merchant name accepted"
+    assert response.status_code == 413, "megabyte merchant name accepted"
+    response = client.post("/analyze", json={**risky_payload, "merchant": "M" * 1_000})
+    assert response.status_code == 422, "over-long merchant name accepted"
 
 
 # --- /analyze-message -------------------------------------------------------------

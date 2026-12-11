@@ -26,6 +26,12 @@ function resolveBaseUrl() {
 
 export const API_URL = resolveBaseUrl();
 
+// The demo's API key, set at build time. It is in the page, so it is not a
+// secret: it gives this site its own, lower rate limit on the API, and can be
+// rotated on its own. Sent only on requests that need it (`auth: true`), so
+// plain reads stay simple requests with no CORS preflight.
+const API_KEY = import.meta.env.VITE_API_KEY || null;
+
 // Once, on load: the first thing to check when requests fail is where they went.
 console.info(`[FinShield] API base URL: ${API_URL ?? "not configured (VITE_API_URL is unset)"}`);
 
@@ -105,7 +111,7 @@ function eitherSignal(a, b) {
   return controller.signal;
 }
 
-async function send(path, { method = "GET", query, body, signal, timeoutMs = TIMEOUT_MS } = {}) {
+async function send(path, { method = "GET", query, body, signal, auth = false, timeoutMs = TIMEOUT_MS } = {}) {
   if (!API_URL) throw new ApiError("network", "No API address is configured: VITE_API_URL is unset.");
   const url = new URL(API_URL + path);
   if (query) {
@@ -118,7 +124,7 @@ async function send(path, { method = "GET", query, body, signal, timeoutMs = TIM
   const timeout = AbortSignal.timeout(timeoutMs);
   const combined = signal ? eitherSignal(signal, timeout) : timeout;
   try {
-    return await exchange(url, method, body, combined);
+    return await exchange(url, method, body, combined, auth);
   } catch (err) {
     if (timeout.aborted && !signal?.aborted) {
       const timeoutSeconds = timeoutMs / 1000;
@@ -131,13 +137,20 @@ async function send(path, { method = "GET", query, body, signal, timeoutMs = TIM
   }
 }
 
-async function exchange(url, method, body, signal) {
+function requestHeaders(body, auth) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (auth && API_KEY) headers["X-API-Key"] = API_KEY;
+  return Object.keys(headers).length ? headers : undefined;
+}
+
+async function exchange(url, method, body, signal, auth) {
   let response;
   try {
     response = await fetch(url, {
       method,
       signal,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: requestHeaders(body, auth),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
@@ -173,7 +186,7 @@ export function getHealth({ signal } = {}) {
 
 /** Score a transaction. `explanation: false` skips the plain-English explanation. */
 export function analyzeTransaction(transaction, { explanation = true, signal } = {}) {
-  return request("/analyze", { method: "POST", body: transaction, query: { explanation }, signal });
+  return request("/analyze", { method: "POST", body: transaction, query: { explanation }, signal, auth: true });
 }
 
 /**
@@ -181,7 +194,7 @@ export function analyzeTransaction(transaction, { explanation = true, signal } =
  * as `analyzeTransaction`. `explanation: false` skips the explanation.
  */
 export function analyzeMessage(text, { explanation = true, signal } = {}) {
-  return request("/analyze-message", { method: "POST", body: { text }, query: { explanation }, signal });
+  return request("/analyze-message", { method: "POST", body: { text }, query: { explanation }, signal, auth: true });
 }
 
 /** Category and city choices for the analyze form. */
@@ -201,11 +214,16 @@ export function listTransactions({ userId, flaggedOnly, limit, order, signal } =
   });
 }
 
-/** One transaction with its score breakdown. `explanation: false` skips the explanation. */
+/**
+ * One transaction with its score breakdown. `explanation: false` skips the
+ * explanation. With an explanation, the key lets the model write it; without
+ * one, the API uses its template.
+ */
 export function getTransaction(transactionId, { explanation = true, signal } = {}) {
   return request(`/transactions/${encodeURIComponent(transactionId)}`, {
     query: { explanation },
     signal,
+    auth: explanation,
   });
 }
 
@@ -222,6 +240,7 @@ export function reviewTransaction(transactionId, { decision, note = "" }, { sign
     method: "POST",
     body: { decision, note },
     signal,
+    auth: true,
   });
 }
 
@@ -241,5 +260,6 @@ export function askQuestion(question, { signal } = {}) {
     signal,
     timeoutMs: ASK_TIMEOUT_MS,
     untracked: true,
+    auth: true,
   });
 }

@@ -267,6 +267,32 @@ The most common missed pattern is a cash-out from an account with no earlier tra
 
 ---
 
+## Security and threat model
+
+FinShield's hosted demo is public and serves only synthetic data, but its endpoints that write or reach a language model need an API key.
+
+| Endpoints | Access |
+|---|---|
+| `POST /analyze`, `POST /analyze-message`, `POST /ask`, `POST /transactions/{id}/review` | An API key in the `X-API-Key` header. Refused with 401 before the request body is read. |
+| `GET /`, `/health`, `/reference`, `/users`, `/transactions`, `/transactions/{id}`, `/audit/{id}`, `/reviews`, `/reviews/stats`, `/stats`, `/shadow/summary`, `/docs` | Public and read-only. A transaction's explanation is written by the model only when the request carries a key; without one it uses the template. |
+
+Keys come from `API_KEYS` (full) and `DEMO_API_KEYS` (demo) in the environment. The server keeps only their SHA-256 digests and checks a presented key against every one with `hmac.compare_digest`, so the time taken doesn't depend on whether or where a key matched. With no keys configured, the protected endpoints refuse every request rather than allowing them. The frontend ships a demo key. A key in a web page is public by nature, so the demo key isn't treated as a secret: it gets its own lower limit (`DEMO_PER_MINUTE`, `DEMO_PER_DAY`) and can be rotated without touching full keys.
+
+| Threat | How it's handled | Out of scope or remaining risk |
+|---|---|---|
+| **Abuse of the language-model endpoints** (spending the model quota) | Keys on every route that can call a model, including public detail pages, which fall back to the template without one. Per-visitor and daily budgets for questions and explanations, plus the demo key's own request limit. Past a budget, explanations use the template and scores are unaffected. | Anyone can read the demo key from the page and use the demo's daily budget. Budgets are in memory, per instance, and reset on restart. |
+| **Prompt injection through message text or questions** | The model never decides anything: it receives an already-computed score and indicators and can't change either. For messages it gets the sender, subject line and the short quotes in indicator details, never the body. Everything it writes is checked for verdict language and internal identifiers and replaced by the template if it fails. `/ask` answers only from tool results. | Injected text can still steer the wording of an explanation or answer within those checks. It can't change a score, an indicator or a decision. |
+| **Oversized or deeply nested JSON** | Bodies over 256 KiB are refused (413) before being read in full; bodies nested deeper than 32 levels are refused (400) before parsing. Every field has a length or range limit. A request without a key is refused before its body is read at all. | Network-level floods are left to the hosting providers. |
+| **Key leakage** | Keys live only in the environment (`.env` files are gitignored; Render and Vercel hold the deployed values). They're never logged, echoed or included in errors; logs record how many keys are configured, never which. Full keys never go to the frontend. CI needs no secrets. | Rotation is manual (change the environment variable and restart). There's no per-person identity: a key identifies a client, not a user. |
+| **Scraping** | Read-only endpoints serve synthetic data only. Ground-truth labels are never returned, and nothing personal is stored. | Reads aren't rate-limited; anyone can download the demo dataset. |
+| **Cross-origin requests** | CORS allows only the named origins: the Vercel site and this project's preview addresses in production, the Vite dev server locally. A wildcard is refused. No cookies or credentials are used, so there's no session to forge. | A non-browser client ignores CORS; the API keys are what protect the write and model endpoints. |
+| **Leaking internals in errors** | Unhandled errors return a fixed sentence and are logged on the server. Validation errors say where and why, never the rejected value. No stack traces, file paths, settings or keys appear in any response, and the deployed server doesn't send a `Server` header. | |
+| **Cross-site scripting and clickjacking on the site** | The site's CSP allows scripts only from its own origin, connections only to its own origin and the FinShield API, and no framing. The API's responses carry their own strict CSP, `nosniff`, `no-referrer` and `X-Frame-Options: DENY`. | |
+| **Vulnerable dependencies** | CI runs `pip-audit` on the backend's requirements and `npm audit` on the frontend's lockfile, on every push and weekly. The first run found advisories in Starlette 0.41.3, python-dotenv 1.0.1 and react-router 7.18.4; they were upgraded to Starlette 1.10.0 (with FastAPI 0.167.0), python-dotenv 1.2.4 and react-router 7.18.7. The load-test tool's dependencies (Locust) were audited once and are clean; they're never deployed and aren't in the CI audit. | A newly published advisory fails CI until it's fixed; it isn't fixed automatically. |
+| **Guessing keys** | Keys must be at least 16 characters; presented keys over 256 characters are refused unread. Comparison is constant-time. | No lockout after failed attempts. Use long random keys (for example `python -c "import secrets; print(secrets.token_urlsafe(32))"`). |
+
+---
+
 ## Setup
 
 ### Backend (Python; Render runs 3.12.7)
@@ -286,11 +312,11 @@ npm install
 npm run dev
 ```
 
-The frontend reads the API address from `VITE_API_URL` (see `frontend/.env.example`) and uses `http://localhost:8000` in development.
+The frontend reads the API address from `VITE_API_URL` and the demo key from `VITE_API_KEY` (see `frontend/.env.example`). In development it uses `http://localhost:8000`. To use the protected endpoints locally, put the same key in both places, for example `DEMO_API_KEYS=local-dev-key-0123456789` in `backend/.env` and `VITE_API_KEY=local-dev-key-0123456789` in `frontend/.env.local`. On Vercel, set `VITE_API_KEY` to a demo key, never a full one: it ends up in the page.
 
 ### Environment variables (backend)
 
-Put them in `backend/.env`. All are optional. Never commit real keys.
+Put them in `backend/.env`. Never commit real keys. Without `API_KEYS` or `DEMO_API_KEYS`, the read-only endpoints work and the protected ones refuse every request.
 
 | Variable | Purpose |
 |---|---|
@@ -300,11 +326,16 @@ Put them in `backend/.env`. All are optional. Never commit real keys.
 | `SHADOW_REGISTRY` | A proposal file (such as `evaluation/tuning_proposal.json`) to score alongside the live rules. Off when unset; it never changes a decision. |
 | `LLM_PROVIDER` | `gemini`, `ollama` or `none`. Unset, Gemini is used when `GEMINI_API_KEY` is set. |
 | `LLM_MODEL` | Overrides the model name. |
-| `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS. |
+| `API_KEYS` | Comma-separated full API keys, at least 16 characters each, for `/analyze`, `/analyze-message`, `/ask` and reviews. |
+| `DEMO_API_KEYS` | Comma-separated demo keys, such as the one the frontend ships. Held to `DEMO_PER_MINUTE` (default 30, per visitor) and `DEMO_PER_DAY` (default 2000, in total). |
+| `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS, exactly. Unset, only the Vite dev server (`http://localhost:5173`) is allowed; `*` is refused. |
+| `ALLOWED_ORIGIN_REGEX` | A pattern for further origins, such as Vercel preview addresses, matched against the whole origin. |
 
 ```bash
-# backend/.env (example — not a real key)
+# backend/.env (example — not real keys)
 GEMINI_API_KEY=your-key-here
+API_KEYS=generate-a-long-random-key
+DEMO_API_KEYS=generate-another-one
 STORAGE=sqlite
 ```
 

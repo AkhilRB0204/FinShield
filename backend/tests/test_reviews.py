@@ -16,6 +16,7 @@ from app.repository import InMemoryRepository, TransactionRepository
 from app.reviews import review_stats
 from app.rules import RULES
 from app.sql_repository import SqliteRepository
+from tests.keys import AUTH_HEADERS
 
 CONFIRMED, FALSE_POSITIVE = ReviewDecision.CONFIRMED, ReviewDecision.FALSE_POSITIVE
 
@@ -162,7 +163,7 @@ def client(repo, monkeypatch):
     monkeypatch.setattr(limits.REVIEWS, "per_minute", 0)
     monkeypatch.setattr(limits.REVIEWS, "per_day", 0)
     api.app.dependency_overrides[api.get_repository] = lambda: repo
-    yield TestClient(api.app, raise_server_exceptions=False)
+    yield TestClient(api.app, raise_server_exceptions=False, headers=AUTH_HEADERS)
     api.app.dependency_overrides.clear()
     limits.REVIEWS.reset()
 

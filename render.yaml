@@ -7,15 +7,32 @@ services:
     rootDir: backend
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-server-header
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
       # The Vercel production origin, exactly: scheme and host, no trailing slash.
-      # Comma-separate to add more. Unset, the API allows any origin.
+      # Comma-separate to add more. Unset, only the local dev server is allowed;
+      # a wildcard is never accepted.
       - key: ALLOWED_ORIGINS
         value: https://finshield-mu.vercel.app
+      # API keys for the endpoints that write or reach a model (/analyze,
+      # /analyze-message, /ask, reviews), sent in the X-API-Key header. Set the
+      # values in the dashboard, never here. Comma-separated, at least 16
+      # characters each. With neither set, those endpoints refuse every request.
+      - key: API_KEYS
+        sync: false
+      # The key the frontend ships (its VITE_API_KEY). Public by nature, so it
+      # gets its own lower limit below.
+      - key: DEMO_API_KEYS
+        sync: false
+      # Requests a demo key may make to protected endpoints: per visitor per
+      # minute, and in total per UTC day. 0 disables a limit.
+      - key: DEMO_PER_MINUTE
+        value: "30"
+      - key: DEMO_PER_DAY
+        value: "2000"
       # Vercel's branch and preview addresses for this project, such as
       # finshield-git-main-spendsense-s-projects.vercel.app. The API sends no
       # credentials and serves only synthetic data, so this widens nothing sensitive.

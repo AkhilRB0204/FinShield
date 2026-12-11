@@ -73,7 +73,7 @@ def system_prompt(subject: ExplanationSubject) -> str:
 # configured. model_unavailable: the SDK is missing, the call failed, or the reply
 # did not parse. model_rejected: the reply broke a writing rule (see
 # ``writing_violation``). rate_limited: the demo's model budget is spent for now.
-FallbackReason = Literal["no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited"]
+FallbackReason = Literal["no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited", "key_required"]
 
 
 # The prompt tells the model never to render a verdict or show an identifier.
@@ -200,13 +200,15 @@ def explain(
     assessment: RiskAssessment,
     rules: Registry = RULES,
     allow_model: bool = True,
+    denied_reason: FallbackReason = "rate_limited",
 ) -> Explanation:
     """Turn a computed assessment into reader-facing language.
 
     ``rules`` is the registry the assessment's flags came from, for their labels.
     Falls back to a deterministic explanation when the SDK or API key is missing,
     when the call raises, when the reply does not parse, or when the caller passes
-    ``allow_model=False`` because its call budget is spent.
+    ``allow_model=False``: because its call budget is spent ("rate_limited", the
+    default ``denied_reason``) or the request carried no API key ("key_required").
     """
     # With no indicators there is nothing for the model to explain, and asking it
     # to anyway invites it to invent one.
@@ -216,7 +218,7 @@ def explain(
     if not llm.is_configured():
         return _fallback(subject, assessment, rules, "no_api_key")
     if not allow_model:
-        return _fallback(subject, assessment, rules, "rate_limited")
+        return _fallback(subject, assessment, rules, denied_reason)
 
     system = system_prompt(subject)
     user = _prompt(subject, assessment, rules)

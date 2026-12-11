@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.main import MAX_JSON_DEPTH, app
+from tests.keys import AUTH_HEADERS
 
 POST_PATHS = ["/analyze", "/analyze-message", "/ask"]
 JSON = {"Content-Type": "application/json"}
@@ -22,7 +23,7 @@ JSON = {"Content-Type": "application/json"}
 @pytest.fixture(scope="module")
 def client() -> TestClient:
     # A 500 must show up as a status code, not as an exception in the test.
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app, raise_server_exceptions=False, headers=AUTH_HEADERS)
 
 
 @pytest.fixture(scope="module")

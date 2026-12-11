@@ -30,7 +30,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 from .ask import AskUnavailable
 from .ask import answer as answer_question
 from .detection import assess, category_label, compound_multiplier, transaction_subject
-from . import limits, llm
+from . import auth, limits, llm
 from .explainer import Explanation, explain, indicator_label
 from .generator import CITIES, haversine_miles
 from .message_detection import assess_message, message_subject
@@ -65,14 +65,23 @@ load_dotenv()
 logger = logging.getLogger("uvicorn.error")
 
 
+# The Vite dev server: the only origins allowed when ALLOWED_ORIGINS is unset.
+DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+
 def parse_origins(raw: Optional[str]) -> list[str]:
-    """ALLOWED_ORIGINS as a list: comma-separated, whitespace stripped, empties
-    dropped. Unset, or set to nothing but commas and spaces, means any origin."""
-    origins = [origin.strip() for origin in (raw or "").split(",") if origin.strip()]
-    return origins or ["*"]
+    """ALLOWED_ORIGINS as an exact allow-list: comma-separated, whitespace
+    stripped, empties dropped. Unset, or set to nothing but commas and spaces,
+    means the local dev server only. A wildcard is never accepted: every origin
+    must be named."""
+    origins = [origin.strip().rstrip("/") for origin in (raw or "").split(",") if origin.strip()]
+    if "*" in origins:
+        logger.error("ALLOWED_ORIGINS may not contain '*'; it is ignored. Name each origin.")
+        origins = [o for o in origins if o != "*"]
+    return origins or list(DEV_ORIGINS)
 
 
-# Locally the default is permissive; deployments set ALLOWED_ORIGINS explicitly.
+# Deployments set ALLOWED_ORIGINS to their frontend's origin exactly.
 _origins = parse_origins(os.environ.get("ALLOWED_ORIGINS"))
 # Optional pattern for origins that are not known in advance, such as Vercel's
 # per-branch and per-deployment preview addresses. Matched against the whole origin.
@@ -85,6 +94,12 @@ async def lifespan(_: FastAPI):
     # actually parsed, not what the dashboard was believed to say.
     logger.info("CORS allowed origins: %s", _origins)
     logger.info("CORS allowed origin pattern: %s", _origin_regex or "none")
+    # How many keys, never the keys.
+    counts = auth.keyring().counts()
+    if auth.keyring().configured:
+        logger.info("API keys: %d full, %d demo.", counts["full"], counts["demo"])
+    else:
+        logger.warning("No API keys are configured (API_KEYS, DEMO_API_KEYS): protected endpoints will refuse every request.")
     shadow = get_shadow()
     if shadow.mode is not None:
         logger.info("Shadow mode is on: %s, which never affects a decision.", shadow.mode.registry.source.name)
@@ -121,10 +136,18 @@ def _nested_deeper_than(body: bytes, limit: int) -> bool:
     return False
 
 
-class _JsonDepthLimit:
-    """ASGI middleware: a 400 for request bodies nested deeper than ``MAX_JSON_DEPTH``.
+# The largest body any endpoint needs: a 20,000-character message, even if every
+# character were sent as a JSON escape, fits well inside this.
+MAX_BODY_BYTES = 256 * 1024
 
-    Reads the body once, checks it, and replays it to the app unchanged.
+
+class _JsonDepthLimit:
+    """ASGI middleware: a 413 for bodies over ``MAX_BODY_BYTES`` and a 400 for
+    bodies nested deeper than ``MAX_JSON_DEPTH``.
+
+    A declared ``Content-Length`` over the limit is refused before reading; a
+    body without one is read only until it passes the limit. Otherwise reads the
+    body once, checks it, and replays it to the app unchanged.
     """
 
     def __init__(self, app) -> None:
@@ -134,12 +157,22 @@ class _JsonDepthLimit:
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             await self.app(scope, receive, send)
             return
-        chunks = []
+        too_large = JSONResponse(status_code=413, content={"detail": "The request body is too large."})
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > MAX_BODY_BYTES):
+            await too_large(scope, receive, send)
+            return
+        chunks, size = [], 0
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
-            chunks.append(message.get("body", b""))
+            chunk = message.get("body", b"")
+            size += len(chunk)
+            if size > MAX_BODY_BYTES:
+                await too_large(scope, receive, send)
+                return
+            chunks.append(chunk)
             if not message.get("more_body", False):
                 break
         body = b"".join(chunks)
@@ -160,6 +193,82 @@ class _JsonDepthLimit:
         await self.app(scope, replay, send)
 
 
+# Headers on every response. The API serves JSON only, so its pages need no
+# scripts, styles or frames; the interactive docs are the one exception.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+}
+# FastAPI's docs pages load their scripts and styles from a CDN.
+DOCS_CSP = (
+    "default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; "
+    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+)
+DOCS_PATHS = ("/docs", "/docs/oauth2-redirect", "/redoc")
+
+_KEY_MISSING = "This endpoint needs a valid API key in the X-API-Key header."
+_KEYS_UNCONFIGURED = "This endpoint needs an API key, and the server has none configured."
+_DEMO_LIMITED = {
+    "visitor": "The demo key allows a limited number of requests a minute. Try again shortly.",
+    "daily": "The demo key has used today's requests. It will work again tomorrow.",
+}
+
+
+class _Security:
+    """ASGI middleware: API keys for protected routes, and security headers.
+
+    Runs before the body is read, so a request without a valid key is refused
+    without buffering or parsing anything it sent. A valid key's tier is left
+    in ``request.state.api_key_tier`` (``None`` without one) for the routes.
+    """
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        csp = DOCS_CSP if path in DOCS_PATHS else SECURITY_HEADERS["Content-Security-Policy"]
+        extra = [(k.lower().encode(), v.encode()) for k, v in SECURITY_HEADERS.items() if k != "Content-Security-Policy"]
+        extra.append((b"content-security-policy", csp.encode()))
+
+        async def send_with_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                names = {name.lower() for name, _ in message.get("headers", [])}
+                message = {**message, "headers": [*message.get("headers", []), *(h for h in extra if h[0] not in names)]}
+            await send(message)
+
+        headers = dict(scope.get("headers") or [])
+        presented = headers.get(auth.HEADER.lower().encode())
+        ring = auth.keyring()
+        tier = ring.tier(presented.decode("latin-1")) if presented else None
+        scope.setdefault("state", {})["api_key_tier"] = tier
+
+        if scope["method"] != "OPTIONS" and auth.is_protected(scope["method"], path):
+            denial = None
+            if not ring.configured:
+                denial = JSONResponse(status_code=503, content={"detail": _KEYS_UNCONFIGURED})
+            elif tier is None:
+                denial = JSONResponse(
+                    status_code=401, content={"detail": _KEY_MISSING}, headers={"WWW-Authenticate": "ApiKey"}
+                )
+            elif tier == "demo":
+                limited = auth.DEMO_REQUESTS.take(limits.visitor(Request(scope)))
+                if limited is not None:
+                    denial = JSONResponse(
+                        status_code=429, content={"detail": _DEMO_LIMITED[limited]}, headers={"Retry-After": "60"}
+                    )
+            if denial is not None:
+                await denial(scope, receive, send_with_headers)
+                return
+        await self.app(scope, receive, send_with_headers)
+
+
 app = FastAPI(
     title="FinShield",
     version="0.1.0",
@@ -167,18 +276,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Added before CORS so CORS wraps it: a 400 for a too-deep body still carries
-# the CORS headers the browser needs to read it.
+# Order, outermost first: CORS, then keys and headers, then body limits, then
+# the app. Added in reverse. CORS outermost so every refusal (401, 413, 400)
+# still carries the CORS headers the browser needs to read it; keys before body
+# limits so a request without a key is never buffered.
 app.add_middleware(_JsonDepthLimit)
+app.add_middleware(_Security)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
     allow_origin_regex=_origin_regex,
-    # The API uses no cookies or auth headers, so cross-origin credentials are never needed.
+    # The API uses no cookies, so cross-origin credentials are never needed. The
+    # API key is an ordinary header, which CORS allows below.
     allow_credentials=False,
     # The client only reads and posts JSON.
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", auth.HEADER],
+    # Browsers may cache a preflight for ten minutes.
+    max_age=600,
 )
 
 
@@ -196,6 +311,15 @@ def _default_repository() -> TransactionRepository:
     if storage == "sqlite":
         return SqliteRepository.from_generated(path=os.environ.get("SQLITE_PATH", ":memory:"))
     raise RuntimeError(f"Unknown STORAGE {storage!r}: use 'sqlite' or 'memory'.")
+
+
+@app.exception_handler(Exception)
+async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    """Any error no route handled: logged in full on the server, and answered
+    with a fixed sentence. No stack trace, exception text, path or setting ever
+    reaches the client."""
+    logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong on the server. The error has been logged."})
 
 
 @app.exception_handler(RequestValidationError)
@@ -387,7 +511,7 @@ class TransactionView(BaseModel):
 # used ("no_indicators", "no_api_key", "model_unavailable"). An enum like
 # ``risk_level``: the client maps it to display text through a fixed lookup.
 ExplanationSource = Literal[
-    "model", "no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited"
+    "model", "no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited", "key_required"
 ]
 
 
@@ -440,10 +564,14 @@ def _explain(
 
 
 def _explain_now(http_request: Request, subject: Any, assessment: RiskAssessment, rules: Any) -> Explanation:
-    allow = True
+    """Only a request with an API key can reach the model: public read-only
+    routes (a transaction's detail page) get the template without one."""
     if assessment.flags and llm.is_configured():
-        allow = limits.EXPLANATIONS.take(limits.visitor(http_request)) is None
-    return explain(subject, assessment, rules, allow_model=allow)
+        if getattr(http_request.state, "api_key_tier", None) is None:
+            return explain(subject, assessment, rules, allow_model=False, denied_reason="key_required")
+        if limits.EXPLANATIONS.take(limits.visitor(http_request)) is not None:
+            return explain(subject, assessment, rules, allow_model=False)
+    return explain(subject, assessment, rules)
 
 
 class ReviewView(BaseModel):
@@ -1171,7 +1299,8 @@ def shadow_summary(
     Read-only, and only in shadow mode: the proposal never affects a decision."""
     if shadow.mode is None:
         if shadow.problem is not None:
-            raise HTTPException(status_code=503, detail=f"Shadow mode is off because the proposal could not be loaded. {shadow.problem}")
+            # The reason can name a file on the server: it is in the server log, not here.
+            raise HTTPException(status_code=503, detail="Shadow mode is off because the proposal could not be loaded. The server log says why.")
         raise HTTPException(status_code=404, detail=f"Shadow mode is off. Set {SHADOW_ENV} to a proposal file to turn it on.")
     return shadow.mode.summary(repo, examples=examples)
 
