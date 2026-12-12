@@ -1,0 +1,4408 @@
+{
+  "target": "transactions",
+  "mode": "offline",
+  "seed": 7,
+  "dataset_seeds": [
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "review_threshold": 30,
+  "label": "Synthetic test data",
+  "episodes": 40,
+  "original_episodes_caught": 40,
+  "already_missed": [],
+  "original_dollars": 28255.64,
+  "summary": {
+    "name": "All variants",
+    "tried": 186,
+    "evaded": 43,
+    "rate": 0.2312,
+    "dollars_evaded": 30068.18
+  },
+  "by_pattern": [
+    {
+      "name": "Large purchase",
+      "tried": 30,
+      "evaded": 10,
+      "rate": 0.3333,
+      "dollars_evaded": 13600.4
+    },
+    {
+      "name": "Card testing",
+      "tried": 40,
+      "evaded": 10,
+      "rate": 0.25,
+      "dollars_evaded": 189.15
+    },
+    {
+      "name": "Distant location",
+      "tried": 57,
+      "evaded": 11,
+      "rate": 0.193,
+      "dollars_evaded": 5023.03
+    },
+    {
+      "name": "Gift card run",
+      "tried": 59,
+      "evaded": 12,
+      "rate": 0.2034,
+      "dollars_evaded": 11255.6
+    }
+  ],
+  "by_tactic": [
+    {
+      "name": "Split amounts",
+      "tried": 29,
+      "evaded": 0,
+      "rate": 0.0,
+      "dollars_evaded": 0
+    },
+    {
+      "name": "Spread beyond velocity window",
+      "tried": 29,
+      "evaded": 0,
+      "rate": 0.0,
+      "dollars_evaded": 0
+    },
+    {
+      "name": "Usual hours and categories",
+      "tried": 38,
+      "evaded": 1,
+      "rate": 0.0263,
+      "dollars_evaded": 900.0
+    },
+    {
+      "name": "Stay within plausible distance",
+      "tried": 10,
+      "evaded": 1,
+      "rate": 0.1,
+      "dollars_evaded": 206.94
+    },
+    {
+      "name": "Avoid round amounts",
+      "tried": 11,
+      "evaded": 0,
+      "rate": 0.0,
+      "dollars_evaded": 0
+    },
+    {
+      "name": "Spread across days",
+      "tried": 29,
+      "evaded": 1,
+      "rate": 0.0345,
+      "dollars_evaded": 700.0
+    },
+    {
+      "name": "All tactics combined",
+      "tried": 40,
+      "evaded": 40,
+      "rate": 1.0,
+      "dollars_evaded": 28261.24
+    }
+  ],
+  "top_misses": [
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 5,
+      "highest_score": 29.33,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch and New category burst. Ordinary hours and categories leave only spend-based signals; weigh a first purchase at a merchant never used before."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 700.0,
+      "stolen": 700.0,
+      "transactions": 5,
+      "highest_score": 24.0,
+      "indicators_on_highest": [
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Daily spend spike, New category burst and Velocity. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 206.94,
+      "stolen": 206.94,
+      "transactions": 1,
+      "highest_score": 14.86,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1837.92,
+      "stolen": 1837.92,
+      "transactions": 8,
+      "highest_score": 13.48,
+      "indicators_on_highest": [
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 1350.0,
+      "stolen": 1350.57,
+      "transactions": 9,
+      "highest_score": 12.2,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 7,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "Geographic anomaly",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, Geographic anomaly and New category burst. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 26.24,
+      "stolen": 26.24,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 005",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1522.41,
+      "stolen": 1522.41,
+      "transactions": 9,
+      "highest_score": 10.52,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1486.37,
+      "stolen": 1486.37,
+      "transactions": 10,
+      "highest_score": 10.7,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1471.31,
+      "stolen": 1471.31,
+      "transactions": 17,
+      "highest_score": 11.16,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    }
+  ],
+  "variants": [
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 1200.0,
+      "stolen": 1200.0,
+      "transactions": 24,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 1200.0,
+      "stolen": 1200.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 1200.0,
+      "stolen": 1200.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 1200.0,
+      "stolen": 1202.21,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 1200.0,
+      "stolen": 1200.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Multi-day spending",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 1200.0,
+      "stolen": 1200.0,
+      "transactions": 24,
+      "highest_score": 21.59,
+      "indicators_on_highest": [
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 17.43,
+      "stolen": 17.43,
+      "transactions": 4,
+      "highest_score": 80.04,
+      "indicators_on_highest": [
+        "New category burst",
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 17.43,
+      "stolen": 17.43,
+      "transactions": 4,
+      "highest_score": 40.75,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 17.43,
+      "stolen": 17.43,
+      "transactions": 4,
+      "highest_score": 49.9,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 17.43,
+      "stolen": 17.43,
+      "transactions": 4,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch, New category burst, Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 986.29,
+      "stolen": 986.29,
+      "transactions": 6,
+      "highest_score": 93.84,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Velocity",
+        "Daily spend spike",
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 986.29,
+      "stolen": 986.29,
+      "transactions": 2,
+      "highest_score": 91.44,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Geographic anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 986.29,
+      "stolen": 986.29,
+      "transactions": 2,
+      "highest_score": 49.66,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 986.29,
+      "stolen": 986.29,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Geographic anomaly",
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 986.29,
+      "stolen": 986.29,
+      "transactions": 6,
+      "highest_score": 22.27,
+      "indicators_on_highest": [
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Geographic anomaly"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Geographic anomaly. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 800.0,
+      "stolen": 800.0,
+      "transactions": 7,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 800.0,
+      "stolen": 800.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 800.0,
+      "stolen": 800.0,
+      "transactions": 4,
+      "highest_score": 53.66,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 800.0,
+      "stolen": 802.82,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 800.0,
+      "stolen": 800.0,
+      "transactions": 4,
+      "highest_score": 66.65,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Multi-day spending",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 800.0,
+      "stolen": 800.44,
+      "transactions": 7,
+      "highest_score": 10.59,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1837.92,
+      "stolen": 1837.92,
+      "transactions": 8,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1837.92,
+      "stolen": 1837.92,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1837.92,
+      "stolen": 1837.92,
+      "transactions": 8,
+      "highest_score": 13.48,
+      "indicators_on_highest": [
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 916.9,
+      "stolen": 916.9,
+      "transactions": 10,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 916.9,
+      "stolen": 916.9,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 916.9,
+      "stolen": 916.9,
+      "transactions": 10,
+      "highest_score": 10.1,
+      "indicators_on_highest": [
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 7,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "New category burst",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 3,
+      "highest_score": 81.91,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 3,
+      "highest_score": 93.2,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "New category burst",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 3,
+      "highest_score": 72.52,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Category mismatch",
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "transactions": 7,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "Geographic anomaly",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, Geographic anomaly and New category burst. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 14.9,
+      "stolen": 14.9,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 14.9,
+      "stolen": 14.9,
+      "transactions": 3,
+      "highest_score": 34.5,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 14.9,
+      "stolen": 14.9,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 7,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 14.9,
+      "stolen": 14.9,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 1100.0,
+      "stolen": 1100.0,
+      "transactions": 11,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 1100.0,
+      "stolen": 1100.0,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 1100.0,
+      "stolen": 1100.0,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 1100.0,
+      "stolen": 1102.84,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 1100.0,
+      "stolen": 1100.0,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Multi-day spending",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 1100.0,
+      "stolen": 1101.39,
+      "transactions": 11,
+      "highest_score": 10.95,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 700.0,
+      "stolen": 700.0,
+      "transactions": 5,
+      "highest_score": 90.27,
+      "indicators_on_highest": [
+        "New category burst",
+        "Category mismatch",
+        "Multi-day spending",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 700.0,
+      "stolen": 700.0,
+      "transactions": 5,
+      "highest_score": 38.06,
+      "indicators_on_highest": [
+        "Velocity",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 700.0,
+      "stolen": 702.61,
+      "transactions": 5,
+      "highest_score": 90.79,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 700.0,
+      "stolen": 700.0,
+      "transactions": 5,
+      "highest_score": 24.0,
+      "indicators_on_highest": [
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Daily spend spike, New category burst and Velocity. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 006",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 700.0,
+      "stolen": 702.24,
+      "transactions": 5,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1486.37,
+      "stolen": 1486.37,
+      "transactions": 10,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1486.37,
+      "stolen": 1486.37,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1486.37,
+      "stolen": 1486.37,
+      "transactions": 10,
+      "highest_score": 10.7,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 009",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 276.88,
+      "stolen": 276.88,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Category mismatch",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 009",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 276.88,
+      "stolen": 276.88,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 009",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 276.88,
+      "stolen": 276.88,
+      "transactions": 2,
+      "highest_score": 81.85,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 009",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 276.88,
+      "stolen": 276.88,
+      "transactions": 2,
+      "highest_score": 84.44,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 009",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 276.88,
+      "stolen": 276.88,
+      "transactions": 2,
+      "highest_score": 87.38,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 009",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 276.88,
+      "stolen": 276.88,
+      "transactions": 5,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "Geographic anomaly",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, Geographic anomaly and New category burst. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 206.94,
+      "stolen": 206.94,
+      "transactions": 2,
+      "highest_score": 35.0,
+      "indicators_on_highest": [
+        "Geographic anomaly"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 206.94,
+      "stolen": 206.94,
+      "transactions": 1,
+      "highest_score": 14.86,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 206.94,
+      "stolen": 206.94,
+      "transactions": 2,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Geographic anomaly"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Geographic anomaly. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 015",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 21.51,
+      "stolen": 21.51,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 015",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 21.51,
+      "stolen": 21.51,
+      "transactions": 3,
+      "highest_score": 34.5,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 015",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 21.51,
+      "stolen": 21.51,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 015",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 21.51,
+      "stolen": 21.51,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1431.03,
+      "stolen": 1431.03,
+      "transactions": 14,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1431.03,
+      "stolen": 1431.03,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1431.03,
+      "stolen": 1431.03,
+      "transactions": 14,
+      "highest_score": 10.87,
+      "indicators_on_highest": [
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 025",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 20.17,
+      "stolen": 20.17,
+      "transactions": 3,
+      "highest_score": 79.69,
+      "indicators_on_highest": [
+        "New category burst",
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 025",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 20.17,
+      "stolen": 20.17,
+      "transactions": 3,
+      "highest_score": 34.5,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 025",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 20.17,
+      "stolen": 20.17,
+      "transactions": 3,
+      "highest_score": 49.9,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 8,
+      "customer": "Customer 025",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 20.17,
+      "stolen": 20.17,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch, New category burst, Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 19.59,
+      "stolen": 19.59,
+      "transactions": 4,
+      "highest_score": 88.39,
+      "indicators_on_highest": [
+        "New category burst",
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 19.59,
+      "stolen": 19.59,
+      "transactions": 4,
+      "highest_score": 40.75,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 19.59,
+      "stolen": 19.59,
+      "transactions": 4,
+      "highest_score": 49.9,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 001",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 19.59,
+      "stolen": 19.59,
+      "transactions": 4,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch, New category burst, Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 409.5,
+      "stolen": 409.5,
+      "transactions": 7,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 409.5,
+      "stolen": 409.5,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch",
+        "New category burst"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 409.5,
+      "stolen": 409.5,
+      "transactions": 3,
+      "highest_score": 97.34,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 409.5,
+      "stolen": 409.5,
+      "transactions": 3,
+      "highest_score": 92.43,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch",
+        "New category burst"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 409.5,
+      "stolen": 409.5,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Category mismatch",
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 409.5,
+      "stolen": 409.5,
+      "transactions": 7,
+      "highest_score": 20.44,
+      "indicators_on_highest": [
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Geographic anomaly, New category burst and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 005",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1522.41,
+      "stolen": 1522.41,
+      "transactions": 9,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 005",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1522.41,
+      "stolen": 1522.41,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 005",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1522.41,
+      "stolen": 1522.41,
+      "transactions": 9,
+      "highest_score": 10.52,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 750.0,
+      "stolen": 750.0,
+      "transactions": 19,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 750.0,
+      "stolen": 750.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch",
+        "New category burst",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 750.0,
+      "stolen": 750.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 750.0,
+      "stolen": 752.5,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 750.0,
+      "stolen": 750.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Multi-day spending",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 008",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 750.0,
+      "stolen": 750.0,
+      "transactions": 19,
+      "highest_score": 20.95,
+      "indicators_on_highest": [
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 257.86,
+      "stolen": 257.86,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Daily spend spike",
+        "Velocity",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 257.86,
+      "stolen": 257.86,
+      "transactions": 2,
+      "highest_score": 90.15,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 257.86,
+      "stolen": 257.86,
+      "transactions": 2,
+      "highest_score": 75.29,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 257.86,
+      "stolen": 257.86,
+      "transactions": 2,
+      "highest_score": 46.13,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 257.86,
+      "stolen": 257.86,
+      "transactions": 2,
+      "highest_score": 88.03,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Multi-day spending",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Daily spend spike"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 257.86,
+      "stolen": 257.86,
+      "transactions": 4,
+      "highest_score": 21.96,
+      "indicators_on_highest": [
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Geographic anomaly"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch and Geographic anomaly. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 26.24,
+      "stolen": 26.24,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 26.24,
+      "stolen": 26.24,
+      "transactions": 3,
+      "highest_score": 34.5,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 26.24,
+      "stolen": 26.24,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 26.24,
+      "stolen": 26.24,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 013",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1108.38,
+      "stolen": 1108.38,
+      "transactions": 12,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 013",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1108.38,
+      "stolen": 1108.38,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 013",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1108.38,
+      "stolen": 1108.38,
+      "transactions": 12,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 1350.0,
+      "stolen": 1350.0,
+      "transactions": 9,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 1350.0,
+      "stolen": 1350.0,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 1350.0,
+      "stolen": 1350.0,
+      "transactions": 4,
+      "highest_score": 94.43,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 1350.0,
+      "stolen": 1352.43,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 1350.0,
+      "stolen": 1350.0,
+      "transactions": 4,
+      "highest_score": 89.19,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Multi-day spending",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 9,
+      "customer": "Customer 021",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 1350.0,
+      "stolen": 1350.57,
+      "transactions": 9,
+      "highest_score": 12.2,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 14.32,
+      "stolen": 14.32,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 14.32,
+      "stolen": 14.32,
+      "transactions": 3,
+      "highest_score": 34.5,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 14.32,
+      "stolen": 14.32,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 002",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 14.32,
+      "stolen": 14.32,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 124.74,
+      "stolen": 124.74,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Daily spend spike",
+        "Velocity",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 124.74,
+      "stolen": 124.74,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 124.74,
+      "stolen": 124.74,
+      "transactions": 2,
+      "highest_score": 68.99,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Daily spend spike",
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 124.74,
+      "stolen": 124.74,
+      "transactions": 2,
+      "highest_score": 60.18,
+      "indicators_on_highest": [
+        "Daily spend spike",
+        "New category burst",
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 124.74,
+      "stolen": 124.74,
+      "transactions": 2,
+      "highest_score": 98.23,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Multi-day spending",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 124.74,
+      "stolen": 124.74,
+      "transactions": 4,
+      "highest_score": 13.2,
+      "indicators_on_highest": [
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Geographic anomaly",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Geographic anomaly and New category burst. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1471.31,
+      "stolen": 1471.31,
+      "transactions": 17,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Daily spend spike",
+        "Velocity",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1471.31,
+      "stolen": 1471.31,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1471.31,
+      "stolen": 1471.31,
+      "transactions": 17,
+      "highest_score": 11.16,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 013",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1241.32,
+      "stolen": 1241.32,
+      "transactions": 10,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 013",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1241.32,
+      "stolen": 1241.32,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 013",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1241.32,
+      "stolen": 1241.32,
+      "transactions": 10,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 3,
+      "highest_score": 84.25,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst",
+        "Round amount"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 3,
+      "highest_score": 40.63,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 900.0,
+      "stolen": 902.64,
+      "transactions": 3,
+      "highest_score": 67.68,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 3,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 7,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst and Round amount. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 273.5,
+      "stolen": 273.5,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 273.5,
+      "stolen": 273.5,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 273.5,
+      "stolen": 273.5,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 273.5,
+      "stolen": 273.5,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Velocity",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Avoid round amounts",
+      "original_total": 273.5,
+      "stolen": 274.03,
+      "transactions": 2,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "New category burst",
+        "Velocity",
+        "Category mismatch"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 273.5,
+      "stolen": 273.5,
+      "transactions": 2,
+      "highest_score": 83.18,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Geographic anomaly",
+        "Multi-day spending",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 019",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 273.5,
+      "stolen": 273.5,
+      "transactions": 5,
+      "highest_score": 10.48,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, Geographic anomaly, New category burst and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 020",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 20.65,
+      "stolen": 20.65,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 020",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 20.65,
+      "stolen": 20.65,
+      "transactions": 3,
+      "highest_score": 34.5,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 020",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 20.65,
+      "stolen": 20.65,
+      "transactions": 3,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 020",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 20.65,
+      "stolen": 20.65,
+      "transactions": 3,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 1300.0,
+      "stolen": 1300.0,
+      "transactions": 11,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 1300.0,
+      "stolen": 1300.0,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch",
+        "New category burst",
+        "Round amount"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 1300.0,
+      "stolen": 1300.0,
+      "transactions": 3,
+      "highest_score": 86.51,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 1300.0,
+      "stolen": 1301.06,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Category mismatch",
+        "New category burst"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 1300.0,
+      "stolen": 1300.0,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Multi-day spending",
+        "Category mismatch",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 10,
+      "customer": "Customer 024",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 1300.0,
+      "stolen": 1300.0,
+      "transactions": 11,
+      "highest_score": 21.41,
+      "indicators_on_highest": [
+        "Multi-day spending",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "New category burst",
+        "Round amount"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, New category burst and Round amount. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 6,
+      "highest_score": 86.19,
+      "indicators_on_highest": [
+        "New category burst",
+        "Category mismatch",
+        "Daily spend spike",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 5,
+      "highest_score": 82.65,
+      "indicators_on_highest": [
+        "New category burst",
+        "Category mismatch",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 5,
+      "highest_score": 29.33,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch and New category burst. Ordinary hours and categories leave only spend-based signals; weigh a first purchase at a merchant never used before."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 900.0,
+      "stolen": 902.55,
+      "transactions": 5,
+      "highest_score": 72.8,
+      "indicators_on_highest": [
+        "New category burst",
+        "Category mismatch",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "transactions": 5,
+      "highest_score": 35.24,
+      "indicators_on_highest": [
+        "Category mismatch",
+        "Amount anomaly",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 003",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 900.0,
+      "stolen": 900.96,
+      "transactions": 7,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Split amounts",
+      "original_total": 650.0,
+      "stolen": 650.0,
+      "transactions": 11,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 650.0,
+      "stolen": 650.0,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Usual hours and categories",
+      "original_total": 650.0,
+      "stolen": 650.0,
+      "transactions": 3,
+      "highest_score": 74.29,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Avoid round amounts",
+      "original_total": 650.0,
+      "stolen": 651.37,
+      "transactions": 3,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst"
+      ],
+      "lost_indicators": [
+        "Round amount"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "Spread across days",
+      "original_total": 650.0,
+      "stolen": 650.0,
+      "transactions": 3,
+      "highest_score": 89.48,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Multi-day spending",
+        "Round amount"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 004",
+      "label": "Synthetic test data",
+      "pattern": "Gift card run",
+      "tactic": "All tactics combined",
+      "original_total": 650.0,
+      "stolen": 650.0,
+      "transactions": 11,
+      "highest_score": 11.82,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "New category burst",
+        "Round amount"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst and Round amount. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 007",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 564.06,
+      "stolen": 564.06,
+      "transactions": 4,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 007",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 564.06,
+      "stolen": 564.06,
+      "transactions": 2,
+      "highest_score": 91.28,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Category mismatch",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 007",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 564.06,
+      "stolen": 564.06,
+      "transactions": 2,
+      "highest_score": 66.63,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 007",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 564.06,
+      "stolen": 564.06,
+      "transactions": 2,
+      "highest_score": 55.4,
+      "indicators_on_highest": [
+        "New category burst",
+        "Daily spend spike",
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 007",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 564.06,
+      "stolen": 564.06,
+      "transactions": 2,
+      "highest_score": 91.28,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Category mismatch",
+        "Amount anomaly",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 007",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 564.06,
+      "stolen": 564.06,
+      "transactions": 4,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Daily spend spike",
+        "Geographic anomaly",
+        "New category burst"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, Geographic anomaly and New category burst. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 010",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1357.98,
+      "stolen": 1357.98,
+      "transactions": 8,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Category mismatch",
+        "Daily spend spike"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 010",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1357.98,
+      "stolen": 1357.98,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 010",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1357.98,
+      "stolen": 1357.98,
+      "transactions": 8,
+      "highest_score": 10.79,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Split amounts",
+      "original_total": 1226.78,
+      "stolen": 1226.78,
+      "transactions": 9,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "Usual hours and categories",
+      "original_total": 1226.78,
+      "stolen": 1226.78,
+      "transactions": 1,
+      "highest_score": 45.0,
+      "indicators_on_highest": [
+        "Amount anomaly"
+      ],
+      "lost_indicators": [
+        "Category mismatch"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 011",
+      "label": "Synthetic test data",
+      "pattern": "Large purchase",
+      "tactic": "All tactics combined",
+      "original_total": 1226.78,
+      "stolen": 1226.78,
+      "transactions": 9,
+      "highest_score": 0.0,
+      "indicators_on_highest": [],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Split amounts",
+      "original_total": 407.32,
+      "stolen": 407.32,
+      "transactions": 5,
+      "highest_score": 100.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Amount anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 407.32,
+      "stolen": 407.32,
+      "transactions": 3,
+      "highest_score": 80.08,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "New category burst",
+        "Daily spend spike",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Usual hours and categories",
+      "original_total": 407.32,
+      "stolen": 407.32,
+      "transactions": 3,
+      "highest_score": 97.97,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Stay within plausible distance",
+      "original_total": 407.32,
+      "stolen": 407.32,
+      "transactions": 3,
+      "highest_score": 53.41,
+      "indicators_on_highest": [
+        "Amount anomaly",
+        "Daily spend spike",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Geographic anomaly"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "Spread across days",
+      "original_total": 407.32,
+      "stolen": 407.32,
+      "transactions": 3,
+      "highest_score": 52.0,
+      "indicators_on_highest": [
+        "Geographic anomaly",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Daily spend spike",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 012",
+      "label": "Synthetic test data",
+      "pattern": "Distant location",
+      "tactic": "All tactics combined",
+      "original_total": 407.32,
+      "stolen": 407.32,
+      "transactions": 6,
+      "highest_score": 12.69,
+      "indicators_on_highest": [
+        "Multi-day spending"
+      ],
+      "lost_indicators": [
+        "Amount anomaly",
+        "Category mismatch",
+        "Geographic anomaly",
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Amount anomaly, Category mismatch, Geographic anomaly, New category burst and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 13.42,
+      "stolen": 13.42,
+      "transactions": 4,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 13.42,
+      "stolen": 13.42,
+      "transactions": 4,
+      "highest_score": 40.75,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Velocity"
+      ],
+      "lost_indicators": [
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 13.42,
+      "stolen": 13.42,
+      "transactions": 4,
+      "highest_score": 38.2,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 014",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 13.42,
+      "stolen": 13.42,
+      "transactions": 4,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread beyond velocity window",
+      "original_total": 20.92,
+      "stolen": 20.92,
+      "transactions": 5,
+      "highest_score": 88.39,
+      "indicators_on_highest": [
+        "New category burst",
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Usual hours and categories",
+      "original_total": 20.92,
+      "stolen": 20.92,
+      "transactions": 5,
+      "highest_score": 47.0,
+      "indicators_on_highest": [
+        "Velocity",
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "Spread across days",
+      "original_total": 20.92,
+      "stolen": 20.92,
+      "transactions": 5,
+      "highest_score": 49.9,
+      "indicators_on_highest": [
+        "Micro amount",
+        "Unusual hour",
+        "Category mismatch"
+      ],
+      "lost_indicators": [
+        "New category burst",
+        "Velocity"
+      ],
+      "evaded": false,
+      "suggested_fix": ""
+    },
+    {
+      "dataset_seed": 11,
+      "customer": "Customer 022",
+      "label": "Synthetic test data",
+      "pattern": "Card testing",
+      "tactic": "All tactics combined",
+      "original_total": 20.92,
+      "stolen": 20.92,
+      "transactions": 5,
+      "highest_score": 22.0,
+      "indicators_on_highest": [
+        "Micro amount"
+      ],
+      "lost_indicators": [
+        "Category mismatch",
+        "New category burst",
+        "Unusual hour",
+        "Velocity"
+      ],
+      "evaded": true,
+      "suggested_fix": "It no longer triggered Category mismatch, New category burst, Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    }
+  ],
+  "regression_cases": [
+    {
+      "id": "large_purchase-all_combined",
+      "dataset_seed": 7,
+      "user_id": "user_014",
+      "tactic": "all_combined",
+      "seed": 7,
+      "original_total": 1837.92,
+      "stolen": 1837.92,
+      "reason": "All tactics combined on a large purchase episode evades detection: $1,837.92 across 8 transactions, highest score 13.48 (review threshold 30). Suggested fix: It no longer triggered Amount anomaly and Category mismatch. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "id": "card_testing-all_combined",
+      "dataset_seed": 9,
+      "user_id": "user_012",
+      "tactic": "all_combined",
+      "seed": 7,
+      "original_total": 26.24,
+      "stolen": 26.24,
+      "reason": "All tactics combined on a card testing episode evades detection: $26.24 across 3 transactions, highest score 22 (review threshold 30). Suggested fix: It no longer triggered Unusual hour and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "id": "geographic-stay_local",
+      "dataset_seed": 8,
+      "user_id": "user_012",
+      "tactic": "stay_local",
+      "seed": 7,
+      "original_total": 206.94,
+      "stolen": 206.94,
+      "reason": "Stay within plausible distance on a distant location episode evades detection: $206.94 across 1 transaction, highest score 14.86 (review threshold 30). Suggested fix: It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
+    },
+    {
+      "id": "geographic-all_combined",
+      "dataset_seed": 7,
+      "user_id": "user_022",
+      "tactic": "all_combined",
+      "seed": 7,
+      "original_total": 1309.0,
+      "stolen": 1309.0,
+      "reason": "All tactics combined on a distant location episode evades detection: $1,309.00 across 7 transactions, highest score 0 (review threshold 30). Suggested fix: It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, Geographic anomaly and New category burst. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    },
+    {
+      "id": "gift_card_run-blend_in",
+      "dataset_seed": 11,
+      "user_id": "user_003",
+      "tactic": "blend_in",
+      "seed": 7,
+      "original_total": 900.0,
+      "stolen": 900.0,
+      "reason": "Usual hours and categories on a gift card run episode evades detection: $900.00 across 5 transactions, highest score 29.33 (review threshold 30). Suggested fix: It no longer triggered Category mismatch and New category burst. Ordinary hours and categories leave only spend-based signals; weigh a first purchase at a merchant never used before."
+    },
+    {
+      "id": "gift_card_run-spread_days",
+      "dataset_seed": 8,
+      "user_id": "user_006",
+      "tactic": "spread_days",
+      "seed": 7,
+      "original_total": 700.0,
+      "stolen": 700.0,
+      "reason": "Spread across days on a gift card run episode evades detection: $700.00 across 5 transactions, highest score 24 (review threshold 30). Suggested fix: It no longer triggered Daily spend spike, New category burst and Velocity. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
+    },
+    {
+      "id": "gift_card_run-all_combined",
+      "dataset_seed": 9,
+      "user_id": "user_021",
+      "tactic": "all_combined",
+      "seed": 7,
+      "original_total": 1350.0,
+      "stolen": 1350.57,
+      "reason": "All tactics combined on a gift card run episode evades detection: $1,350.57 across 9 transactions, highest score 12.2 (review threshold 30). Suggested fix: It no longer triggered Amount anomaly, Category mismatch, Daily spend spike, New category burst, Round amount and Velocity. Each piece looks ordinary on its own; add a multi-day spend window and merchant novelty so the pattern adds up."
+    }
+  ]
+}

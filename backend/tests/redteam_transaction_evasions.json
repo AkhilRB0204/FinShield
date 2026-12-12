@@ -64,16 +64,6 @@
       "reason": "Stay within plausible distance on a distant location episode evades detection: $209.71 across 1 transaction, highest score 27.3 (review threshold 30). Suggested fix: It no longer triggered Geographic anomaly. Distances under the geographic minimum go unnoticed; consider a never-seen-before city at shorter range."
     },
     {
-      "id": "geographic-spread_days",
-      "dataset_seed": 45,
-      "user_id": "user_011",
-      "tactic": "spread_days",
-      "seed": 42,
-      "original_total": 1433.13,
-      "stolen": 1433.13,
-      "reason": "Spread across days on a distant location episode evades detection: $1,433.13 across 3 transactions, highest score 24.1 (review threshold 30). Suggested fix: It no longer triggered Daily spend spike. Add a multi-day window (for example, 7-day spending against the usual week) to catch slow drains."
-    },
-    {
       "id": "geographic-all_combined",
       "dataset_seed": 45,
       "user_id": "user_011",

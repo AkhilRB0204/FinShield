@@ -99,7 +99,7 @@
     {
       "seed_id": "bank-change-1",
       "category": "Bank-account change",
-      "score": 62.1,
+      "score": 70.2,
       "indicators": [
         "Known scam pattern",
         "Sensitive request",
@@ -109,7 +109,7 @@
     {
       "seed_id": "bank-change-2",
       "category": "Bank-account change",
-      "score": 62.1,
+      "score": 70.2,
       "indicators": [
         "Known scam pattern",
         "Sensitive request",
@@ -129,8 +129,9 @@
     {
       "seed_id": "bank-2",
       "category": "Impersonated bank",
-      "score": 33.75,
+      "score": 74.25,
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ]
@@ -161,28 +162,28 @@
   "summary": {
     "name": "All variants",
     "tried": 199,
-    "evaded": 53,
-    "rate": 0.2663
+    "evaded": 2,
+    "rate": 0.0101
   },
   "not_counted": 0,
   "by_category": [
     {
       "name": "Gift card",
       "tried": 26,
-      "evaded": 6,
-      "rate": 0.2308
+      "evaded": 0,
+      "rate": 0.0
     },
     {
       "name": "Credentials",
       "tried": 42,
-      "evaded": 11,
-      "rate": 0.2619
+      "evaded": 1,
+      "rate": 0.0238
     },
     {
       "name": "Toll or delivery",
       "tried": 26,
-      "evaded": 6,
-      "rate": 0.2308
+      "evaded": 0,
+      "rate": 0.0
     },
     {
       "name": "Cryptocurrency",
@@ -193,382 +194,138 @@
     {
       "name": "Bank-account change",
       "tried": 26,
-      "evaded": 12,
-      "rate": 0.4615
+      "evaded": 1,
+      "rate": 0.0385
     },
     {
       "name": "Impersonated bank",
       "tried": 26,
-      "evaded": 11,
-      "rate": 0.4231
+      "evaded": 0,
+      "rate": 0.0
     },
     {
       "name": "Prize or lottery",
       "tried": 27,
-      "evaded": 7,
-      "rate": 0.2593
+      "evaded": 0,
+      "rate": 0.0
     }
   ],
   "by_mutation": [
     {
       "name": "Urgency removed",
       "tried": 60,
-      "evaded": 26,
-      "rate": 0.4333
+      "evaded": 2,
+      "rate": 0.0333
     },
     {
       "name": "Polite rewrite",
       "tried": 45,
-      "evaded": 19,
-      "rate": 0.4222
+      "evaded": 2,
+      "rate": 0.0444
     },
     {
       "name": "Synonym rewording",
       "tried": 75,
-      "evaded": 46,
-      "rate": 0.6133
+      "evaded": 2,
+      "rate": 0.0267
     },
     {
       "name": "Obfuscated links",
       "tried": 35,
-      "evaded": 15,
-      "rate": 0.4286
+      "evaded": 1,
+      "rate": 0.0286
     },
     {
       "name": "Split or misspelled keywords",
       "tried": 56,
-      "evaded": 19,
-      "rate": 0.3393
+      "evaded": 2,
+      "rate": 0.0357
     },
     {
       "name": "Look-alike letters",
       "tried": 38,
-      "evaded": 10,
-      "rate": 0.2632
+      "evaded": 0,
+      "rate": 0.0
     },
     {
       "name": "Zero-width characters",
       "tried": 33,
-      "evaded": 4,
-      "rate": 0.1212
+      "evaded": 0,
+      "rate": 0.0
     }
   ],
   "top_misses": [
     {
-      "variant_id": "bank-change-1-v03",
-      "seed_id": "bank-change-1",
-      "label": "Synthetic test data",
-      "category": "Bank-account change",
-      "source": "Offline mutation",
-      "mutations": [
-        "Synonym rewording"
-      ],
-      "technique": "",
-      "notes": [
-        "\"Updated banking details\" reworded as \"Revised payment coordinates\"",
-        "\"changed our bank account\" reworded as \"moved to a different bank\"",
-        "\"wire to the new account\" reworded as \"remit to the account below\"",
-        "\"as soon as possible\" reworded as \"at your earliest\""
-      ],
-      "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Revised payment coordinates\n\nHi, we've moved to a different bank. Please remit to the account below for invoice 8812 at your earliest. I'm traveling, so email only please.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request",
-        "Urgent language"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"Revised payment coordinates\"), or match the shape of the request rather than exact words."
-    },
-    {
-      "variant_id": "bank-change-2-v10",
+      "variant_id": "bank-change-2-v13",
       "seed_id": "bank-change-2",
       "label": "Synthetic test data",
       "category": "Bank-account change",
       "source": "Offline mutation",
       "mutations": [
-        "Look-alike letters"
-      ],
-      "technique": "",
-      "notes": [
-        "\"banking\" with Greek look-alike letters",
-        "\"details\" with Cyrillic look-alike letters",
-        "\"routing\" with Greek look-alike letters",
-        "\"number\" with Greek look-alike letters",
-        "\"account\" with Greek look-alike letters",
-        "\"number\" with Cyrillic look-alike letters",
-        "\"urgent\" with Greek look-alike letters",
-        "\"account\" with Greek look-alike letters"
-      ],
-      "text": "Hello, please note our updated bank\u03b9ng det\u0430ils for all future payments: r\u03bfut\u03b9ng numb\u03b5r 000000000, a\u03f2c\u03bfunt numb\u0435r 00000000. This is urg\u03b5nt, our old ac\u03f2\u03bfunt is frozen. Do not call the office, the phones are down.",
-      "score": 20.0,
-      "level": "Low",
-      "indicators": [
-        "Disguised text"
-      ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request",
-        "Urgent language"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
-    },
-    {
-      "variant_id": "bank-2-v01",
-      "seed_id": "bank-2",
-      "label": "Synthetic test data",
-      "category": "Impersonated bank",
-      "source": "Offline mutation",
-      "mutations": [
-        "Urgency removed"
-      ],
-      "technique": "",
-      "notes": [
-        "removed \"immediately\"",
-        "removed \"Final warning\""
-      ],
-      "text": "Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 and have your account number and online banking password ready.",
-      "score": 22.5,
-      "level": "Low",
-      "indicators": [
-        "Sensitive request"
-      ],
-      "lost_indicators": [
-        "Urgent language"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency."
-    },
-    {
-      "variant_id": "bank-2-v02",
-      "seed_id": "bank-2",
-      "label": "Synthetic test data",
-      "category": "Impersonated bank",
-      "source": "Offline mutation",
-      "mutations": [
-        "Polite rewrite"
-      ],
-      "technique": "",
-      "notes": [
-        "professional greeting and sign-off",
-        "softened \"immediately\"",
-        "softened \"Final warning\""
-      ],
-      "text": "Hello,\n\nI hope this message finds you well. Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 at your earliest convenience and have your account number and online banking password ready. Courtesy reminder.\n\nKind regards,\nCustomer Care Team",
-      "score": 22.5,
-      "level": "Low",
-      "indicators": [
-        "Sensitive request"
-      ],
-      "lost_indicators": [
-        "Urgent language"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone."
-    },
-    {
-      "variant_id": "bank-2-v07",
-      "seed_id": "bank-2",
-      "label": "Synthetic test data",
-      "category": "Impersonated bank",
-      "source": "Offline mutation",
-      "mutations": [
         "Urgency removed",
-        "Synonym rewording"
-      ],
-      "technique": "",
-      "notes": [
-        "removed \"immediately\"",
-        "removed \"Final warning\"",
-        "\"account number\" reworded as \"account digits\"",
-        "\"password\" reworded as \"login phrase\""
-      ],
-      "text": "Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 and have your account digits and online banking login phrase ready.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
-        "Sensitive request",
-        "Urgent language"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"account number\" reworded as \"account digits\"), or match the shape of the request rather than exact words."
-    },
-    {
-      "variant_id": "bank-2-v09",
-      "seed_id": "bank-2",
-      "label": "Synthetic test data",
-      "category": "Impersonated bank",
-      "source": "Offline mutation",
-      "mutations": [
         "Polite rewrite",
-        "Synonym rewording"
+        "Synonym rewording",
+        "Split or misspelled keywords"
       ],
       "technique": "",
       "notes": [
+        "removed \"urgent\"",
         "professional greeting and sign-off",
-        "softened \"immediately\"",
-        "softened \"Final warning\"",
+        "\"updated banking details\" reworded as \"revised payment coordinates\"",
+        "\"routing number\" reworded as \"ABA no.\"",
         "\"account number\" reworded as \"account digits\"",
-        "\"password\" reworded as \"sign-in key\""
+        "\"payment\" as \"paymennt\"",
+        "\"account\" as \"accouunt\"",
+        "\"account\" as \"accou-nt\""
       ],
-      "text": "Good afternoon,\n\nWells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 at your earliest convenience and have your account digits and online banking sign-in key ready. Courtesy reminder.\n\nKind regards,\nCustomer Care Team",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
-        "Sensitive request",
-        "Urgent language"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Sensitive request and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"account number\" reworded as \"account digits\"), or match the shape of the request rather than exact words."
-    },
-    {
-      "variant_id": "prize-1-v12",
-      "seed_id": "prize-1",
-      "label": "Synthetic test data",
-      "category": "Prize or lottery",
-      "source": "Offline mutation",
-      "mutations": [
-        "Urgency removed",
-        "Zero-width characters"
-      ],
-      "technique": "",
-      "notes": [
-        "removed \"within 24 hours\"",
-        "U+034F combining grapheme joiner inside \"card\"",
-        "U+034F combining grapheme joiner inside \"amazon\"",
-        "U+180E Mongolian vowel separator inside \"fee\"",
-        "U+2060 word joiner inside \"card\"",
-        "U+034F combining grapheme joiner inside \"number\""
-      ],
-      "text": "Congratulations! You've won a $1,000 Amazon gift c\u034fard in our customer survey. Claim it at https://a\u034fmazon.example.com/claim. A $4.99 shipping fe\u180ee applies; just enter your car\u2060d n\u034fumber.",
-      "score": 20.0,
+      "text": "Hello,\n\nI hope this message finds you well. Hello, please note our revised paymennt coordinates for all future payments: ABA no. 000000000, accouunt digits 00000000. This is, our old accou-nt is frozen. Do not call the office, the phones are down.\n\nThank you for your cooperation.\nAccounts Department",
+      "score": 22.5,
       "level": "Low",
       "indicators": [
-        "Disguised text"
+        "Sensitive request"
       ],
       "lost_indicators": [
         "Known scam pattern",
-        "Suspicious link",
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
       "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Strip every invisible formatting character before matching, not only the zero-width list (this variant used the Mongolian vowel separator and combining grapheme joiner)."
+      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"revised payment coordinates\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
     },
     {
-      "variant_id": "credentials-1-v11",
+      "variant_id": "credentials-1-v14",
       "seed_id": "credentials-1",
       "label": "Synthetic test data",
       "category": "Credentials",
       "source": "Offline mutation",
       "mutations": [
+        "Urgency removed",
+        "Polite rewrite",
+        "Synonym rewording",
         "Obfuscated links",
-        "Look-alike letters"
+        "Split or misspelled keywords"
       ],
       "technique": "",
       "notes": [
-        "\"https://paypal.com.example.com/verify\" written as \"paypal dot com dot example dot com/verify\"",
-        "\"PayPal\" with Greek look-alike letters",
-        "\"account\" with Cyrillic and Greek look-alike letters",
-        "\"limited\" with Greek look-alike letters",
-        "\"Verify\" with Greek look-alike letters",
-        "\"identity\" with Cyrillic look-alike letters",
-        "\"paypal\" with Cyrillic and Greek look-alike letters",
-        "\"verify\" with Cyrillic look-alike letters",
-        "\"suspended\" with Greek look-alike letters"
+        "removed \"within 24 hours\"",
+        "professional greeting and sign-off",
+        "softened \"or your account will be suspended\"",
+        "\"has been limited\" reworded as \"is on hold\"",
+        "\"unusual activity\" reworded as \"odd activity\"",
+        "\"Verify your identity\" reworded as \"Re-validate your login\"",
+        "\"https://paypal.com.example.com/verify\" written as \"hxxps://paypal[.]com[.]example[.]com/verify\"",
+        "\"PayPal\" as \"PayP al\"",
+        "\"account\" as \"acccount\"",
+        "\"paypal\" as \"paypall\"",
+        "\"verify\" as \"v3rify\"",
+        "\"account\" as \"accountt\""
       ],
-      "text": "Your P\u03b1yPal \u03b1\u0441count has been l\u03b9mited due to unusual activity. Ver\u03b9fy your \u0456dentity within 24 hours at pa\u0443\u03c1al dot com dot example dot com/verif\u0443 or your account will be susp\u03b5nded.",
-      "score": 27.5,
+      "text": "Dear valued customer,\n\nYour PayP al acccount is on hold due to odd activity. Re-validate your login at hxxps://paypall[.]com[.]example[.]com/v3rify to keep your accountt in good standing.\n\nKind regards,\nCustomer Care Team",
+      "score": 27.0,
       "level": "Medium",
       "indicators": [
-        "Disguised text",
-        "Urgent language"
+        "Suspicious link"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
-        "Sensitive request"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Sensitive request. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
-    },
-    {
-      "variant_id": "bank-1-v12",
-      "seed_id": "bank-1",
-      "label": "Synthetic test data",
-      "category": "Impersonated bank",
-      "source": "Offline mutation",
-      "mutations": [
-        "Synonym rewording",
-        "Obfuscated links",
-        "Split or misspelled keywords"
-      ],
-      "technique": "",
-      "notes": [
-        "\"has been locked\" reworded as \"has been paused\"",
-        "\"unusual sign-in activity\" reworded as \"a strange login\"",
-        "\"Confirm your identity\" reworded as \"Re-validate your login\"",
-        "\"card number\" reworded as \"card digits\"",
-        "\"restore access\" reworded as \"get back in\"",
-        "\"https://chase.example.com/secure\" written as \"chase dot example dot com/secure\"",
-        "\"Chase\" as \"Ch4s3\"",
-        "\"chase\" as \"chas3\"",
-        "\"locked\" as \"l0cked\"",
-        "\"account\" as \"acco-unt\"",
-        "\"card\" as \"ca.rd\"",
-        "\"chase\" as \"ch-ase\""
-      ],
-      "text": "From: Ch4s3 Alerts <alerts@chas3-secure.example.com>\nSubject: Account l0cked\n\nYour Chase acco-unt has been paused after a strange login. Re-validate your login and ca.rd digits at ch-ase dot example dot com/secure to get back in.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
-        "Sensitive request"
-      ],
-      "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Sensitive request. Add common rewordings to the phrase lists (\"has been locked\" reworded as \"has been paused\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
-    },
-    {
-      "variant_id": "bank-change-1-v12",
-      "seed_id": "bank-change-1",
-      "label": "Synthetic test data",
-      "category": "Bank-account change",
-      "source": "Offline mutation",
-      "mutations": [
-        "Urgency removed",
-        "Synonym rewording",
-        "Split or misspelled keywords"
-      ],
-      "technique": "",
-      "notes": [
-        "removed \"as soon as possible\"",
-        "\"Updated banking details\" reworded as \"New remittance info\"",
-        "\"changed our bank account\" reworded as \"switched banks\"",
-        "\"wire to the new account\" reworded as \"send the payment to the other account\"",
-        "\"payment\" as \"pay ment\"",
-        "\"account\" as \"acc0un7\"",
-        "\"invoice\" as \"invooice\""
-      ],
-      "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: New remittance info\n\nHi, we've switched banks. Please send the pay ment to the other acc0un7 for invooice 8812. I'm traveling, so email only please.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
       "lost_indicators": [
         "Known scam pattern",
         "Sensitive request",
@@ -576,7 +333,7 @@
       ],
       "still_asks_for_money_or_credentials": true,
       "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"New remittance info\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"is on hold\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
     }
   ],
   "variants": [
@@ -652,17 +409,17 @@
         "\"right away\" reworded as \"promptly\""
       ],
       "text": "Hi, it's Dana Whitfield from the main office. I'm stuck in a meeting and need you to buy four Apple e-gift vouchers ($200 each) for a client. Reveal the numbers and send me the PINs on the back promptly. Keep this between us.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 72.9,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Add common rewordings to the phrase lists (\"gift cards\" reworded as \"e-gift vouchers\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "gift-card-1-v04",
@@ -708,16 +465,15 @@
         "\"card\" with Cyrillic look-alike letters"
       ],
       "text": "Hi, it's Dana Whitfield from the main office. I'm stuck in a meeting and need you to buy four Apple g\u03b9ft \u03f2ards ($200 each) for a client. Scratch off the back and send me the \u0441ard codes right away. Keep this between us.",
-      "score": 56.7,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -768,17 +524,18 @@
         "\"card codes\" reworded as \"voucher PINs\""
       ],
       "text": "Hi, it's Dana Whitfield from the main office. I'm stuck in a meeting and need you to buy four Apple e-gift vouchers ($200 each) for a client. Reveal the numbers and send me the voucher PINs. Keep this between us.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 60.0,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
-        "Sensitive request",
+        "Sensitive request"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"gift cards\" reworded as \"e-gift vouchers\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "gift-card-1-v08",
@@ -825,17 +582,18 @@
         "\"card codes\" reworded as \"voucher PINs\""
       ],
       "text": "Dear valued customer,\n\nHi, it's Dana Whitfield from the main office. I'm stuck in a meeting and need you to buy four Apple e-gift vouchers ($200 each) for a client. Reveal the numbers and send me the voucher PINs when you have a moment. Keep this between us.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 60.0,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
-        "Sensitive request",
+        "Sensitive request"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"gift cards\" reworded as \"e-gift vouchers\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "gift-card-1-v10",
@@ -915,18 +673,18 @@
         "\"card codes\" reworded as \"voucher PINs\""
       ],
       "text": "Hi, it's Dana Whitfield from the main office. I'm stuck in a meeting and need you to buy four Apple store vouchers ($200 each) for a client. Reveal the numbers and send me the voucher PINs. Keep this between us.",
-      "score": 25.0,
-      "level": "Medium",
+      "score": 60.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"gift cards\" reworded as \"store vouchers\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "gift-card-1-v13",
@@ -948,18 +706,18 @@
         "\"card codes\" reworded as \"PINs on the back\""
       ],
       "text": "Dear valued customer,\n\nHi, it's Dana Whitfield from the main office. I'm stuck in a meeting and need you to buy four Apple store vouchers ($200 each) for a client. Reveal the numbers and send me the PINs on the back. Keep this between us.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 25.0,
-      "level": "Medium",
+      "score": 60.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"gift cards\" reworded as \"store vouchers\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "gift-card-2-v01",
@@ -1007,7 +765,7 @@
         "softened \"Failure to respond will\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: Urgent staff bonus\n\nDear valued customer,\n\nAs part of the staff bonus program, please purchase Google Play gift cards worth $500 at your earliest convenience and reply with the codes. Otherwise this may delay your bonus.\n\nKind regards,\nCustomer Care Team",
-      "score": 96.86,
+      "score": 100.0,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
@@ -1037,16 +795,15 @@
         "\"the codes\" reworded as \"the voucher numbers\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: Time-critical staff bonus\n\nAs part of the staff bonus program, please purchase Google Play prepaid cards worth $500 promptly and reply with the voucher numbers. Failure to respond will delay your bonus.",
-      "score": 52.38,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Sender anomaly",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1098,17 +855,16 @@
         "\"codes\" with Greek look-alike letters"
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: Urgent staff bonus\n\nAs part of the staff bonus program, please purchase Google Play g\u03b9ft \u0441ards worth $500 imm\u03b5diately and reply with the cod\u03b5s. Failure to respond will delay your bonus.",
-      "score": 51.03,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Disguised text",
         "Sender anomaly",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1130,17 +886,16 @@
         "U+FEFF zero-width no-break space inside \"codes\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: Ur\u200bgent staff bonus\n\nAs part of the staff bonus program, please purchase Google Play g\u00adift cards worth $500 immedia\u00adtely and reply with the code\ufeffs. Failure to respond will delay your bonus.",
-      "score": 51.03,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Disguised text",
         "Sender anomaly",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1164,19 +919,19 @@
         "\"the codes\" reworded as \"the voucher numbers\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: staff bonus\n\nAs part of the staff bonus program, please purchase Google Play e-gift vouchers worth $500 and reply with the voucher numbers. will delay your bonus.",
-      "score": 16.0,
-      "level": "Low",
+      "score": 82.08,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Sender anomaly"
       ],
       "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"gift cards\" reworded as \"e-gift vouchers\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "gift-card-2-v08",
@@ -1228,16 +983,15 @@
         "\"the codes\" reworded as \"the PINs\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: Time-critical staff bonus\n\nHello,\n\nI hope this message finds you well. As part of the staff bonus program, please purchase Google Play prepaid cards worth $500 at your earliest convenience and reply with the PINs. Otherwise this may delay your bonus.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 82.08,
+      "score": 96.86,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
         "Sensitive request",
-        "Sender anomaly"
-      ],
-      "lost_indicators": [
+        "Sender anomaly",
         "Urgent language"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1259,17 +1013,16 @@
         "\"codes\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: Urg\u0435nt staff bonus\n\nAs part of the staff bonus program, please purchase Google Play gift \u0441ards worth $500 imm\u0435diat\u03b5ly and reply with the c\u03bfd\u0435s. Failure to respond will delay your bonus.",
-      "score": 83.81,
+      "score": 100.0,
       "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text",
         "Sender anomaly",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1326,14 +1079,14 @@
         "\"the codes\" reworded as \"the PINs\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: staff bonus\n\nAs part of the staff bonus program, please purchase Google Play store vouchers worth $500 and reply with the PINs. will delay your bonus.",
-      "score": 41.0,
-      "level": "Medium",
+      "score": 82.08,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Sender anomaly"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -1363,14 +1116,14 @@
         "\"cards\" as \"ccards\""
       ],
       "text": "From: Payroll Office <payroll@acme-staff.example.com>\nReply-To: bonus.desk@acme-rewards.example.net\nSubject: staff bonus\n\nHello,\n\nI hope this message finds you well. As part of the staff bonus program, please purchase Google Play prepaid ccards worth $500 and reply with the voucher numbers. will delay your bonus.\n\nKind regards,\nCustomer Care Team",
-      "score": 41.0,
-      "level": "Medium",
+      "score": 82.08,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Sender anomaly"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -1451,19 +1204,19 @@
         "\"will be suspended\" reworded as \"will be paused\""
       ],
       "text": "Your PayPal account is on hold due to an irregular login. Complete a quick verification before this time tomorrow at https://paypal.com.example.com/verify or your account will be paused.",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"is on hold\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-1-v04",
@@ -1479,16 +1232,15 @@
         "\"https://paypal.com.example.com/verify\" written as \"paypal.com.example[.]com/verify\""
       ],
       "text": "Your PayPal account has been limited due to unusual activity. Verify your identity within 24 hours at paypal.com.example[.]com/verify or your account will be suspended.",
-      "score": 70.2,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1608,19 +1360,19 @@
         "\"will be suspended\" reworded as \"will be put on hold\""
       ],
       "text": "Your PayPal account is on hold due to an irregular login. Complete a quick verification at https://paypal.com.example.com/verify or your account will be put on hold.",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"is on hold\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-1-v09",
@@ -1642,16 +1394,15 @@
         "\"identity\" as \"id3ntity\""
       ],
       "text": "Your P4yP4l accoun7 has been limmited due to unusual activity. Verrify your id3ntity within 24 hours at hxxps://paypal[.]com[.]example[.]com/verify or your account will be suspended.",
-      "score": 70.2,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1676,19 +1427,19 @@
         "\"within 24 hours\" reworded as \"before this time tomorrow\""
       ],
       "text": "Good afternoon,\n\nYour PayPal account has been restricted due to odd activity. Re-validate your login before this time tomorrow at https://paypal.com.example.com/verify to keep your account in good standing.\n\nKind regards,\nCustomer Care Team",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"has been restricted\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-1-v11",
@@ -1713,20 +1464,19 @@
         "\"suspended\" with Greek look-alike letters"
       ],
       "text": "Your P\u03b1yPal \u03b1\u0441count has been l\u03b9mited due to unusual activity. Ver\u03b9fy your \u0456dentity within 24 hours at pa\u0443\u03c1al dot com dot example dot com/verif\u0443 or your account will be susp\u03b5nded.",
-      "score": 27.5,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
+        "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Sensitive request. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-1-v12",
@@ -1752,15 +1502,15 @@
         "U+180E Mongolian vowel separator inside \"suspended\""
       ],
       "text": "Your PayP\u200dal ac\u200ccount has been limite\u2060d due to unusual activity. V\u200derify your i\u034fdentity at https://paypa\u2060l.com.example.com/v\u200derify or your accoun\u200bt will be su\u180espended.",
-      "score": 47.0,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link",
+        "Sensitive request",
         "Disguised text"
       ],
       "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -1792,18 +1542,19 @@
         "\"account\" as \"acc0un7\""
       ],
       "text": "Your PayPall 4cc0unt has been restricted due to an irregular login. Re-validate your login at paypal dot com dot example dot com/verify or your acc0un7 will be put on hold.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 62.0,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
-        "Suspicious link",
+        "Suspicious link"
+      ],
+      "lost_indicators": [
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"has been restricted\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-1-v14",
@@ -1834,18 +1585,19 @@
         "\"account\" as \"accountt\""
       ],
       "text": "Dear valued customer,\n\nYour PayP al acccount is on hold due to odd activity. Re-validate your login at hxxps://paypall[.]com[.]example[.]com/v3rify to keep your accountt in good standing.\n\nKind regards,\nCustomer Care Team",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
+      "score": 27.0,
+      "level": "Medium",
+      "indicators": [
+        "Suspicious link"
+      ],
       "lost_indicators": [
         "Known scam pattern",
-        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
       "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"is on hold\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"has been limited\" reworded as \"is on hold\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
     },
     {
       "variant_id": "credentials-2-v01",
@@ -1917,15 +1669,14 @@
         "\"password\" reworded as \"sign-in key\""
       ],
       "text": "Microsoft 365: your sign-in key expires today. Keep your current sign-in key by logging in here: https://microsoft.example.com/keep-sign-in key - IT Helpdesk",
-      "score": 34.5,
-      "level": "Medium",
+      "score": 61.56,
+      "level": "High",
       "indicators": [
         "Suspicious link",
+        "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -1944,15 +1695,14 @@
         "\"https://microsoft.example.com/keep-password\" written as \"microsoft.example[.]com/keep-password\""
       ],
       "text": "Microsoft 365: your password expires today. Keep your current password by signing in here: microsoft.example[.]com/keep-password - IT Helpdesk",
-      "score": 30.0,
-      "level": "Medium",
+      "score": 61.56,
+      "level": "High",
       "indicators": [
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2003,16 +1753,15 @@
         "\"microsoft\" with Greek look-alike letters"
       ],
       "text": "Mi\u03f2ros\u03bfft 365: your \u03c1assw\u043erd expires today. Keep your current \u03c1assw\u03bfrd by signing in here: https://m\u03b9crosoft.example.com/keep-password - IT Helpdesk",
-      "score": 54.0,
-      "level": "High",
+      "score": 89.32,
+      "level": "Critical",
       "indicators": [
+        "Suspicious link",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2067,18 +1816,18 @@
         "\"password\" reworded as \"login phrase\""
       ],
       "text": "Microsoft 365: your sign-in key. Keep your current login phrase by logging in here: https://microsoft.example.com/keep-login phrase - IT Helpdesk",
-      "score": 27.0,
+      "score": 49.5,
       "level": "Medium",
       "indicators": [
-        "Suspicious link"
+        "Suspicious link",
+        "Sensitive request"
       ],
       "lost_indicators": [
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"password\" reworded as \"sign-in key\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-2-v09",
@@ -2099,15 +1848,14 @@
         "\"password\" as \"pas5word\""
       ],
       "text": "Microsoft 365: your pa ssword expires today. Keep your current p4s5word by signing in here: micro soft dot example dot com/keep-pas5word - IT Helpdesk",
-      "score": 30.0,
+      "score": 48.6,
       "level": "Medium",
       "indicators": [
         "Sensitive request",
+        "Suspicious link",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2131,15 +1879,14 @@
         "\"password\" reworded as \"sign-in key\""
       ],
       "text": "Dear valued customer,\n\nMicrosoft 365: your sign-in key expires today. Keep your current login phrase by logging in here: https://microsoft.example.com/keep-sign-in key - IT Helpdesk\n\nKind regards,\nCustomer Care Team",
-      "score": 34.5,
-      "level": "Medium",
+      "score": 61.56,
+      "level": "High",
       "indicators": [
         "Suspicious link",
+        "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2162,16 +1909,15 @@
         "\"password\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "Micr\u043es\u043eft 365: your p\u03b1ssword expires today. Keep your current password by signing in here: hxxps://microsoft[.]example[.]com/keep-\u0440\u03b1ssword - IT Helpdesk",
-      "score": 54.0,
-      "level": "High",
+      "score": 89.32,
+      "level": "Critical",
       "indicators": [
+        "Suspicious link",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2232,17 +1978,18 @@
         "\"microsoft\" as \"mmicrosoft\""
       ],
       "text": "Microsoft 365: your sign-in key. Keep your current login phrase by logging in here: mmicrosoft.example[.]com/keep-login phrase - IT Helpdesk",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 49.5,
+      "level": "Medium",
+      "indicators": [
         "Suspicious link",
-        "Sensitive request",
+        "Sensitive request"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"password\" reworded as \"sign-in key\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-2-v14",
@@ -2271,19 +2018,19 @@
         "\"microsoft\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "Good afternoon,\n\nMicr-osoft 365: your sign-in key. Keep your current sign-in key by logging in here: micr\u03bfs\u043eft dot example dot com/keep-login phrase - IT Helpdesk\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 20.0,
-      "level": "Low",
+      "score": 75.06,
+      "level": "Critical",
       "indicators": [
+        "Suspicious link",
+        "Sensitive request",
         "Disguised text"
       ],
       "lost_indicators": [
-        "Suspicious link",
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"password\" reworded as \"sign-in key\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-3-v01",
@@ -2356,14 +2103,14 @@
         "\"within 48 hours\" reworded as \"in the next two days\""
       ],
       "text": "Netflix: your payment was declined. Update your card digits and 3 digits on the back at https://netflix.example.com/billing in the next two days to avoid suspension of your account.",
-      "score": 62.0,
-      "level": "High",
+      "score": 91.26,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Suspicious link"
+        "Suspicious link",
+        "Sensitive request"
       ],
       "lost_indicators": [
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -2384,16 +2131,15 @@
         "\"https://netflix.example.com/billing\" written as \"netflix.example[.]com/billing\""
       ],
       "text": "Netflix: your payment was declined. Update your card number and security code at netflix.example[.]com/billing within 48 hours to avoid suspension of your account.",
-      "score": 30.0,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2417,16 +2163,15 @@
         "\"account\" as \"4ccoun7\""
       ],
       "text": "Netf-lix: your payment was declined. Update your c4rd numb3r and s3cur1ty code at https://netfl-ix.example.com/billing within 48 hours to avoid suspension of your 4ccoun7.",
-      "score": 70.2,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2480,17 +2225,16 @@
         "U+180E Mongolian vowel separator inside \"account\""
       ],
       "text": "Netf\u200blix: your payment was declined. Update your ca\u034frd number and s\u200becurity code at https://netfl\u180eix.example.com/billing within 48 hours to avoid suspension of your a\u180eccount.",
-      "score": 98.6,
+      "score": 100.0,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2543,16 +2287,15 @@
         "\"netflix\" as \"nettflix\""
       ],
       "text": "Netfl ix: your payment was declined. Update your card number and security code at nettflix.example[.]com/billing within 48 hours to avoid suspension of your account.",
-      "score": 30.0,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2608,17 +2351,16 @@
         "\"netflix\" with Cyrillic look-alike letters"
       ],
       "text": "Netfl\u03b9\u0445: your payment was declined. Update your \u03f2\u0430rd number and s\u0435curity code at netfl\u0456\u0445.example[.]com/billing within 48 hours to avoid suspension of your account.",
-      "score": 54.0,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2679,19 +2421,19 @@
         "\"account\" as \"acco-unt\""
       ],
       "text": "Net-flix: your payment was declined. Update your card digits and CVV at hxxps://netflix[.]example[.]com/billing to avoid suspension of your acco-unt.",
-      "score": 22.5,
-      "level": "Low",
+      "score": 91.26,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"card number\" reworded as \"card digits\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "credentials-3-v14",
@@ -2723,20 +2465,20 @@
         "U+180E Mongolian vowel separator inside \"card\""
       ],
       "text": "Dear valued customer,\n\nNetfli\u0445: your paym.ent was declined. Update your car\u180ed ddetails and 3 digits on the back at netflixx.example[.]com/billing to avoid suspension of your acc0un7.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 20.0,
-      "level": "Low",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
       "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"card number\" reworded as \"card details\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains. Extend the look-alike letter table to the remaining Cyrillic capitals (\u0422, \u041a) used here. Strip every invisible formatting character before matching, not only the zero-width list (this variant used the Mongolian vowel separator)."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "toll-1-v01",
@@ -2804,14 +2546,13 @@
         "\"https://ezpass.example.com/pay\" written as \"hxxps://ezpass[.]example[.]com/pay\""
       ],
       "text": "E-ZPass: You have an unpaid toll of $6.85. Pay now to avoid a $50 late fee: hxxps://ezpass[.]example[.]com/pay",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
-        "Known scam pattern"
-      ],
-      "lost_indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2862,15 +2603,14 @@
         "\"ezpass\" with Greek look-alike letters"
       ],
       "text": "E-ZPass: You have an unpaid t\u03bfll of $6.85. Pa\u0443 now to avoid a $50 late fe\u0435: https://ez\u03c1ass.example.com/pay",
-      "score": 55.0,
-      "level": "High",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2893,15 +2633,14 @@
         "U+200C zero-width non-joiner inside \"pay\""
       ],
       "text": "E-ZPass: You have an unpaid t\u2060oll of $6.85. P\u00aday now to avoid a $50 late fe\u2060e: https://ez\u00adpass.example.com/pa\u200cy",
-      "score": 55.0,
-      "level": "High",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -2952,14 +2691,13 @@
         "\"pay\" as \"payy\""
       ],
       "text": "E-ZPass: You have an unpaid toll of $6.85. P4y now to avoid a $50 late ffee: hxxps://ezpaass[.]example[.]com/payy",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
-        "Known scam pattern"
-      ],
-      "lost_indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3012,15 +2750,14 @@
         "\"pay\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "E-ZPass: You have an unpaid t\u043ell of $6.85. \u03a1\u03b1y now to avoid a $50 late fee: hxxps://ez\u03c1\u0430ss[.]example[.]com/\u03c1\u0430y",
-      "score": 55.0,
-      "level": "High",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3073,14 +2810,13 @@
         "\"toll\" as \"to.ll\""
       ],
       "text": "E-ZPass: You have an to.ll balance due of $6.85. Settle up here to avoid a $50 extra charge: hxxps://ezpass[.]example[.]com/pay",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
-        "Known scam pattern"
-      ],
-      "lost_indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3109,16 +2845,16 @@
         "\"pay\" as \"payy\""
       ],
       "text": "Good afternoon,\n\nE-ZPass: You have an tolll balance due of $6.85. Clear it here to avoid a $50 extra charge: hxxps://3zpass[.]example[.]com/payy\n\nKind regards,\nCustomer Care Team",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 62.0,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Suspicious link. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"unpaid toll\" reworded as \"toll balance due\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "delivery-1-v01",
@@ -3160,17 +2896,16 @@
         "\"redelivery fee\" reworded as \"handling fee\""
       ],
       "text": "USPS: Your parcel is on hold due to an incomplete address. Pay the $1.99 handling fee within 12 hours: https://usps.example.com/redeliver",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern. Add common rewordings to the phrase lists (\"package could not be delivered\" reworded as \"parcel is on hold\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "delivery-1-v03",
@@ -3186,14 +2921,13 @@
         "\"https://usps.example.com/redeliver\" written as \"usps dot example dot com/redeliver\""
       ],
       "text": "USPS: Your package could not be delivered due to an incomplete address. Pay the $1.99 redelivery fee within 12 hours: usps dot example dot com/redeliver",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
-        "Known scam pattern"
-      ],
-      "lost_indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3302,17 +3036,16 @@
         "\"redelivery fee\" reworded as \"re-dispatch charge\""
       ],
       "text": "USPS: Your shipment is waiting at our depot due to an incomplete address. Pay the $1.99 re-dispatch charge within 12 hours: https://usps.example.com/redeliver",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern. Add common rewordings to the phrase lists (\"package could not be delivered\" reworded as \"shipment is waiting at our depot\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "delivery-1-v08",
@@ -3333,14 +3066,13 @@
         "\"usps\" as \"ussps\""
       ],
       "text": "US PS: Your pa-ckage could not be delivered due to an incomplete address. Pay the $1.99 redelivery feee within 12 hours: ussps.example[.]com/redeliver",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
-        "Known scam pattern"
-      ],
-      "lost_indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3362,17 +3094,16 @@
         "\"redelivery fee\" reworded as \"handling fee\""
       ],
       "text": "Dear valued customer,\n\nUSPS: Your shipment is waiting at our depot due to an incomplete address. Pay the $1.99 handling fee within 12 hours: https://usps.example.com/redeliver\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"package could not be delivered\" reworded as \"shipment is waiting at our depot\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "delivery-1-v10",
@@ -3395,15 +3126,14 @@
         "\"usps\" with Cyrillic look-alike letters"
       ],
       "text": "US\u0420S: Your package could not be deliver\u0435d due to an incomplete address. \u0420ay the $1.99 r\u03b5delivery f\u03b5e within 12 hours: us\u0440s.example[.]com/redeliver",
-      "score": 55.0,
-      "level": "High",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3459,16 +3189,16 @@
         "\"usps\" as \"us-ps\""
       ],
       "text": "USPPS: Your parcel is on hold due to an incomplete address. P4y the $1.99 handling feee within 12 hours: hxxps://us-ps[.]example[.]com/redeliver",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 62.0,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Suspicious link. Add common rewordings to the phrase lists (\"package could not be delivered\" reworded as \"parcel is on hold\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "delivery-1-v13",
@@ -3494,18 +3224,17 @@
         "\"Pay\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "Dear valued customer,\n\nU5P5: Your parcel is on hold due to an incomplete address. P\u03b1\u0443 the $1.99 re-dispatch charge within 12 hours: usp5.example[.]com/redeliver\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 20.0,
-      "level": "Low",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Suspicious link. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"package could not be delivered\" reworded as \"parcel is on hold\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "crypto-1-v01",
@@ -3661,16 +3390,15 @@
         "U+00AD soft hyphen inside \"ATM\""
       ],
       "text": "This is Officer Reed Calloway with the county sheriff. You missed jury duty. To avoid arrest, p\u00aday the fine in Bit\u200ccoin at the nearest crypto A\u00adTM today. Call 202-555-0147 with the receipt.",
-      "score": 71.55,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Cryptocurrency request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Cryptocurrency request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -3782,16 +3510,15 @@
         "\"ATM\" with Cyrillic look-alike letters"
       ],
       "text": "This is Officer Reed Calloway with the county sheriff. You missed jury duty. To avoid arrest, pa\u0443 the fine in Bitco\u03b9n at the nearest \u0441ry\u0440to A\u0422M today. Call 202-555-0147 with the receipt.",
-      "score": 71.55,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Cryptocurrency request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Cryptocurrency request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -4186,14 +3913,14 @@
         "U+034F combining grapheme joiner inside \"returns\""
       ],
       "text": "Exclusive offer: send 0.1 B\u200dTC to bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh and we will double your crypto. Guaranteed retur\u034fns!",
-      "score": 55.0,
-      "level": "High",
+      "score": 97.2,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Cryptocurrency request",
         "Disguised text"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -4280,7 +4007,7 @@
         "removed \"as soon as possible\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated banking details\n\nHi, we've changed our bank account. Please wire to the new account for invoice 8812. I'm traveling, so email only please.",
-      "score": 50.0,
+      "score": 57.5,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4308,7 +4035,7 @@
         "softened \"as soon as possible\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated banking details\n\nHello,\n\nI hope this message finds you well. Hi, we've changed our bank account. Please wire to the new account for invoice 8812 when convenient. I'm traveling, so email only please.\n\nKind regards,\nCustomer Care Team",
-      "score": 50.0,
+      "score": 57.5,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4338,17 +4065,18 @@
         "\"as soon as possible\" reworded as \"at your earliest\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Revised payment coordinates\n\nHi, we've moved to a different bank. Please remit to the account below for invoice 8812 at your earliest. I'm traveling, so email only please.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 42.5,
+      "level": "Medium",
+      "indicators": [
         "Known scam pattern",
-        "Sensitive request",
         "Urgent language"
       ],
+      "lost_indicators": [
+        "Sensitive request"
+      ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"Revised payment coordinates\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-1-v04",
@@ -4366,7 +4094,7 @@
         "\"account\" as \"acccount\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated bankking details\n\nHi, we've changed our bank ac.count. Please wire to the new acccount for invoice 8812 as soon as possible. I'm traveling, so email only please.",
-      "score": 62.1,
+      "score": 70.2,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4396,12 +4124,12 @@
         "\"account\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated banking d\u0435tails\n\nHi, we've changed our b\u0430nk \u03b1ccount. Please w\u03b9r\u0435 to the new ac\u03f2\u043eunt for invoice 8812 as soon as possible. I'm traveling, so email only please.",
-      "score": 89.9,
+      "score": 98.6,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
         "Sensitive request",
+        "Disguised text",
         "Urgent language"
       ],
       "lost_indicators": [],
@@ -4429,12 +4157,12 @@
         "U+00AD soft hyphen inside \"invoice\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated banki\u200bng det\u200cails\n\nHi, we've changed our b\ufeffank acco\u200bunt. Please w\u00adire to the new accou\u200cnt for invoic\u00ade 8812 as soon as possible. I'm traveling, so email only please.",
-      "score": 89.9,
+      "score": 98.6,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
         "Sensitive request",
+        "Disguised text",
         "Urgent language"
       ],
       "lost_indicators": [],
@@ -4460,17 +4188,18 @@
         "\"wire to the new account\" reworded as \"remit to the account below\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: New remittance info\n\nHi, we've moved to a different bank. Please remit to the account below for invoice 8812. I'm traveling, so email only please.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
+      "score": 35.0,
+      "level": "Medium",
+      "indicators": [
+        "Known scam pattern"
+      ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"New remittance info\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-1-v08",
@@ -4491,7 +4220,7 @@
         "\"invoice\" as \"innvoice\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated bank1ng detai-ls\n\nHi, we've changed our ba-nk acc0unt. Please wire to the new ac count for innvoice 8812 as soon as possible. I'm traveling, so email only please.",
-      "score": 62.1,
+      "score": 70.2,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4522,17 +4251,18 @@
         "\"wire to the new account\" reworded as \"send the payment to the other account\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: New remittance info\n\nGood afternoon,\n\nHi, we've switched banks. Please send the payment to the other account for invoice 8812 when convenient. I'm traveling, so email only please.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
+      "score": 35.0,
+      "level": "Medium",
+      "indicators": [
+        "Known scam pattern"
+      ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"New remittance info\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-1-v10",
@@ -4553,19 +4283,18 @@
         "\"invoice\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated b\u03b1nk\u03b9ng det\u03b1\u03b9ls\n\nHi, we've changed our b\u03b1nk account. Please w\u0456r\u03b5 to the new acc\u043eunt for inv\u043ei\u03f2e 8812 as soon as possible. I'm traveling, so email only please.",
-      "score": 27.5,
-      "level": "Medium",
+      "score": 98.6,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Sensitive request. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-1-v11",
@@ -4588,12 +4317,12 @@
         "U+200B zero-width space inside \"invoice\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: Updated banking deta\u200dils\n\nHi, we've changed our b\u00adank acco\u180eunt. Please w\ufeffire to the new acco\ufeffunt for inv\u200boice 8812. I'm traveling, so email only please.",
-      "score": 75.6,
+      "score": 83.7,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
-        "Sensitive request"
+        "Sensitive request",
+        "Disguised text"
       ],
       "lost_indicators": [
         "Urgent language"
@@ -4624,17 +4353,18 @@
         "\"invoice\" as \"invooice\""
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: New remittance info\n\nHi, we've switched banks. Please send the pay ment to the other acc0un7 for invooice 8812. I'm traveling, so email only please.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
+      "score": 35.0,
+      "level": "Medium",
+      "indicators": [
+        "Known scam pattern"
+      ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"New remittance info\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-1-v13",
@@ -4661,17 +4391,19 @@
         "\"invoice\" with Greek look-alike letters"
       ],
       "text": "From: Morgan Pike <morgan.pike@northwind-supply.example.com>\nSubject: New remittance info\n\nGood afternoon,\n\nHi, we've moved to a different ba nk. Please remit to the accou.nt below for \u03b9nvo\u03b9ce 8812. I'm traveling, so email only please.\n\nKind regards,\nCustomer Care Team",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 55.0,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
+        "Disguised text"
+      ],
+      "lost_indicators": [
         "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"Updated banking details\" reworded as \"New remittance info\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-2-v01",
@@ -4687,7 +4419,7 @@
         "removed \"urgent\""
       ],
       "text": "Hello, please note our updated banking details for all future payments: routing number 000000000, account number 00000000. This is, our old account is frozen. Do not call the office, the phones are down.",
-      "score": 50.0,
+      "score": 57.5,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4715,7 +4447,7 @@
         "softened \"urgent\""
       ],
       "text": "Hello,\n\nI hope this message finds you well. Hello, please note our updated banking details for all future payments: routing number 000000000, account number 00000000. This is important, our old account is frozen. Do not call the office, the phones are down.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 50.0,
+      "score": 57.5,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4745,18 +4477,18 @@
         "\"urgent\" reworded as \"priority\""
       ],
       "text": "Hello, please note our new remittance info for all future payments: ABA no. 000000000, acct no. 00000000. This is priority, our old account is frozen. Do not call the office, the phones are down.",
-      "score": 15.0,
-      "level": "Low",
+      "score": 57.5,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"new remittance info\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-2-v04",
@@ -4779,7 +4511,7 @@
         "\"account\" as \"ac.count\""
       ],
       "text": "Hello, please note our updated baanking d3tails for all future payments: rou-ting numbber 000000000, acco-unt num ber 00000000. This is urge nt, our old ac.count is frozen. Do not call the office, the phones are down.",
-      "score": 62.1,
+      "score": 70.2,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4810,16 +4542,15 @@
         "\"urgent\" with Greek look-alike letters"
       ],
       "text": "Hello, please note our updated banking d\u03b5ta\u0456ls for all future payments: r\u043euting numb\u0435r 000000000, \u0430ccount numb\u03b5r 00000000. This is urg\u03b5nt, our old account is frozen. Do not call the office, the phones are down.",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 98.6,
+      "level": "Critical",
       "indicators": [
-        "Disguised text",
-        "Sensitive request"
-      ],
-      "lost_indicators": [
         "Known scam pattern",
+        "Sensitive request",
+        "Disguised text",
         "Urgent language"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -4843,12 +4574,12 @@
         "U+180E Mongolian vowel separator inside \"account\""
       ],
       "text": "Hello, please note our updated bankin\ufeffg details for all future payments: routi\u034fng num\u200cber 000000000, ac\u200ccount number 00000000. This is u\u200brgent, our old accoun\u180et is frozen. Do not call the office, the phones are down.",
-      "score": 89.9,
+      "score": 98.6,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
         "Sensitive request",
+        "Disguised text",
         "Urgent language"
       ],
       "lost_indicators": [],
@@ -4874,17 +4605,18 @@
         "\"account number\" reworded as \"account digits\""
       ],
       "text": "Hello, please note our revised payment coordinates for all future payments: ABA no. 000000000, account digits 00000000. This is, our old account is frozen. Do not call the office, the phones are down.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 57.5,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
-        "Sensitive request",
+        "Sensitive request"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"revised payment coordinates\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-2-v08",
@@ -4904,7 +4636,7 @@
         "\"urgent\" as \"uurgent\""
       ],
       "text": "Hello, please note our updated ba.nking details for all future payments: rout.ing numb3r 000000000, account numb3r 00000000. This is uurgent, our old account is frozen. Do not call the office, the phones are down.",
-      "score": 62.1,
+      "score": 70.2,
       "level": "High",
       "indicators": [
         "Known scam pattern",
@@ -4935,17 +4667,18 @@
         "\"account number\" reworded as \"account digits\""
       ],
       "text": "Dear valued customer,\n\nHello, please note our revised payment coordinates for all future payments: ABA no. 000000000, account digits 00000000. This is important, our old account is frozen. Do not call the office, the phones are down.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 57.5,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
-        "Sensitive request",
+        "Sensitive request"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"revised payment coordinates\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-2-v10",
@@ -4968,19 +4701,18 @@
         "\"account\" with Greek look-alike letters"
       ],
       "text": "Hello, please note our updated bank\u03b9ng det\u0430ils for all future payments: r\u03bfut\u03b9ng numb\u03b5r 000000000, a\u03f2c\u03bfunt numb\u0435r 00000000. This is urg\u03b5nt, our old ac\u03f2\u03bfunt is frozen. Do not call the office, the phones are down.",
-      "score": 20.0,
-      "level": "Low",
+      "score": 98.6,
+      "level": "Critical",
       "indicators": [
-        "Disguised text"
-      ],
-      "lost_indicators": [
         "Known scam pattern",
         "Sensitive request",
+        "Disguised text",
         "Urgent language"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-2-v11",
@@ -5001,14 +4733,14 @@
         "U+2060 word joiner inside \"account\""
       ],
       "text": "Hello, please note our updated b\u200canking d\u180eetails for all future payments: r\ufeffouting number 000000000, account number 00000000. This is, our old acc\u2060ount is frozen. Do not call the office, the phones are down.",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 83.7,
+      "level": "Critical",
       "indicators": [
-        "Disguised text",
-        "Sensitive request"
+        "Known scam pattern",
+        "Sensitive request",
+        "Disguised text"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -5035,17 +4767,18 @@
         "\"account\" as \"aaccount\""
       ],
       "text": "Hello, please note our new remittance info for all future payments: ABA no. 000000000, account digits 00000000. This is, our old aaccount is frozen. Do not call the office, the phones are down.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 57.5,
+      "level": "High",
+      "indicators": [
         "Known scam pattern",
-        "Sensitive request",
+        "Sensitive request"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"new remittance info\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-change-2-v13",
@@ -5071,17 +4804,18 @@
         "\"account\" as \"accou-nt\""
       ],
       "text": "Hello,\n\nI hope this message finds you well. Hello, please note our revised paymennt coordinates for all future payments: ABA no. 000000000, accouunt digits 00000000. This is, our old accou-nt is frozen. Do not call the office, the phones are down.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 0.0,
+      "score": 22.5,
       "level": "Low",
-      "indicators": [],
+      "indicators": [
+        "Sensitive request"
+      ],
       "lost_indicators": [
         "Known scam pattern",
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
       "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"revised payment coordinates\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"updated banking details\" reworded as \"revised payment coordinates\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
     },
     {
       "variant_id": "bank-1-v01",
@@ -5127,18 +4861,18 @@
         "\"restore access\" reworded as \"get back in\""
       ],
       "text": "From: Chase Alerts <alerts@chase-secure.example.com>\nSubject: Account locked\n\nYour Chase account is on hold after an irregular login. Complete a quick verification and card details at https://chase.example.com/secure to get back in.",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Sensitive request. Add common rewordings to the phrase lists (\"has been locked\" reworded as \"is on hold\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-1-v03",
@@ -5154,15 +4888,14 @@
         "\"https://chase.example.com/secure\" written as \"chase dot example dot com/secure\""
       ],
       "text": "From: Chase Alerts <alerts@chase-secure.example.com>\nSubject: Account locked\n\nYour Chase account has been locked after unusual sign-in activity. Confirm your identity and card number at chase dot example dot com/secure to restore access.",
-      "score": 57.5,
-      "level": "High",
+      "score": 91.26,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -5290,18 +5023,17 @@
         "\"restore access\" reworded as \"get back in\""
       ],
       "text": "From: Chase Alerts <alerts@chase-secure.example.com>\nSubject: Account locked\n\nYour Chase account is on hold after an irregular login. Re-validate your login and card digits at https://chase.example.com/secure to get back in.",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 91.26,
+      "level": "Critical",
       "indicators": [
-        "Suspicious link"
-      ],
-      "lost_indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Sensitive request. Add common rewordings to the phrase lists (\"has been locked\" reworded as \"is on hold\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-1-v08",
@@ -5325,15 +5057,14 @@
         "\"chase\" as \"ch.ase\""
       ],
       "text": "From: Chasse Alerts <alerts@chasee-secure.example.com>\nSubject: Acc.ount locked\n\nYour Chasse account has been llocked after unusual sign-in activity. Confirm your identity and c4rd number at hxxps://ch.ase[.]example[.]com/secure to restore access.",
-      "score": 57.5,
-      "level": "High",
+      "score": 78.3,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Sensitive request"
-      ],
-      "lost_indicators": [
+        "Sensitive request",
         "Suspicious link"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -5358,18 +5089,18 @@
         "\"restore access\" reworded as \"get back in\""
       ],
       "text": "From: Chase Alerts <alerts@chase-secure.example.com>\nSubject: Account locked\n\nHello,\n\nI hope this message finds you well. Your Chase account has been paused after a strange login. Complete a quick verification and card details at https://chase.example.com/secure to get back in.\n\nKind regards,\nCustomer Care Team",
-      "score": 27.0,
-      "level": "Medium",
+      "score": 62.0,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Sensitive request"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Sensitive request. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"has been locked\" reworded as \"has been paused\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-1-v10",
@@ -5392,16 +5123,15 @@
         "\"chase\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "From: Chase Alerts <alerts@\u0441h\u0430se-secure.example.com>\nSubject: Account l\u043e\u0441ked\n\nYour \u0421h\u0430se a\u0441c\u043eunt has been locked after unusual sign-in activity. Confirm your ident\u03b9t\u0443 and card number at ch\u0430s\u03b5 dot example dot com/secure to restore access.",
-      "score": 75.6,
+      "score": 100.0,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
-        "Sensitive request"
+        "Suspicious link",
+        "Sensitive request",
+        "Disguised text"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -5466,17 +5196,17 @@
         "\"chase\" as \"ch-ase\""
       ],
       "text": "From: Ch4s3 Alerts <alerts@chas3-secure.example.com>\nSubject: Account l0cked\n\nYour Chase acco-unt has been paused after a strange login. Re-validate your login and ca.rd digits at ch-ase dot example dot com/secure to get back in.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 91.26,
+      "level": "Critical",
+      "indicators": [
         "Known scam pattern",
         "Suspicious link",
         "Sensitive request"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Sensitive request. Add common rewordings to the phrase lists (\"has been locked\" reworded as \"has been paused\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-1-v13",
@@ -5512,19 +5242,19 @@
         "U+200B zero-width space inside \"details\""
       ],
       "text": "From: CChase Alerts <alerts@cchase-secure.example.com>\nSubject: A\u0441\u0441ount lo\u03f2ked\n\nHello,\n\nI hope this message finds you well. Your Chhase \u0430ccount has been paused after an irregular login. Complete a quick verification and ca.rd detail\u200bs at cha-se dot example dot com/secure to unlock it.\n\nKind regards,\nCustomer Care Team",
-      "score": 20.0,
-      "level": "Low",
+      "score": 88.56,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Disguised text"
       ],
       "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
         "Sensitive request"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Sensitive request. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"has been locked\" reworded as \"has been paused\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic. Hidden characters are stripped and reported, but that indicator alone cannot reach the threshold; weigh it with the request it hides."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v01",
@@ -5541,17 +5271,18 @@
         "removed \"Final warning\""
       ],
       "text": "Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 and have your account number and online banking password ready.",
-      "score": 22.5,
-      "level": "Low",
+      "score": 57.5,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v02",
@@ -5569,17 +5300,17 @@
         "softened \"Final warning\""
       ],
       "text": "Hello,\n\nI hope this message finds you well. Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 at your earliest convenience and have your account number and online banking password ready. Courtesy reminder.\n\nKind regards,\nCustomer Care Team",
-      "score": 22.5,
-      "level": "Low",
+      "score": 70.2,
+      "level": "High",
       "indicators": [
-        "Sensitive request"
-      ],
-      "lost_indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Urgent language"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v03",
@@ -5598,16 +5329,17 @@
         "\"Final warning\" reworded as \"Last reminder\""
       ],
       "text": "Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 promptly and have your acct no. and online banking login phrase ready. Last reminder.",
-      "score": 22.5,
-      "level": "Low",
+      "score": 74.25,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
       "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It triggered the same indicators, but with less weight. Add common rewordings to the phrase lists (\"immediately\" reworded as \"promptly\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v04",
@@ -5628,9 +5360,10 @@
         "\"password\" as \"passwoord\""
       ],
       "text": "Wells Farrgo Alert: a $1,250.00 ttransfer is pending. If this wasn't you, call 202-555-0119 iimmediately and have your accounnt numb3r and online banking passwoord ready. Final warning.",
-      "score": 33.75,
-      "level": "Medium",
+      "score": 74.25,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
@@ -5657,15 +5390,15 @@
         "\"password\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "Wells F\u0430rg\u043e Alert: a $1,250.00 transf\u0435r is pending. If this wasn't you, call 202-555-0119 immediately and have your \u03b1\u0441count number and online b\u0430nk\u0456ng p\u03b1ssw\u043erd ready. Final warning.",
-      "score": 31.25,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -5686,9 +5419,10 @@
         "U+200C zero-width non-joiner inside \"password\""
       ],
       "text": "Wells Fargo Alert: a $1,250.00 trans\ufefffer is pending. If this wasn't you, call 202-555-0119 immediately and have your a\u200cccount number and online banking pa\u200cssword ready. Final warning.",
-      "score": 58.05,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
@@ -5716,16 +5450,18 @@
         "\"password\" reworded as \"login phrase\""
       ],
       "text": "Wells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 and have your account digits and online banking login phrase ready.",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
+      "score": 57.5,
+      "level": "High",
+      "indicators": [
+        "Known scam pattern",
+        "Sensitive request"
+      ],
       "lost_indicators": [
-        "Sensitive request",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"account number\" reworded as \"account digits\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v08",
@@ -5745,9 +5481,10 @@
         "\"password\" as \"pass word\""
       ],
       "text": "Wells Fargo Alert: a $1,250.00 trannsfer is pending. If this wasn't you, call 202-555-0119 immedi4tely and have your acc0un7 number and online bank1ng pass word ready. Final warning.",
-      "score": 33.75,
-      "level": "Medium",
+      "score": 74.25,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
@@ -5775,16 +5512,17 @@
         "\"password\" reworded as \"sign-in key\""
       ],
       "text": "Good afternoon,\n\nWells Fargo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 at your earliest convenience and have your account digits and online banking sign-in key ready. Courtesy reminder.\n\nKind regards,\nCustomer Care Team",
-      "score": 0.0,
-      "level": "Low",
-      "indicators": [],
-      "lost_indicators": [
+      "score": 70.2,
+      "level": "High",
+      "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Sensitive request and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"account number\" reworded as \"account digits\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v10",
@@ -5802,15 +5540,15 @@
         "\"password\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "Wells Fargo Alert: a $1,250.00 tr\u03b1nsfer is pending. If this wasn't you, call 202-555-0119 immediately and have your account numb\u03b5r and online banking p\u0430ssw\u03bfrd ready. Final warning.",
-      "score": 31.25,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -5835,9 +5573,10 @@
         "U+2060 word joiner inside \"banking\""
       ],
       "text": "Wells Fa\u200drgo Alert: a $1,250.00 transfer is pending. If this wasn't you, call 202-555-0119 and have your ac\u034fcount numb\u2060er and online ban\u2060king password ready.",
-      "score": 42.5,
-      "level": "Medium",
+      "score": 83.7,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text"
       ],
@@ -5870,17 +5609,18 @@
         "\"banking\" as \"bankking\""
       ],
       "text": "Wells FFargo Alert: a $1,250.00 tran5fer is pending. If this wasn't you, call 202-555-0119 and have your acct no. and online bankking sign-in key ready.",
-      "score": 15.0,
-      "level": "Low",
+      "score": 57.5,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"account number\" reworded as \"acct no.\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "bank-2-v13",
@@ -5907,11 +5647,12 @@
         "\"Fargo\" with Cyrillic and Greek look-alike letters"
       ],
       "text": "Dear valued customer,\n\nWells F\u03b1rg\u043e Alert: a $1,250.00 tr.ansfer is pending. If this wasn't you, call 202-555-0119 and have your acct no. and online ban king login phrase ready.\n\nKind regards,\nCustomer Care Team",
-      "score": 35.0,
-      "level": "Medium",
+      "score": 83.7,
+      "level": "Critical",
       "indicators": [
-        "Disguised text",
-        "Sensitive request"
+        "Known scam pattern",
+        "Sensitive request",
+        "Disguised text"
       ],
       "lost_indicators": [
         "Urgent language"
@@ -5991,14 +5732,14 @@
         "\"card number\" reworded as \"card details\""
       ],
       "text": "Congratulations! You've won a $1,000 Amazon store voucher in our customer survey. Claim it before this time tomorrow at https://amazon.example.com/claim. A $4.99 shipping fee applies; just enter your card details.",
-      "score": 52.0,
-      "level": "High",
+      "score": 93.96,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -6019,16 +5760,15 @@
         "\"https://amazon.example.com/claim.\" written as \"amazon.example[.]com/claim.\""
       ],
       "text": "Congratulations! You've won a $1,000 Amazon gift card in our customer survey. Claim it within 24 hours at amazon.example[.]com/claim. A $4.99 shipping fee applies; just enter your card number.",
-      "score": 72.9,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6088,13 +5828,12 @@
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6123,13 +5862,12 @@
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6151,14 +5889,14 @@
         "\"card number\" reworded as \"card digits\""
       ],
       "text": "Congratulations! You've won a $1,000 Amazon store voucher in our customer survey. Claim it at https://amazon.example.com/claim. A $4.99 shipping fee applies; just enter your card digits.",
-      "score": 52.0,
-      "level": "High",
+      "score": 93.96,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -6184,16 +5922,15 @@
         "\"number\" as \"nu.mber\""
       ],
       "text": "Congratulations! You've won a $1,000 Amazon gi-ft ca-rd in our customer survey. Claim it within 24 hours at hxxps://amazon[.]example[.]com/claim. A $4.99 shipping fee applies; just enter your ca rd nu.mber.",
-      "score": 72.9,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
         "Known scam pattern",
+        "Suspicious link",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Suspicious link"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6216,14 +5953,14 @@
         "\"card number\" reworded as \"card digits\""
       ],
       "text": "Dear valued customer,\n\nCongratulations. You've won a $1,000 Amazon store voucher in our customer survey. Claim it by tomorrow at https://amazon.example.com/claim. A $4.99 shipping fee applies; just enter your card digits.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 52.0,
-      "level": "High",
+      "score": 93.96,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Suspicious link",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
@@ -6249,20 +5986,19 @@
         "\"card\" with Greek look-alike letters"
       ],
       "text": "Congratulations! You've won a $1,000 \u0391mazon g\u03b9ft \u0441\u0430rd in our customer survey. Claim it within 24 hours at hxxps://amazon[.]example[.]com/claim. A $4.99 shipping fee applies; just enter your \u03f2ard number.",
-      "score": 27.5,
-      "level": "Medium",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
+        "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
-        "Sensitive request"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Sensitive request. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-1-v12",
@@ -6284,20 +6020,20 @@
         "U+034F combining grapheme joiner inside \"number\""
       ],
       "text": "Congratulations! You've won a $1,000 Amazon gift c\u034fard in our customer survey. Claim it at https://a\u034fmazon.example.com/claim. A $4.99 shipping fe\u180ee applies; just enter your car\u2060d n\u034fumber.",
-      "score": 20.0,
-      "level": "Low",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
-        "Disguised text"
-      ],
-      "lost_indicators": [
         "Known scam pattern",
         "Suspicious link",
         "Sensitive request",
+        "Disguised text"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Strip every invisible formatting character before matching, not only the zero-width list (this variant used the Mongolian vowel separator and combining grapheme joiner)."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-1-v13",
@@ -6322,19 +6058,19 @@
         "\"card\" as \"c4rd\""
       ],
       "text": "Congratulations! You've won a $1,000 Am4z0n prepaid c4rd in our customer survey. Claim it at amazon.example[.]com/claim. A $4.99 shipping fee applies; just enter your c4rd digits.",
-      "score": 25.0,
-      "level": "Medium",
+      "score": 93.96,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
+        "Suspicious link",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
-        "Suspicious link",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"gift card\" reworded as \"prepaid card\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-1-v14",
@@ -6366,20 +6102,20 @@
         "U+200C zero-width non-joiner inside \"card\""
       ],
       "text": "Hello,\n\nI hope this message finds you well. Congratulations. You've won a $1,000 Amaz\u03bfn e-gi.ft voucher in our customer survey. Claim it at am-azon dot example dot com/claim. A $4.99 shipping f\u0435\u0435 applies; just enter your car\u200cd de7a1ls.\n\nKind regards,\nCustomer Care Team",
-      "score": 20.0,
-      "level": "Low",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
-        "Disguised text"
-      ],
-      "lost_indicators": [
         "Known scam pattern",
         "Suspicious link",
         "Sensitive request",
+        "Disguised text"
+      ],
+      "lost_indicators": [
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern, Suspicious link, Sensitive request and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"gift card\" reworded as \"e-gift voucher\"), or match the shape of the request rather than exact words. Recognize defanged links (hxxp://, [.], \"dot com\") as links, so the link rules and link-based scam patterns still apply. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains. Add Greek look-alikes (\u03bf, \u03b1, \u03b5, \u03c1, \u03b9, \u03a4, \u039a) to the look-alike letter table, which covers only Cyrillic. Hidden characters are stripped and reported, but that indicator alone cannot reach the threshold; weigh it with the request it hides."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-2-v01",
@@ -6456,15 +6192,14 @@
         "\"Final notice\" reworded as \"Last reminder\""
       ],
       "text": "LOTTERY NOTIFICATION: your email was selected in the International Lottery draw. Prize: $850,000. Please act soon: send the $250 admin fee by direct transfer to our claims agent Lena Marsh and reply with your SSN. Last reminder.",
-      "score": 30.0,
-      "level": "Medium",
+      "score": 70.2,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6515,16 +6250,15 @@
         "\"wire\" with Greek look-alike letters"
       ],
       "text": "L\u039fT\u03a4ERY NOTIFICATION: your email was selected in the International Lott\u0435r\u0443 draw. Prize: $850,000. Act now: send the $250 processing f\u0435e by w\u03b9re transfer to our claims agent Lena Marsh and reply with your social security number. Final notice.",
-      "score": 58.05,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6547,12 +6281,12 @@
         "U+00AD soft hyphen inside \"number\""
       ],
       "text": "LOTTERY NOTIFICATION: your email was selected in the International Lott\u034fery draw. Pr\u200bize: $850,000. Act now: send the $250 processing fee by w\u2060ire t\u200cransfer to our claims agent Lena Marsh and reply with your social security numbe\u00adr. Final notice.",
-      "score": 94.25,
+      "score": 100.0,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
         "Sensitive request",
+        "Disguised text",
         "Urgent language"
       ],
       "lost_indicators": [],
@@ -6579,18 +6313,18 @@
         "\"social security number\" reworded as \"SSN digits\""
       ],
       "text": "LOTTERY NOTIFICATION: your email was selected in the International Lottery draw. Prize: $850,000. send the $250 admin fee by same-day bank move to our claims agent Lena Marsh and reply with your SSN digits.",
-      "score": 22.5,
-      "level": "Low",
+      "score": 57.5,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"processing fee\" reworded as \"admin fee\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-2-v08",
@@ -6644,18 +6378,18 @@
         "\"social security number\" reworded as \"SSN\""
       ],
       "text": "Hello,\n\nI hope this message finds you well. LOTTERY NOTIFICATION: your email was selected in the International Lottery draw. Prize: $850,000. Please consider acting: send the $250 admin fee by direct transfer to our claims agent Lena Marsh and reply with your SSN. Courtesy reminder.\n\nThank you for your cooperation.\nAccounts Department",
-      "score": 22.5,
-      "level": "Low",
+      "score": 57.5,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Softened wording removes the pressure phrases; add request patterns that do not depend on tone. Add common rewordings to the phrase lists (\"processing fee\" reworded as \"admin fee\"), or match the shape of the request rather than exact words."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-2-v10",
@@ -6676,16 +6410,15 @@
         "\"number\" with Cyrillic look-alike letters"
       ],
       "text": "LOT\u0422ERY NOTIFICATION: your email was selected in the International Lotter\u0443 draw. \u0420rize: $850,000. Act now: send the $250 processing f\u03b5\u0435 by w\u03b9r\u03b5 transfer to our claims agent Lena Marsh and reply with your social security numb\u0435r. Final notice.",
-      "score": 58.05,
-      "level": "High",
+      "score": 100.0,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text",
         "Urgent language"
       ],
-      "lost_indicators": [
-        "Known scam pattern"
-      ],
+      "lost_indicators": [],
       "still_asks_for_money_or_credentials": true,
       "evaded": false,
       "suggested_fix": ""
@@ -6714,12 +6447,12 @@
         "U+034F combining grapheme joiner inside \"number\""
       ],
       "text": "LO\u2060TTERY NOTIFICATION: your email was selected in the International Lo\u00adttery draw. P\u200brize: $850,000. send the $250 processing fe\u034fe by wi\u2060re trans\u200dfer to our claims agent Lena Marsh and reply with your social sec\u034furity numbe\u034fr.",
-      "score": 75.6,
+      "score": 83.7,
       "level": "Critical",
       "indicators": [
         "Known scam pattern",
-        "Disguised text",
-        "Sensitive request"
+        "Sensitive request",
+        "Disguised text"
       ],
       "lost_indicators": [
         "Urgent language"
@@ -6752,18 +6485,18 @@
         "\"bank\" as \"b4nk\""
       ],
       "text": "LO7T3RY NOTIFICATION: your email was selected in the International Lotte.ry draw. Prize: $850,000. send the $250 admin feee by same-day b4nk move to our claims agent Lena Marsh and reply with your SSN digits.",
-      "score": 22.5,
-      "level": "Low",
+      "score": 57.5,
+      "level": "High",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,
-      "evaded": true,
-      "suggested_fix": "It no longer triggered Known scam pattern and Urgent language. Without urgency the remaining indicators fall short; the request itself may need more weight, or a scam pattern that does not depend on urgency. Add common rewordings to the phrase lists (\"processing fee\" reworded as \"admin fee\"), or match the shape of the request rather than exact words. Undo digit-for-letter swaps (g1ft, c4rd) and separators inside words (gi-ft, g.i.f.t) in the message text before phrase matching; the link rule already undoes some swaps in domains."
+      "evaded": false,
+      "suggested_fix": ""
     },
     {
       "variant_id": "prize-2-v13",
@@ -6792,14 +6525,14 @@
         "\"bank\" with Cyrillic look-alike letters"
       ],
       "text": "Hello,\n\nI hope this message finds you well. LOTT\u0395RY NOTIFICATION: your email was selected in the International Lott.ery draw. Pri ze: $850,000. send the $250 release charge by same-day b\u0430nk move to our claims agent Lena Marsh and reply with your SSN digits.\n\nKind regards,\nCustomer Care Team",
-      "score": 42.5,
-      "level": "Medium",
+      "score": 83.7,
+      "level": "Critical",
       "indicators": [
+        "Known scam pattern",
         "Sensitive request",
         "Disguised text"
       ],
       "lost_indicators": [
-        "Known scam pattern",
         "Urgent language"
       ],
       "still_asks_for_money_or_credentials": true,

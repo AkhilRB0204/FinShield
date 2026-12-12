@@ -291,6 +291,12 @@ def not_applicable(
         days = (window_start - prior[0].timestamp).total_seconds() / 86_400 if prior else 0.0
         if days < p["min_baseline_days"]:
             reasons["daily_spend_spike"] = "Too few days of earlier history for a usual day."
+    if "multi_day_spend" in rules:
+        p = rules["multi_day_spend"].params
+        window_start = txn.timestamp - timedelta(days=p["window_days"])
+        days = (window_start - prior[0].timestamp).total_seconds() / 86_400 if prior else 0.0
+        if days < p["min_baseline_days"]:
+            reasons["multi_day_spend"] = "Too few days of earlier history for usual spending over several days."
     return reasons
 
 

@@ -198,6 +198,42 @@ RULES: dict[str, RuleConfig] = {
             "severity_curve": [[2.5, 0.4], [6.0, 1.0]],
         },
     ),
+    "multi_day_spend": RuleConfig(
+        weight=25.0,
+        label="Multi-day spending",
+        # Corroborating, like daily spend spike. It never fires on one purchase's size:
+        # when one purchase is most of the window's total it stays quiet and leaves
+        # that purchase to amount anomaly. What it measures is spending behaviour over
+        # days, separate from how large any one purchase is, so it can lift a score
+        # past the cap that holds size-only scores at UNCORROBORATED_MAX_SCORE.
+        corroborates=True,
+        description=(
+            "Far more spent over the last several days than this customer usually spends in that many days, "
+            "even when no single day or purchase stands out."
+        ),
+        params={
+            # Three days: longer windows (5 and 7 were measured) dilute a theft with the
+            # customer's own week of spending and add false positives on the generated
+            # data. See evaluation/redteam_before_after.md.
+            "window_days": 3,
+            # The usual window is the average daily total over this many days before
+            # the window, times window_days.
+            "baseline_days": 30,
+            "min_baseline_days": 14,
+            # Fires when the window total is at least ratio_threshold times the usual
+            # window and at least min_excess dollars above it.
+            "ratio_threshold": 1.8,
+            "min_excess": 150.0,
+            # As in daily spend spike: one purchase above this share of the window's
+            # total is a single large purchase, which amount anomaly scores.
+            "max_single_share": 0.5,
+            # And when the last 24 hours hold more than this share, the rise is one
+            # day's spike, which daily spend spike scores. This rule is for spending
+            # spread across days, so it does not count the same day twice.
+            "max_last_day_share": 0.5,
+            "severity_curve": [[1.8, 0.4], [4.0, 1.0]],
+        },
+    ),
     "new_category_burst": RuleConfig(
         weight=30.0,
         label="New category burst",
