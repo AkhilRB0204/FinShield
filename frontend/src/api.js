@@ -263,3 +263,34 @@ export function askQuestion(question, { signal } = {}) {
     auth: true,
   });
 }
+
+// --- Cases ----------------------------------------------------------------------
+
+/** Cases, most recent activity first. `status` is an enum value, such as "open". */
+export function listCases({ status, signal } = {}) {
+  return request("/cases", { query: { status }, signal });
+}
+
+/** One case: its timeline, the customer's normal profile, reviews and summary. */
+export function getCase(caseId, { signal } = {}) {
+  return request(`/cases/${encodeURIComponent(caseId)}`, { signal });
+}
+
+/**
+ * Draft, edit or approve the case summary. `{}` drafts one; `{ text }` saves an
+ * analyst's edit; `approve: true` approves the result. Never sent anywhere.
+ */
+export function saveCaseSummary(caseId, { text, approve = false } = {}, { signal } = {}) {
+  const body = text === undefined ? { approve } : { text, approve };
+  return request(`/cases/${encodeURIComponent(caseId)}/summary`, { method: "POST", body, signal, auth: true });
+}
+
+/** Close a case. `decision` is "closed_fraud" or "closed_legitimate". */
+export function closeCase(caseId, { decision, note = "" }, { signal } = {}) {
+  return request(`/cases/${encodeURIComponent(caseId)}/close`, {
+    method: "POST",
+    body: { decision, note },
+    signal,
+    auth: true,
+  });
+}

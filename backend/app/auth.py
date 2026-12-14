@@ -48,6 +48,8 @@ PROTECTED: tuple[tuple[str, "re.Pattern[str]"], ...] = (
     ("POST", re.compile(r"/analyze-message")),
     ("POST", re.compile(r"/ask")),
     ("POST", re.compile(r"/transactions/[^/]+/review")),
+    ("POST", re.compile(r"/cases/[^/]+/summary")),
+    ("POST", re.compile(r"/cases/[^/]+/close")),
 )
 
 
