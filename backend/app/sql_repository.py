@@ -36,6 +36,9 @@ from .detection import assess_all
 from .generator import generate_dataset
 from .registry_version import UNRELEASED, RegistryVersion, current_version, label_for
 from .models import (
+    Case,
+    CaseStatus,
+    CaseSummary,
     AuditFlag,
     AuditRecord,
     Category,
@@ -139,7 +142,27 @@ CREATE TRIGGER registry_versions_no_update BEFORE UPDATE ON registry_versions
 BEGIN SELECT RAISE(ABORT, 'registry versions are append-only'); END;
 CREATE TRIGGER registry_versions_no_delete BEFORE DELETE ON registry_versions
 BEGIN SELECT RAISE(ABORT, 'registry versions are append-only'); END;
+""" + "\n"
+
+# Investigation cases. Added after the first stores were written, so it is
+# created when missing (``open``) rather than required: an older store gains it.
+_CASES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS cases (
+    case_id           TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL REFERENCES customers (user_id),
+    transaction_ids   TEXT NOT NULL,  -- JSON list, oldest first
+    first_activity_at TEXT NOT NULL,  -- ISO 8601, naive UTC
+    last_activity_at  TEXT NOT NULL,
+    window_hours      REAL NOT NULL,
+    status            TEXT NOT NULL
+        CHECK (status IN ('open', 'under_review', 'closed_fraud', 'closed_legitimate')),
+    summary           TEXT,           -- JSON CaseSummary, or NULL
+    closed_at         TEXT,
+    close_note        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cases_by_activity ON cases (last_activity_at, case_id);
 """
+_SCHEMA += _CASES_SCHEMA
 
 _TRANSACTION_COLUMNS = (
     "t.transaction_id, t.user_id, t.amount, t.merchant, t.category, t.timestamp, "
@@ -309,6 +332,8 @@ class SqliteRepository:
             )
             if not first:
                 raise StoreError(f"{path} holds no recorded decisions. Move the file aside to build a new store.")
+            with self._lock:
+                self._db.executescript(_CASES_SCHEMA)
         except BaseException:
             self._db.close()
             raise
@@ -472,6 +497,42 @@ class SqliteRepository:
         rows = self._rows(f"SELECT {_REVIEW_COLUMNS} FROM reviews ORDER BY reviewed_at DESC, transaction_id DESC")
         return [_review(r) for r in rows]
 
+    # --- Cases ---------------------------------------------------------------
+
+    def add_case(self, case: Case) -> Case:
+        try:
+            with self._lock, self._db:
+                self._db.execute(
+                    f"INSERT INTO cases ({_CASE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT (case_id) DO NOTHING",
+                    _case_row(case),
+                )
+        except sqlite3.IntegrityError:
+            raise KeyError(case.user_id) from None
+        stored = self.get_case(case.case_id)
+        assert stored is not None
+        return stored
+
+    def save_case(self, case: Case) -> Case:
+        row = _case_row(case)
+        with self._lock, self._db:
+            cursor = self._db.execute(
+                "UPDATE cases SET user_id = ?, transaction_ids = ?, first_activity_at = ?, last_activity_at = ?, "
+                "window_hours = ?, status = ?, summary = ?, closed_at = ?, close_note = ? WHERE case_id = ?",
+                (*row[1:], row[0]),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError(case.case_id)
+        return case.model_copy(deep=True)
+
+    def get_case(self, case_id: str) -> Optional[Case]:
+        rows = self._rows(f"SELECT {_CASE_COLUMNS} FROM cases WHERE case_id = ?", (case_id,))
+        return _case(rows[0]) if rows else None
+
+    def list_cases(self) -> list[Case]:
+        rows = self._rows(f"SELECT {_CASE_COLUMNS} FROM cases ORDER BY last_activity_at DESC, case_id DESC")
+        return [_case(r) for r in rows]
+
     # --- Audit trail (append-only) --------------------------------------------
 
     def now(self) -> datetime:
@@ -545,6 +606,45 @@ def _audit(row: tuple) -> AuditRecord:
 
 
 _REVIEW_COLUMNS = "transaction_id, decision, note, reviewed_at"
+
+_CASE_COLUMNS = (
+    "case_id, user_id, transaction_ids, first_activity_at, last_activity_at, "
+    "window_hours, status, summary, closed_at, close_note"
+)
+
+
+def _iso(value: Optional[datetime]) -> Optional[str]:
+    return value.isoformat(timespec="microseconds") if value is not None else None
+
+
+def _case_row(case: Case) -> tuple:
+    return (
+        case.case_id,
+        case.user_id,
+        json.dumps(list(case.transaction_ids)),
+        _iso(case.first_activity_at),
+        _iso(case.last_activity_at),
+        case.window_hours,
+        case.status.value,
+        case.summary.model_dump_json() if case.summary is not None else None,
+        _iso(case.closed_at),
+        case.close_note,
+    )
+
+
+def _case(row: tuple) -> Case:
+    return Case(
+        case_id=row[0],
+        user_id=row[1],
+        transaction_ids=tuple(json.loads(row[2])),
+        first_activity_at=datetime.fromisoformat(row[3]),
+        last_activity_at=datetime.fromisoformat(row[4]),
+        window_hours=row[5],
+        status=CaseStatus(row[6]),
+        summary=CaseSummary.model_validate_json(row[7]) if row[7] is not None else None,
+        closed_at=datetime.fromisoformat(row[8]) if row[8] is not None else None,
+        close_note=row[9],
+    )
 
 
 def _review(row: tuple) -> Review:

@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router";
 
 import { listTransactions } from "../api.js";
 import Band from "../components/Band.jsx";
+import CaseDetail from "../components/CaseDetail.jsx";
+import CaseList from "../components/CaseList.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import ReviewStats from "../components/ReviewStats.jsx";
 import Skeleton from "../components/Skeleton.jsx";
@@ -41,7 +43,26 @@ function useFilters() {
   return [filters, update];
 }
 
+const CASE_ID = /^case-\d{1,12}$/;
+
+/** A case opens inside this page (`?case=case-003709`): the app adds no routes. */
 export default function Transactions() {
+  const [params] = useSearchParams();
+  const caseId = params.get("case");
+  if (caseId !== null) {
+    return CASE_ID.test(caseId) ? (
+      <CaseDetail caseId={caseId} />
+    ) : (
+      <Band>
+        <h1>Case not found</h1>
+        <Link to="/transactions">Back to transactions</Link>
+      </Band>
+    );
+  }
+  return <TransactionList />;
+}
+
+function TransactionList() {
   const [{ flaggedOnly, limit }, setFilters] = useFilters();
   const result = useApi(
     (signal) => listTransactions({ flaggedOnly, limit, signal }),
@@ -85,6 +106,12 @@ export default function Transactions() {
 
       <Band>
         <ReviewStats />
+      </Band>
+
+      <Band aria-labelledby="cases-heading">
+        <h2 id="cases-heading">Cases</h2>
+        <p className="table-count">Each customer's related flagged activity, grouped for review.</p>
+        <CaseList />
       </Band>
 
       <Band aria-label="Transaction list">

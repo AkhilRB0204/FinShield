@@ -18,7 +18,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, runtime
 from .audit import audit_record, utc_now
 from .detection import assess_all
 from .generator import generate_dataset
-from .models import AuditRecord, Review, RiskAssessment, Transaction, UserProfile
+from .models import AuditRecord, Case, Review, RiskAssessment, Transaction, UserProfile
 from .registry_version import RegistryVersion, current_version
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
 
@@ -67,6 +67,24 @@ class TransactionRepository(Protocol):
         """Every current review, most recently reviewed first; ties by transaction id."""
         ...
 
+    # Investigation cases (see ``cases``). Like reviews, they never alter a
+    # transaction or its assessment.
+
+    def add_case(self, case: Case) -> Case:
+        """Store ``case`` unless one with its id is already stored, and return the
+        stored one: building cases twice never resets an analyst's work."""
+        ...
+
+    def save_case(self, case: Case) -> Case:
+        """Replace the stored case with ``case``. Raises ``KeyError`` when there is none."""
+        ...
+
+    def get_case(self, case_id: str) -> Optional[Case]: ...
+
+    def list_cases(self) -> list[Case]:
+        """Every case, most recent activity first; ties by case id."""
+        ...
+
 
     # The audit trail. Append-only: there is deliberately no method to change or
     # remove a record or a registry version.
@@ -98,6 +116,10 @@ class TransactionRepository(Protocol):
 
 def newest_reviews_first(reviews: Iterable[Review]) -> list[Review]:
     return sorted(reviews, key=lambda r: (r.reviewed_at, r.transaction_id), reverse=True)
+
+
+def newest_cases_first(cases: Iterable[Case]) -> list[Case]:
+    return sorted(cases, key=lambda c: (c.last_activity_at, c.case_id), reverse=True)
 
 
 class InMemoryRepository:
@@ -132,6 +154,8 @@ class InMemoryRepository:
         }
         self._reviews: dict[str, Review] = {}
         self._reviews_lock = threading.Lock()
+        self._cases: dict[str, Case] = {}
+        self._cases_lock = threading.Lock()
 
         # The audit trail: one record per transaction as scored, in time order.
         self._audit_lock = threading.Lock()
@@ -208,6 +232,30 @@ class InMemoryRepository:
         with self._reviews_lock:
             reviews = [r.model_copy() for r in self._reviews.values()]
         return newest_reviews_first(reviews)
+
+    def add_case(self, case: Case) -> Case:
+        if case.user_id not in self._profile_by_id:
+            raise KeyError(case.user_id)
+        with self._cases_lock:
+            stored = self._cases.setdefault(case.case_id, case.model_copy(deep=True))
+            return stored.model_copy(deep=True)
+
+    def save_case(self, case: Case) -> Case:
+        with self._cases_lock:
+            if case.case_id not in self._cases:
+                raise KeyError(case.case_id)
+            self._cases[case.case_id] = case.model_copy(deep=True)
+        return case.model_copy(deep=True)
+
+    def get_case(self, case_id: str) -> Optional[Case]:
+        with self._cases_lock:
+            case = self._cases.get(case_id)
+        return case.model_copy(deep=True) if case is not None else None
+
+    def list_cases(self) -> list[Case]:
+        with self._cases_lock:
+            cases = [c.model_copy(deep=True) for c in self._cases.values()]
+        return newest_cases_first(cases)
 
     # Records are frozen models with frozen flags, so handing out the stored
     # objects is safe: nobody can change one.

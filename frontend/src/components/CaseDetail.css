@@ -1,0 +1,82 @@
+/* Case investigation. Quiet by design: the only warm color is the 3px row mark
+   on the case's own transactions, which says how risky each one is. */
+
+.case-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+
+.case-facts dt {
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.case-facts dd {
+  margin: 0;
+}
+
+/* The summary is language: serif, capped at the prose measure. */
+.case-summary {
+  max-width: var(--measure);
+  font-family: var(--font-serif);
+  font-size: var(--text-prose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.case-note {
+  max-width: var(--measure);
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.case-summary-form,
+.case-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--measure);
+}
+
+.case-decision {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-3);
+}
+
+.case-summary-text {
+  width: 100%;
+  max-width: var(--measure);
+  font: inherit;
+}
+
+.case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.case-row td:first-child,
+.case-row-indicators td:first-child {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--row-mark, transparent);
+}
+
+.case-row-in td {
+  font-weight: 600;
+}
+
+.case-row-indicators ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  max-width: var(--measure);
+  font-size: var(--text-sm);
+}
+
+.case-ref {
+  font-weight: 600;
+}

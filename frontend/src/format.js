@@ -115,3 +115,34 @@ const EXPLANATION_SOURCES = {
 export function explanationSourceNote(source) {
   return EXPLANATION_SOURCES[source] ?? EXPLANATION_SOURCES.model_unavailable;
 }
+
+// The analyst's decision, worded as such: FinShield itself renders no verdicts.
+const CASE_STATUSES = {
+  open: "Open",
+  under_review: "Under review",
+  closed_fraud: "Closed: risk confirmed by analyst",
+  closed_legitimate: "Closed: legitimate",
+};
+
+/** Fixed lookup: a case `status` arrives as an enum value and is never shown raw. */
+export function caseStatusLabel(status) {
+  return CASE_STATUSES[status] ?? "Unknown";
+}
+
+/** "case-003709" → "Case 003709". Case ids are identifiers and never shown as-is. */
+export function caseLabel(caseId) {
+  const match = /^case-(\w+)$/.exec(caseId);
+  return match ? `Case ${match[1]}` : "Case";
+}
+
+const SUMMARY_SOURCES = {
+  model:
+    "Drafted by a language model from this case's transactions and indicators. Every sentence cites what it relies on.",
+  analyst: "Written by an analyst.",
+};
+
+/** Where a case summary came from. Template reasons reuse the explanation notes. */
+export function caseSummarySourceNote(source, fallbackReason) {
+  if (SUMMARY_SOURCES[source]) return SUMMARY_SOURCES[source];
+  return explanationSourceNote(fallbackReason);
+}

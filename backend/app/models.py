@@ -191,3 +191,49 @@ class Review(BaseModel):
     note: str = ""
     # Naive UTC, like every other time FinShield stores.
     reviewed_at: datetime
+
+
+class CaseStatus(str, Enum):
+    """Where an investigation stands. Enum values are never shown to users:
+    clients map them to display text through a fixed lookup."""
+
+    OPEN = "open"
+    UNDER_REVIEW = "under_review"
+    # The analyst's decision, not the engine's: the engine only assesses risk.
+    CLOSED_FRAUD = "closed_fraud"
+    CLOSED_LEGITIMATE = "closed_legitimate"
+
+    @property
+    def closed(self) -> bool:
+        return self in (CaseStatus.CLOSED_FRAUD, CaseStatus.CLOSED_LEGITIMATE)
+
+
+class CaseSummary(BaseModel):
+    """The case narrative. Drafted by the model or the template, then editable
+    by the analyst. It is never sent anywhere automatically."""
+
+    text: str
+    source: Literal["model", "template", "analyst"]
+    # Why the template was used; ``None`` for a model draft or an analyst edit.
+    fallback_reason: Optional[str] = None
+    approved: bool = False
+    updated_at: datetime
+
+
+class Case(BaseModel):
+    """A customer's related flagged activity, grouped for one analyst to work
+    through. Grouping is deterministic (``cases.group_flagged``); only the status,
+    summary and closing decision change after a case is opened."""
+
+    case_id: str
+    user_id: str
+    # The flagged transactions in the case, oldest first.
+    transaction_ids: tuple[str, ...]
+    # Timestamps of the first and last flagged transaction (naive UTC).
+    first_activity_at: datetime
+    last_activity_at: datetime
+    window_hours: float
+    status: CaseStatus = CaseStatus.OPEN
+    summary: Optional[CaseSummary] = None
+    closed_at: Optional[datetime] = None
+    close_note: str = ""
