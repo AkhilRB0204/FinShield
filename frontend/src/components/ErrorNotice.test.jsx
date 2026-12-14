@@ -51,6 +51,24 @@ describe("ErrorNotice for access problems", () => {
   });
 });
 
+describe("ErrorNotice when the site has no key", () => {
+  it("says the site was built without a key, not that the service refused it", () => {
+    const error = new ApiError("http", "401: needs a key", {
+      status: 401, detail: "needs a key", code: "api_key_rejected", keySent: false,
+    });
+    const text = show(error);
+    expect(text).toContain("built without an access key");
+    expect(text).toContain("VITE_API_KEY");
+    expect(text).not.toContain("did not accept");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("keeps the refused-key message when a key was sent", () => {
+    const error = new ApiError("http", "401: x", { status: 401, detail: "x", code: "api_key_rejected", keySent: true });
+    expect(show(error)).toContain("did not accept this site's access key");
+  });
+});
+
 describe("the API client", () => {
   it("carries the server's code on the error", async () => {
     const body = JSON.stringify({ detail: "needs a key", code: "api_key_rejected" });

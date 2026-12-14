@@ -57,6 +57,12 @@ function fullMessage(error) {
         : "Couldn't reach the API: no API address is configured. Check that VITE_API_URL is set and the backend is running.";
     case "http":
       switch (accessProblem(error)) {
+        case "missing":
+          return (
+            "This site was built without an access key, so actions that score, explain or answer are " +
+            "switched off for now. Browsing transactions still works. If you run this site, set its demo " +
+            "key (VITE_API_KEY) where the site is hosted, then redeploy the site."
+          );
         case "rejected":
           return (
             "The FinShield service did not accept this site's access key, so this action is switched off " +
@@ -90,6 +96,8 @@ function shortMessage(error) {
       return error.baseUrl ? "Couldn't reach the API." : "No API address is configured.";
     case "http":
       switch (accessProblem(error)) {
+        case "missing":
+          return "This site was built without an access key.";
         case "rejected":
           return "The service did not accept this site's access key.";
         case "unconfigured":
@@ -103,13 +111,17 @@ function shortMessage(error) {
 }
 
 /**
- * "rejected" when the service refused the site's key (any 401), "unconfigured"
+ * "missing" when a 401 came back for a request that carried no key, because the
+ * site was built without one; "rejected" when the service refused the site's key
+ * (any other 401), "unconfigured"
  * when it has no keys at all, otherwise null. The 503 case is recognised only by
  * the server's code: other 503s mean something else and may pass on their own.
  */
 function accessProblem(error) {
   if (error?.kind !== "http") return null;
-  if (error.status === 401 || error.code === "api_key_rejected") return "rejected";
+  if (error.status === 401 || error.code === "api_key_rejected") {
+    return error.keySent === false ? "missing" : "rejected";
+  }
   if (error.status === 503 && error.code === "api_keys_unconfigured") return "unconfigured";
   return null;
 }

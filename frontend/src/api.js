@@ -41,7 +41,11 @@ export class ApiError extends Error {
    * `code` is the server's machine-readable reason when it sends one (such as
    * "api_key_rejected"); it is for branching on, never for display.
    */
-  constructor(kind, message, { status = null, detail = null, code = null, timeoutSeconds = null, cause } = {}) {
+  constructor(
+    kind,
+    message,
+    { status = null, detail = null, code = null, timeoutSeconds = null, keySent = null, cause } = {},
+  ) {
     super(message, { cause });
     this.name = "ApiError";
     this.kind = kind;
@@ -50,6 +54,10 @@ export class ApiError extends Error {
     this.code = code;
     // For "timeout": how long the request waited.
     this.timeoutSeconds = timeoutSeconds;
+    // For "http": whether the request carried this site's key. A 401 without
+    // one means the site was built with no key (VITE_API_KEY unset), not that
+    // the service refused it. `null` when not known.
+    this.keySent = keySent;
     // The address the request went to, or null when none is configured.
     this.baseUrl = API_URL;
   }
@@ -175,7 +183,8 @@ async function exchange(url, method, body, signal, auth) {
   if (!response.ok) {
     const detail = detailToString(payload?.detail, `Request failed with status ${response.status}.`);
     const code = typeof payload?.code === "string" ? payload.code : null;
-    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail, code });
+    const keySent = Boolean(auth && API_KEY);
+    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail, code, keySent });
   }
   if (unreadable) {
     const detail = "The response was not valid JSON.";
