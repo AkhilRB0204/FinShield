@@ -309,3 +309,28 @@ export function closeCase(caseId, { decision, note = "" }, { signal } = {}) {
     auth: true,
   });
 }
+
+// --- Simulated customer confirmations ---------------------------------------------
+
+/**
+ * A customer's simulated inbox: pending confirmations with their answer tokens,
+ * and past ones. Needs the site's key, because it hands out tokens.
+ */
+export function getInbox(userId, { signal } = {}) {
+  return request(`/customers/${encodeURIComponent(userId)}/inbox`, { signal, auth: true });
+}
+
+/** Confirmations for analysts, newest first. `followUp: true` keeps those needing one. */
+export function listConfirmations({ followUp, signal } = {}) {
+  return request("/confirmations", { query: { follow_up: followUp || undefined }, signal });
+}
+
+/** Answer a confirmation once. `answer` is "yes" or "no". */
+export function answerConfirmation(confirmationId, { userId, token, answer }, { signal } = {}) {
+  return request(`/confirmations/${encodeURIComponent(confirmationId)}/answer`, {
+    method: "POST",
+    body: { user_id: userId, token, answer },
+    signal,
+    auth: true,
+  });
+}

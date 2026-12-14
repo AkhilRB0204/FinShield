@@ -37,6 +37,9 @@ from .generator import generate_dataset
 from .registry_version import UNRELEASED, RegistryVersion, current_version, label_for
 from .models import (
     Case,
+    Confirmation,
+    ConfirmationStatus,
+    LabelSource,
     CaseStatus,
     CaseSummary,
     AuditFlag,
@@ -106,13 +109,6 @@ CREATE TABLE flags (
 );
 CREATE INDEX flags_by_rule ON flags (rule);
 
-CREATE TABLE reviews (
-    transaction_id TEXT PRIMARY KEY REFERENCES transactions (transaction_id),
-    decision       TEXT NOT NULL CHECK (decision IN ('confirmed', 'false_positive')),
-    note           TEXT NOT NULL,
-    reviewed_at    TEXT NOT NULL  -- ISO 8601, naive UTC
-);
-CREATE INDEX reviews_by_time ON reviews (reviewed_at, transaction_id);
 
 -- The audit trail. Append-only: the triggers below refuse UPDATE and DELETE.
 CREATE TABLE registry_versions (
@@ -144,8 +140,24 @@ CREATE TRIGGER registry_versions_no_delete BEFORE DELETE ON registry_versions
 BEGIN SELECT RAISE(ABORT, 'registry versions are append-only'); END;
 """ + "\n"
 
-# Investigation cases. Added after the first stores were written, so it is
-# created when missing (``open``) rather than required: an older store gains it.
+# Labels: one current label per transaction and source (an analyst's review, a
+# customer's answer). Replaced the one-review-per-transaction table; ``open``
+# moves an older store's reviews across as analyst labels.
+_REVIEWS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS reviews (
+    transaction_id TEXT NOT NULL REFERENCES transactions (transaction_id),
+    source         TEXT NOT NULL CHECK (source IN ('analyst', 'customer')),
+    decision       TEXT NOT NULL CHECK (decision IN ('confirmed', 'false_positive')),
+    note           TEXT NOT NULL,
+    reviewed_at    TEXT NOT NULL,  -- ISO 8601, naive UTC
+    PRIMARY KEY (transaction_id, source)
+);
+CREATE INDEX IF NOT EXISTS reviews_by_time ON reviews (reviewed_at, transaction_id, source);
+"""
+
+# Investigation cases and customer confirmations. Added after the first stores
+# were written, so they are created when missing (``open``) rather than
+# required: an older store gains them.
 _CASES_SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
     case_id           TEXT PRIMARY KEY,
@@ -158,11 +170,46 @@ CREATE TABLE IF NOT EXISTS cases (
         CHECK (status IN ('open', 'under_review', 'closed_fraud', 'closed_legitimate')),
     summary           TEXT,           -- JSON CaseSummary, or NULL
     closed_at         TEXT,
-    close_note        TEXT NOT NULL
+    close_note        TEXT NOT NULL,
+    escalated_at      TEXT
 );
 CREATE INDEX IF NOT EXISTS cases_by_activity ON cases (last_activity_at, case_id);
+
+CREATE TABLE IF NOT EXISTS confirmations (
+    confirmation_id TEXT PRIMARY KEY,
+    transaction_id  TEXT NOT NULL UNIQUE REFERENCES transactions (transaction_id),
+    user_id         TEXT NOT NULL REFERENCES customers (user_id),
+    message         TEXT NOT NULL,
+    created_at      TEXT NOT NULL,  -- ISO 8601, naive UTC
+    expires_at      TEXT NOT NULL,
+    status          TEXT NOT NULL
+        CHECK (status IN ('pending', 'customer_confirmed', 'customer_denied', 'expired')),
+    answered_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS confirmations_by_user ON confirmations (user_id, created_at);
 """
-_SCHEMA += _CASES_SCHEMA
+_SCHEMA += _REVIEWS_SCHEMA + _CASES_SCHEMA
+
+
+def _migrate(db: sqlite3.Connection) -> None:
+    """Bring an older store up to the current tables, keeping its data."""
+    review_columns = {r[1] for r in db.execute("PRAGMA table_info(reviews)")}
+    if "source" not in review_columns:
+        db.executescript(
+            "BEGIN;"
+            "ALTER TABLE reviews RENAME TO reviews_before_sources;"
+            "DROP INDEX IF EXISTS reviews_by_time;"
+            + _REVIEWS_SCHEMA
+            + "INSERT INTO reviews (transaction_id, source, decision, note, reviewed_at) "
+            "SELECT transaction_id, 'analyst', decision, note, reviewed_at FROM reviews_before_sources;"
+            "DROP TABLE reviews_before_sources;"
+            "COMMIT;"
+        )
+    db.executescript(_CASES_SCHEMA)
+    case_columns = {r[1] for r in db.execute("PRAGMA table_info(cases)")}
+    if "escalated_at" not in case_columns:
+        db.execute("ALTER TABLE cases ADD COLUMN escalated_at TEXT")
+        db.commit()
 
 _TRANSACTION_COLUMNS = (
     "t.transaction_id, t.user_id, t.amount, t.merchant, t.category, t.timestamp, "
@@ -333,7 +380,7 @@ class SqliteRepository:
             if not first:
                 raise StoreError(f"{path} holds no recorded decisions. Move the file aside to build a new store.")
             with self._lock:
-                self._db.executescript(_CASES_SCHEMA)
+                _migrate(self._db)
         except BaseException:
             self._db.close()
             raise
@@ -477,25 +524,73 @@ class SqliteRepository:
         try:
             with self._lock, self._db:
                 self._db.execute(
-                    "INSERT INTO reviews (transaction_id, decision, note, reviewed_at) VALUES (?, ?, ?, ?) "
-                    "ON CONFLICT (transaction_id) DO UPDATE SET "
+                    f"INSERT INTO reviews ({_REVIEW_COLUMNS}) VALUES (?, ?, ?, ?, ?) "
+                    "ON CONFLICT (transaction_id, source) DO UPDATE SET "
                     "decision = excluded.decision, note = excluded.note, reviewed_at = excluded.reviewed_at",
                     (
                         review.transaction_id, review.decision.value, review.note,
-                        review.reviewed_at.isoformat(timespec="microseconds"),
+                        review.reviewed_at.isoformat(timespec="microseconds"), review.source,
                     ),
                 )
         except sqlite3.IntegrityError:
             raise KeyError(review.transaction_id) from None
         return review.model_copy()
 
-    def get_review(self, transaction_id: str) -> Optional[Review]:
-        rows = self._rows(f"SELECT {_REVIEW_COLUMNS} FROM reviews WHERE transaction_id = ?", (transaction_id,))
+    def get_review(self, transaction_id: str, source: LabelSource = "analyst") -> Optional[Review]:
+        rows = self._rows(
+            f"SELECT {_REVIEW_COLUMNS} FROM reviews WHERE transaction_id = ? AND source = ?", (transaction_id, source)
+        )
         return _review(rows[0]) if rows else None
 
-    def list_reviews(self) -> list[Review]:
-        rows = self._rows(f"SELECT {_REVIEW_COLUMNS} FROM reviews ORDER BY reviewed_at DESC, transaction_id DESC")
+    def list_reviews(self, source: Optional[LabelSource] = None) -> list[Review]:
+        where, params = ("WHERE source = ? ", (source,)) if source is not None else ("", ())
+        rows = self._rows(
+            f"SELECT {_REVIEW_COLUMNS} FROM reviews {where}ORDER BY reviewed_at DESC, transaction_id DESC, source DESC",
+            params,
+        )
         return [_review(r) for r in rows]
+
+    # --- Confirmations ---------------------------------------------------------
+
+    def add_confirmation(self, confirmation: Confirmation) -> Confirmation:
+        try:
+            with self._lock, self._db:
+                self._db.execute(
+                    f"INSERT INTO confirmations ({_CONFIRMATION_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT (confirmation_id) DO NOTHING",
+                    _confirmation_row(confirmation),
+                )
+        except sqlite3.IntegrityError:
+            raise KeyError(confirmation.transaction_id) from None
+        stored = self.get_confirmation(confirmation.confirmation_id)
+        assert stored is not None
+        return stored
+
+    def get_confirmation(self, confirmation_id: str) -> Optional[Confirmation]:
+        rows = self._rows(
+            f"SELECT {_CONFIRMATION_COLUMNS} FROM confirmations WHERE confirmation_id = ?", (confirmation_id,)
+        )
+        return _confirmation(rows[0]) if rows else None
+
+    def list_confirmations(self, user_id: Optional[str] = None) -> list[Confirmation]:
+        where, params = ("WHERE user_id = ? ", (user_id,)) if user_id is not None else ("", ())
+        rows = self._rows(
+            f"SELECT {_CONFIRMATION_COLUMNS} FROM confirmations {where}"
+            "ORDER BY created_at DESC, confirmation_id DESC",
+            params,
+        )
+        return [_confirmation(r) for r in rows]
+
+    def settle_confirmation(
+        self, confirmation_id: str, status: ConfirmationStatus, at: Optional[datetime]
+    ) -> Optional[Confirmation]:
+        with self._lock, self._db:
+            cursor = self._db.execute(
+                "UPDATE confirmations SET status = ?, answered_at = ? WHERE confirmation_id = ? AND status = 'pending'",
+                (status.value, _iso(at), confirmation_id),
+            )
+            settled = cursor.rowcount == 1
+        return self.get_confirmation(confirmation_id) if settled else None
 
     # --- Cases ---------------------------------------------------------------
 
@@ -503,7 +598,7 @@ class SqliteRepository:
         try:
             with self._lock, self._db:
                 self._db.execute(
-                    f"INSERT INTO cases ({_CASE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    f"INSERT INTO cases ({_CASE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT (case_id) DO NOTHING",
                     _case_row(case),
                 )
@@ -518,7 +613,8 @@ class SqliteRepository:
         with self._lock, self._db:
             cursor = self._db.execute(
                 "UPDATE cases SET user_id = ?, transaction_ids = ?, first_activity_at = ?, last_activity_at = ?, "
-                "window_hours = ?, status = ?, summary = ?, closed_at = ?, close_note = ? WHERE case_id = ?",
+                "window_hours = ?, status = ?, summary = ?, closed_at = ?, close_note = ?, escalated_at = ? "
+                "WHERE case_id = ?",
                 (*row[1:], row[0]),
             )
             if cursor.rowcount == 0:
@@ -605,11 +701,35 @@ def _audit(row: tuple) -> AuditRecord:
     )
 
 
-_REVIEW_COLUMNS = "transaction_id, decision, note, reviewed_at"
+_REVIEW_COLUMNS = "transaction_id, decision, note, reviewed_at, source"
+
+_CONFIRMATION_COLUMNS = (
+    "confirmation_id, transaction_id, user_id, message, created_at, expires_at, status, answered_at"
+)
+
+
+def _confirmation_row(c: Confirmation) -> tuple:
+    return (
+        c.confirmation_id, c.transaction_id, c.user_id, c.message,
+        _iso(c.created_at), _iso(c.expires_at), c.status.value, _iso(c.answered_at),
+    )
+
+
+def _confirmation(row: tuple) -> Confirmation:
+    return Confirmation(
+        confirmation_id=row[0],
+        transaction_id=row[1],
+        user_id=row[2],
+        message=row[3],
+        created_at=datetime.fromisoformat(row[4]),
+        expires_at=datetime.fromisoformat(row[5]),
+        status=ConfirmationStatus(row[6]),
+        answered_at=datetime.fromisoformat(row[7]) if row[7] is not None else None,
+    )
 
 _CASE_COLUMNS = (
     "case_id, user_id, transaction_ids, first_activity_at, last_activity_at, "
-    "window_hours, status, summary, closed_at, close_note"
+    "window_hours, status, summary, closed_at, close_note, escalated_at"
 )
 
 
@@ -629,6 +749,7 @@ def _case_row(case: Case) -> tuple:
         case.summary.model_dump_json() if case.summary is not None else None,
         _iso(case.closed_at),
         case.close_note,
+        _iso(case.escalated_at),
     )
 
 
@@ -644,6 +765,7 @@ def _case(row: tuple) -> Case:
         summary=CaseSummary.model_validate_json(row[7]) if row[7] is not None else None,
         closed_at=datetime.fromisoformat(row[8]) if row[8] is not None else None,
         close_note=row[9],
+        escalated_at=datetime.fromisoformat(row[10]) if row[10] is not None else None,
     )
 
 
@@ -653,6 +775,7 @@ def _review(row: tuple) -> Review:
         decision=ReviewDecision(row[1]),
         note=row[2],
         reviewed_at=datetime.fromisoformat(row[3]),
+        source=row[4],
     )
 
 

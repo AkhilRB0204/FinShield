@@ -50,6 +50,9 @@ PROTECTED: tuple[tuple[str, "re.Pattern[str]"], ...] = (
     ("POST", re.compile(r"/transactions/[^/]+/review")),
     ("POST", re.compile(r"/cases/[^/]+/summary")),
     ("POST", re.compile(r"/cases/[^/]+/close")),
+    ("POST", re.compile(r"/confirmations/[^/]+/answer")),
+    # A GET, but it hands out the tokens that answer confirmations.
+    ("GET", re.compile(r"/customers/[^/]+/inbox")),
 )
 
 

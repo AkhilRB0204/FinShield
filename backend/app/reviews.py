@@ -15,8 +15,20 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Iterable, Mapping, Optional
 
-from .models import Review, ReviewDecision, RiskAssessment
+from .models import LABEL_SOURCES, Review, ReviewDecision, RiskAssessment
 from .rules import RuleConfig
+
+
+@dataclass(frozen=True)
+class SourceStats:
+    """Labels from one source ("analyst" or "customer"): how many, and the
+    share that confirmed the flag. ``precision`` is ``None`` with no labels."""
+
+    source: str
+    labelled: int
+    confirmed: int
+    false_positives: int
+    precision: Optional[float]
 
 
 @dataclass(frozen=True)
@@ -27,6 +39,8 @@ class ReviewStats:
     precision: Optional[float]
     # (rule names in registry order, count), largest group first.
     false_positives_by_rules: tuple[tuple[tuple[str, ...], int], ...]
+    # Precision by who gave the label, every source listed, in ``LABEL_SOURCES`` order.
+    by_source: tuple[SourceStats, ...] = ()
 
 
 def review_stats(
@@ -34,7 +48,15 @@ def review_stats(
     get_assessment: Callable[[str], Optional[RiskAssessment]],
     rules: Mapping[str, RuleConfig],
 ) -> ReviewStats:
-    reviews = list(reviews)
+    """``reviewed``, ``precision`` and the false-positive groups count analyst
+    reviews only, as they always have; ``by_source`` covers every label."""
+    every = list(reviews)
+    by_source = []
+    for source in LABEL_SOURCES:
+        mine = [r for r in every if r.source == source]
+        yes = sum(r.decision is ReviewDecision.CONFIRMED for r in mine)
+        by_source.append(SourceStats(source, len(mine), yes, len(mine) - yes, yes / len(mine) if mine else None))
+    reviews = [r for r in every if r.source == "analyst"]
     confirmed = sum(r.decision is ReviewDecision.CONFIRMED for r in reviews)
     order = {name: i for i, name in enumerate(rules)}
     groups: Counter[tuple[str, ...]] = Counter()
@@ -54,4 +76,5 @@ def review_stats(
         false_positives_by_rules=tuple(
             sorted(groups.items(), key=lambda item: (-item[1], [order.get(r, len(order)) for r in item[0]], item[0]))
         ),
+        by_source=tuple(by_source),
     )

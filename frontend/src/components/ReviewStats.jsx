@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { getReviewStats } from "../api.js";
-import { formatCount, formatList, formatRate } from "../format.js";
+import { formatCount, formatList, formatRate, labelSourceLabel } from "../format.js";
 import { useApi } from "../useApi.js";
 import ErrorNotice from "./ErrorNotice.jsx";
 import Skeleton from "./Skeleton.jsx";
@@ -26,6 +26,34 @@ export default function ReviewStats({ headingLevel = 2 }) {
   );
 }
 
+/** Precision by who gave the label: analysts' reviews and customers' answers. */
+function BySource({ rows }) {
+  if (!rows.some((row) => row.labelled > 0)) return null;
+  return (
+    <table className="data-table review-stats-table">
+      <caption>Precision by who gave the label</caption>
+      <thead>
+        <tr>
+          <th scope="col">From</th>
+          <th scope="col">Labels</th>
+          <th scope="col">Flag confirmed</th>
+          <th scope="col">Precision</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.source}>
+            <td>{labelSourceLabel(row.source)}</td>
+            <td>{formatCount(row.labelled)}</td>
+            <td>{formatCount(row.confirmed)}</td>
+            <td>{row.precision === null ? "None yet" : formatRate(row.precision)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Body({ result }) {
   if (result.status === "error") {
     return <ErrorNotice error={result.error} subject="Review stats" onRetry={result.retry} />;
@@ -41,7 +69,12 @@ function Body({ result }) {
 
   const stats = result.data;
   if (stats.reviewed === 0) {
-    return <p>No flagged transactions have been reviewed yet.</p>;
+    return (
+      <>
+        <p>No flagged transactions have been reviewed yet.</p>
+        <BySource rows={stats.by_source ?? []} />
+      </>
+    );
   }
   return (
     <>
@@ -64,6 +97,7 @@ function Body({ result }) {
           <dd>{formatCount(stats.false_positives)}</dd>
         </div>
       </dl>
+      <BySource rows={stats.by_source ?? []} />
       {stats.false_positives === 0 ? (
         <p>No reviewed flags have been marked as false positives.</p>
       ) : (

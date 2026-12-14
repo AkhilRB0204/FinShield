@@ -27,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import cases
+from . import cases, confirmations
 from .ask import AskUnavailable
 from .ask import answer as answer_question
 from .detection import assess, category_label, compound_multiplier, transaction_subject
@@ -40,6 +40,9 @@ from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
 from .audit import record_explanation
 from .models import (
     Case,
+    Confirmation,
+    ConfirmationStatus,
+    LabelSource,
     CaseStatus,
     CaseSummary,
     AuditRecord,
@@ -594,6 +597,8 @@ class ReviewView(BaseModel):
     decision: ReviewDecision
     note: str
     reviewed_at: datetime
+    # Who gave the label: "analyst" or "customer". An enum value; the client maps it.
+    source: LabelSource = "analyst"
 
     @classmethod
     def of(cls, review: Review) -> "ReviewView":
@@ -616,6 +621,31 @@ class RulesVersionView(BaseModel):
     current_flagged_for_review: bool
 
 
+class ConfirmationView(BaseModel):
+    """A simulated customer confirmation, as analysts see it: no token. ``status``
+    is an enum value; ``status_label`` is its display text."""
+
+    confirmation_id: str
+    transaction_id: str
+    user_id: str
+    message: str
+    status: ConfirmationStatus
+    status_label: str
+    created_at: datetime
+    expires_at: datetime
+    answered_at: Optional[datetime] = None
+    # Expired, or the customer said it wasn't them: an analyst should look.
+    needs_follow_up: bool
+
+    @classmethod
+    def of(cls, c: Confirmation) -> "ConfirmationView":
+        return cls(
+            **c.model_dump(),
+            status_label=confirmations.STATUS_LABELS[c.status],
+            needs_follow_up=confirmations.needs_follow_up(c),
+        )
+
+
 class TransactionDetail(TransactionView):
     indicators: list[IndicatorView]
     # Labels of the rules that were checked and did not fire, in registry order.
@@ -626,6 +656,10 @@ class TransactionDetail(TransactionView):
     explanation_source: Optional[ExplanationSource] = None
     # The analyst's current decision, if any. Never shown to the model.
     review: Optional[ReviewView] = None
+    # The customer's answer to a simulated confirmation, stored as a label, and
+    # the confirmation itself. Never shown to the model.
+    customer_label: Optional[ReviewView] = None
+    confirmation: Optional[ConfirmationView] = None
     # The registry version of the recorded decision, and a replay with today's rules.
     rules_version: Optional[RulesVersionView] = None
 
@@ -940,6 +974,16 @@ class ReviewStatsView(BaseModel):
     # confirmed / reviewed; null when nothing has been reviewed.
     precision: Optional[float]
     false_positives_by_indicators: list[ReviewGroupView]
+    # Precision by who gave the label. ``source`` is an enum value the client maps.
+    by_source: list["SourceStatsView"] = []
+
+
+class SourceStatsView(BaseModel):
+    source: LabelSource
+    labelled: int
+    confirmed: int
+    false_positives: int
+    precision: Optional[float]
 
 
 class AskRequest(BaseModel):
@@ -1148,6 +1192,11 @@ def get_transaction(
     # Read after the explanation, which never sees it, so it is as fresh as possible.
     review = repo.get_review(transaction_id)
     detail.review = ReviewView.of(review) if review is not None else None
+    confirmations.ensure_confirmations(repo)
+    customer = repo.get_review(transaction_id, "customer")
+    detail.customer_label = ReviewView.of(customer) if customer is not None else None
+    confirmation = repo.get_confirmation(confirmations.confirmation_id_for(transaction_id))
+    detail.confirmation = ConfirmationView.of(confirmation) if confirmation is not None else None
 
     trail = repo.list_audit(transaction_id)
     if trail:
@@ -1232,6 +1281,7 @@ def get_review_stats(repo: TransactionRepository = Depends(get_repository)) -> R
             ReviewGroupView(indicators=[indicator_label(rule, repo.rules) for rule in group], count=count)
             for group, count in result.false_positives_by_rules
         ],
+        by_source=[SourceStatsView(**vars(b)) for b in result.by_source],
     )
 
 
@@ -1276,6 +1326,8 @@ class CaseView(BaseModel):
     last_activity_at: datetime
     highest_risk_score: float
     summary_approved: bool
+    # A customer said a transaction in the case was not theirs.
+    escalated: bool = False
 
     @classmethod
     def of(cls, case: Case, repo: TransactionRepository) -> "CaseView":
@@ -1291,6 +1343,7 @@ class CaseView(BaseModel):
             last_activity_at=case.last_activity_at,
             highest_risk_score=max(scores, default=0.0),
             summary_approved=case.summary is not None and case.summary.approved,
+            escalated=case.escalated_at is not None,
         )
 
 
@@ -1301,8 +1354,11 @@ class CaseDetail(CaseView):
     timeline: list[CaseTimelineEntry]
     # The customer's normal behaviour, for comparison.
     profile: CustomerView
-    # Analyst reviews of transactions on the timeline.
+    # Labels on transactions on the timeline: analyst reviews and customer answers.
     reviews: list[ReviewView]
+    # Simulated customer confirmations for the timeline's transactions.
+    confirmations: list[ConfirmationView] = []
+    escalated_at: Optional[datetime] = None
     summary: Optional[CaseSummaryView] = None
     closed_at: Optional[datetime] = None
     close_note: str = ""
@@ -1340,7 +1396,9 @@ def _case_detail(case: Case, repo: TransactionRepository) -> CaseDetail:
                 for i in (entry.indicators if entry else ())
             ],
         ))
-    reviews = [r for r in map(repo.get_review, (t.transaction_id for t in around)) if r is not None]
+    on_timeline = {t.transaction_id for t in around}
+    reviews = [r for r in repo.list_reviews() if r.transaction_id in on_timeline]
+    found = [c for c in repo.list_confirmations(case.user_id) if c.transaction_id in on_timeline]
     profile = repo.get_profile(case.user_id)
     assert profile is not None
     return CaseDetail(
@@ -1349,6 +1407,8 @@ def _case_detail(case: Case, repo: TransactionRepository) -> CaseDetail:
         timeline=timeline,
         profile=CustomerView.of(profile, len(repo.get_user_transactions(case.user_id))),
         reviews=[ReviewView.of(r) for r in reviews],
+        confirmations=[ConfirmationView.of(c) for c in found],
+        escalated_at=case.escalated_at,
         summary=CaseSummaryView(**case.summary.model_dump()) if case.summary else None,
         closed_at=case.closed_at,
         close_note=case.close_note,
@@ -1399,6 +1459,7 @@ _CASE_LIMITED = {
 
 def _open_case(case_id: str, repo: TransactionRepository) -> Case:
     cases.ensure_cases(repo)
+    confirmations.ensure_confirmations(repo)
     case = repo.get_case(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail=f"No {cases.case_label(case_id).lower()}")
@@ -1482,6 +1543,116 @@ def close_case(
     _take_case_budget(http_request)
     closed = cases.close_case(repo, case, request.decision, request.note, repo.now())
     return _case_detail(closed, repo)
+
+
+# --- Simulated customer confirmations --------------------------------------------------
+
+
+class InboxMessage(BaseModel):
+    """One message in a customer's simulated inbox. ``token`` stands in for the
+    link a real message would carry; nothing is ever sent anywhere."""
+
+    confirmation_id: str
+    transaction_id: str
+    message: str
+    created_at: datetime
+    expires_at: datetime
+    token: str
+
+
+class Inbox(BaseModel):
+    user_id: str
+    # Always true: there is no SMS, email or phone number behind this.
+    simulated: bool = True
+    pending: list[InboxMessage]
+    # Answered or expired, newest first, without tokens.
+    past: list[ConfirmationView]
+
+
+class AnswerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(pattern=r"^user_[0-9]{1,6}$")
+    token: str = Field(min_length=1, max_length=128)
+    answer: confirmations.Answer
+
+
+_CONFIRMATION_ID = r"^conf-[0-9]{1,12}$"
+
+_CONFIRMATION_LIMITED = {
+    "visitor": "You've answered several confirmations in the last minute. Try again shortly.",
+    "daily": "The demo has used today's confirmation budget. Answers will be accepted again tomorrow.",
+}
+
+# One message for a wrong customer and a wrong token, so neither can be probed.
+_ANSWER_REFUSED = {
+    "not_found": (404, "There is no such confirmation."),
+    "wrong_customer": (403, "This confirmation cannot be answered with these details."),
+    "already_answered": (409, "This confirmation has already been answered."),
+    "expired": (410, "This confirmation expired before it was answered. An analyst will follow up."),
+}
+
+
+@app.get("/customers/{user_id}/inbox", response_model=Inbox)
+def customer_inbox(
+    user_id: str = Path(pattern=r"^user_[0-9]{1,6}$"),
+    repo: TransactionRepository = Depends(get_repository),
+) -> Inbox:
+    """The demo customer inbox: a simulation. Needs an API key, because it hands
+    out answer tokens."""
+    if repo.get_profile(user_id) is None:
+        raise HTTPException(status_code=404, detail="No such customer.")
+    confirmations.ensure_confirmations(repo)
+    mine = repo.list_confirmations(user_id)
+    return Inbox(
+        user_id=user_id,
+        pending=[
+            InboxMessage(
+                confirmation_id=c.confirmation_id, transaction_id=c.transaction_id, message=c.message,
+                created_at=c.created_at, expires_at=c.expires_at, token=confirmations.token_for(c),
+            )
+            for c in mine if c.status is ConfirmationStatus.PENDING
+        ],
+        past=[ConfirmationView.of(c) for c in mine if c.status is not ConfirmationStatus.PENDING],
+    )
+
+
+@app.get("/confirmations", response_model=list[ConfirmationView])
+def list_confirmations(
+    status: Optional[ConfirmationStatus] = None,
+    follow_up: bool = Query(False, description="Only those an analyst should look at."),
+    limit: int = Query(100, ge=1, le=1000),
+    repo: TransactionRepository = Depends(get_repository),
+) -> list[ConfirmationView]:
+    """Every confirmation, newest first, for analysts. Never includes tokens."""
+    confirmations.ensure_confirmations(repo)
+    found = [
+        c for c in repo.list_confirmations()
+        if (status is None or c.status is status) and (not follow_up or confirmations.needs_follow_up(c))
+    ]
+    return [ConfirmationView.of(c) for c in found[:limit]]
+
+
+@app.post("/confirmations/{confirmation_id}/answer", response_model=ConfirmationView)
+def answer_confirmation(
+    request: AnswerRequest,
+    http_request: Request,
+    confirmation_id: str = Path(pattern=_CONFIRMATION_ID),
+    repo: TransactionRepository = Depends(get_repository),
+) -> ConfirmationView:
+    """The customer's answer, accepted once, only with that customer's token.
+    Stored as a customer label; "no" escalates the case. Never changes a score."""
+    # Spent before the token is checked, so guessing costs budget too.
+    denied = limits.CONFIRMATIONS.take(limits.visitor(http_request))
+    if denied is not None:
+        raise HTTPException(status_code=429, detail=_CONFIRMATION_LIMITED[denied], headers={"Retry-After": "60"})
+    confirmations.ensure_confirmations(repo)
+    try:
+        answered = confirmations.answer(repo, confirmation_id, request.user_id, request.token, request.answer)
+    except confirmations.AnswerRefused as refused:
+        code, detail = _ANSWER_REFUSED[refused.reason]
+        raise HTTPException(status_code=code, detail=detail) from None
+    return ConfirmationView.of(answered)
 
 
 _ASK_UNAVAILABLE = {

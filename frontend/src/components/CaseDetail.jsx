@@ -9,6 +9,8 @@ import {
   caseLabel,
   caseStatusLabel,
   caseSummarySourceNote,
+  confirmationStatusLabel,
+  labelSourceLabel,
   customerLabel,
   formatDateTime,
   formatMoney,
@@ -67,7 +69,10 @@ export default function CaseDetail({ caseId }) {
             <Band aria-label="Normal profile">
               <Profile profile={data.profile} />
             </Band>
-            <Band aria-label="Analyst reviews">
+            <Band aria-label="Customer confirmations">
+              <Confirmations confirmations={data.confirmations} />
+            </Band>
+            <Band aria-label="Reviews and customer answers">
               <Reviews reviews={data.reviews} />
             </Band>
             <Band aria-label="Close the case">
@@ -103,6 +108,15 @@ function CaseFacts({ data }) {
         <dt>Last flagged</dt>
         <dd><time dateTime={data.last_activity_at}>{formatDateTime(data.last_activity_at)}</time></dd>
       </div>
+      {data.escalated_at && (
+        <div>
+          <dt>Escalated</dt>
+          <dd>
+            The customer said a transaction was not theirs,{" "}
+            <time dateTime={data.escalated_at}>{formatUtcDateTime(data.escalated_at)}</time>
+          </dd>
+        </div>
+      )}
       {data.closed_at && (
         <div>
           <dt>Closed</dt>
@@ -315,23 +329,55 @@ function Profile({ profile }) {
 function Reviews({ reviews }) {
   return (
     <section>
-      <h2>Analyst reviews</h2>
+      <h2>Reviews and customer answers</h2>
       {reviews.length === 0 ? (
-        <p className="case-note">No transaction on this timeline has been reviewed yet.</p>
+        <p className="case-note">No transaction on this timeline has been reviewed or answered yet.</p>
       ) : (
         <table className="data-table">
           <thead>
             <tr>
-              {["Transaction", "Decision", "Reviewed", "Note"].map((label) => <th key={label} scope="col">{label}</th>)}
+              {["Transaction", "From", "Decision", "When", "Note"].map((label) => (
+                <th key={label} scope="col">{label}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {reviews.map((r) => (
-              <tr key={r.transaction_id}>
+              <tr key={`${r.transaction_id} ${r.source}`}>
                 <td>Transaction {transactionNumber(r.transaction_id)}</td>
-                <td>{reviewDecisionLabel(r.decision)}</td>
+                <td>{labelSourceLabel(r.source)}</td>
+                <td>{reviewDecisionLabel(r.decision, r.source)}</td>
                 <td><time dateTime={r.reviewed_at}>{formatUtcDateTime(r.reviewed_at)}</time></td>
                 <td>{r.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function Confirmations({ confirmations = [] }) {
+  return (
+    <section>
+      <h2>Customer confirmations</h2>
+      <p className="case-note">Simulated messages to the customer. Nothing is sent anywhere.</p>
+      {confirmations.length === 0 ? (
+        <p className="case-note">No transaction on this timeline was high enough risk to ask the customer about.</p>
+      ) : (
+        <table className="data-table">
+          <thead>
+            <tr>
+              {["Transaction", "Message", "Status"].map((label) => <th key={label} scope="col">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {confirmations.map((c) => (
+              <tr key={c.confirmation_id}>
+                <td>Transaction {transactionNumber(c.transaction_id)}</td>
+                <td>{c.message}</td>
+                <td>{confirmationStatusLabel(c.status)}</td>
               </tr>
             ))}
           </tbody>

@@ -18,7 +18,17 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, runtime
 from .audit import audit_record, utc_now
 from .detection import assess_all
 from .generator import generate_dataset
-from .models import AuditRecord, Case, Review, RiskAssessment, Transaction, UserProfile
+from .models import (
+    AuditRecord,
+    Case,
+    Confirmation,
+    ConfirmationStatus,
+    LabelSource,
+    Review,
+    RiskAssessment,
+    Transaction,
+    UserProfile,
+)
 from .registry_version import RegistryVersion, current_version
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
 
@@ -61,10 +71,33 @@ class TransactionRepository(Protocol):
         Raises ``KeyError`` for a transaction the store does not hold."""
         ...
 
-    def get_review(self, transaction_id: str) -> Optional[Review]: ...
+    def get_review(self, transaction_id: str, source: LabelSource = "analyst") -> Optional[Review]:
+        """The current label from ``source`` (an analyst's review by default)."""
+        ...
 
-    def list_reviews(self) -> list[Review]:
-        """Every current review, most recently reviewed first; ties by transaction id."""
+    def list_reviews(self, source: Optional[LabelSource] = None) -> list[Review]:
+        """Every current label, or only those from ``source``, most recently given
+        first; ties by transaction id, then source."""
+        ...
+
+    # Simulated customer confirmations (see ``confirmations``).
+
+    def add_confirmation(self, confirmation: Confirmation) -> Confirmation:
+        """Store ``confirmation`` unless one with its id is stored; return the stored one."""
+        ...
+
+    def get_confirmation(self, confirmation_id: str) -> Optional[Confirmation]: ...
+
+    def list_confirmations(self, user_id: Optional[str] = None) -> list[Confirmation]:
+        """Newest first; ties by id."""
+        ...
+
+    def settle_confirmation(
+        self, confirmation_id: str, status: ConfirmationStatus, at: Optional[datetime]
+    ) -> Optional[Confirmation]:
+        """Move a pending confirmation to ``status``, atomically: returns the
+        updated confirmation, or ``None`` when it was no longer pending, so two
+        answers can never both be accepted."""
         ...
 
     # Investigation cases (see ``cases``). Like reviews, they never alter a
@@ -115,7 +148,11 @@ class TransactionRepository(Protocol):
 
 
 def newest_reviews_first(reviews: Iterable[Review]) -> list[Review]:
-    return sorted(reviews, key=lambda r: (r.reviewed_at, r.transaction_id), reverse=True)
+    return sorted(reviews, key=lambda r: (r.reviewed_at, r.transaction_id, r.source), reverse=True)
+
+
+def newest_confirmations_first(items: Iterable[Confirmation]) -> list[Confirmation]:
+    return sorted(items, key=lambda c: (c.created_at, c.confirmation_id), reverse=True)
 
 
 def newest_cases_first(cases: Iterable[Case]) -> list[Case]:
@@ -152,7 +189,8 @@ class InMemoryRepository:
         self._assessment_by_id = {
             a.transaction_id: a for a in assess_all(chronological, self._profiles, rules)
         }
-        self._reviews: dict[str, Review] = {}
+        self._reviews: dict[tuple[str, str], Review] = {}
+        self._confirmations: dict[str, Confirmation] = {}
         self._reviews_lock = threading.Lock()
         self._cases: dict[str, Case] = {}
         self._cases_lock = threading.Lock()
@@ -220,18 +258,46 @@ class InMemoryRepository:
             raise KeyError(review.transaction_id)
         stored = review.model_copy()
         with self._reviews_lock:
-            self._reviews[review.transaction_id] = stored
+            self._reviews[(review.transaction_id, review.source)] = stored
         return stored.model_copy()
 
-    def get_review(self, transaction_id: str) -> Optional[Review]:
+    def get_review(self, transaction_id: str, source: LabelSource = "analyst") -> Optional[Review]:
         with self._reviews_lock:
-            review = self._reviews.get(transaction_id)
+            review = self._reviews.get((transaction_id, source))
         return review.model_copy() if review is not None else None
 
-    def list_reviews(self) -> list[Review]:
+    def list_reviews(self, source: Optional[LabelSource] = None) -> list[Review]:
         with self._reviews_lock:
-            reviews = [r.model_copy() for r in self._reviews.values()]
+            reviews = [r.model_copy() for r in self._reviews.values() if source is None or r.source == source]
         return newest_reviews_first(reviews)
+
+    def add_confirmation(self, confirmation: Confirmation) -> Confirmation:
+        if confirmation.transaction_id not in self._transaction_by_id:
+            raise KeyError(confirmation.transaction_id)
+        with self._reviews_lock:
+            stored = self._confirmations.setdefault(confirmation.confirmation_id, confirmation.model_copy())
+            return stored.model_copy()
+
+    def get_confirmation(self, confirmation_id: str) -> Optional[Confirmation]:
+        with self._reviews_lock:
+            found = self._confirmations.get(confirmation_id)
+        return found.model_copy() if found is not None else None
+
+    def list_confirmations(self, user_id: Optional[str] = None) -> list[Confirmation]:
+        with self._reviews_lock:
+            found = [c.model_copy() for c in self._confirmations.values() if user_id is None or c.user_id == user_id]
+        return newest_confirmations_first(found)
+
+    def settle_confirmation(
+        self, confirmation_id: str, status: ConfirmationStatus, at: Optional[datetime]
+    ) -> Optional[Confirmation]:
+        with self._reviews_lock:
+            current = self._confirmations.get(confirmation_id)
+            if current is None or current.status is not ConfirmationStatus.PENDING:
+                return None
+            updated = current.model_copy(update={"status": status, "answered_at": at})
+            self._confirmations[confirmation_id] = updated
+        return updated.model_copy()
 
     def add_case(self, case: Case) -> Case:
         if case.user_id not in self._profile_by_id:

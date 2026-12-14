@@ -263,7 +263,11 @@ def test_requests_refused_before_the_store_spend_no_budget(client, repo, monkeyp
 
 def test_stats_endpoint(client, repo):
     empty = client.get("/reviews/stats").json()
-    assert empty == {"reviewed": 0, "confirmed": 0, "false_positives": 0, "precision": None, "false_positives_by_indicators": []}
+    no_labels = {"labelled": 0, "confirmed": 0, "false_positives": 0, "precision": None}
+    assert empty == {
+        "reviewed": 0, "confirmed": 0, "false_positives": 0, "precision": None, "false_positives_by_indicators": [],
+        "by_source": [{"source": "analyst", **no_labels}, {"source": "customer", **no_labels}],
+    }
 
     a, b, c = _flagged(repo, 3)
     _post(client, a, decision="confirmed")

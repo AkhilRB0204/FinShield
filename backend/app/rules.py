@@ -33,6 +33,12 @@ class RuleConfig:
 # Scores at or above this are flagged for review.
 REVIEW_THRESHOLD = 30
 
+# Scores at or above this send the customer a (simulated) confirmation message:
+# the high-risk boundary, ``models.LEVEL_MIN_SCORES`` (a test keeps them equal).
+# ``CONFIRMATION_THRESHOLD`` in the environment overrides it. It never changes a
+# score or a level.
+CONFIRMATION_THRESHOLD = 50.0
+
 # When COMPOUND_MIN_FLAGS or more rules fire, the summed points are multiplied by
 # 1 + COMPOUND_BONUS_PER_FLAG for each flag from the COMPOUND_MIN_FLAGS-th onward,
 # capped at COMPOUND_MAX_MULTIPLIER (3 flags -> 1.08, 4 -> 1.16, 5 -> 1.24, 6+ -> 1.30).
