@@ -215,6 +215,10 @@ DOCS_PATHS = ("/docs", "/docs/oauth2-redirect", "/redoc")
 
 _KEY_MISSING = "This endpoint needs a valid API key in the X-API-Key header."
 _KEYS_UNCONFIGURED = "This endpoint needs an API key, and the server has none configured."
+# Machine-readable companions to the two messages above, so the frontend can say
+# what happened in plain words without matching on the wording. Never displayed.
+KEY_REJECTED_CODE = "api_key_rejected"
+KEYS_UNCONFIGURED_CODE = "api_keys_unconfigured"
 _DEMO_LIMITED = {
     "visitor": "The demo key allows a limited number of requests a minute. Try again shortly.",
     "daily": "The demo key has used today's requests. It will work again tomorrow.",
@@ -256,10 +260,14 @@ class _Security:
         if scope["method"] != "OPTIONS" and auth.is_protected(scope["method"], path):
             denial = None
             if not ring.configured:
-                denial = JSONResponse(status_code=503, content={"detail": _KEYS_UNCONFIGURED})
+                denial = JSONResponse(
+                    status_code=503, content={"detail": _KEYS_UNCONFIGURED, "code": KEYS_UNCONFIGURED_CODE}
+                )
             elif tier is None:
                 denial = JSONResponse(
-                    status_code=401, content={"detail": _KEY_MISSING}, headers={"WWW-Authenticate": "ApiKey"}
+                    status_code=401,
+                    content={"detail": _KEY_MISSING, "code": KEY_REJECTED_CODE},
+                    headers={"WWW-Authenticate": "ApiKey"},
                 )
             elif tier == "demo":
                 limited = auth.DEMO_REQUESTS.take(limits.visitor(Request(scope)))

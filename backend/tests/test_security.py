@@ -73,7 +73,7 @@ def test_protected_endpoints_refuse_missing_or_wrong_keys(anon, repo, headers):
         response = anon.post(path, json=body, headers=headers)
         assert response.status_code == 401, (path, response.status_code)
         assert response.headers["www-authenticate"] == "ApiKey"
-        assert response.json() == {"detail": api._KEY_MISSING}
+        assert response.json() == {"detail": api._KEY_MISSING, "code": api.KEY_REJECTED_CODE}
 
 
 def test_protected_endpoints_accept_full_and_demo_keys(anon, repo):
@@ -150,7 +150,7 @@ def test_no_keys_configured_fails_closed(anon, repo):
     for path, body in _protected_requests(repo):
         response = anon.post(path, json=body, headers=AUTH_HEADERS)
         assert response.status_code == 503
-        assert response.json() == {"detail": api._KEYS_UNCONFIGURED}
+        assert response.json() == {"detail": api._KEYS_UNCONFIGURED, "code": api.KEYS_UNCONFIGURED_CODE}
     assert anon.get("/stats").status_code == 200
 
 

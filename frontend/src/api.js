@@ -36,13 +36,18 @@ const API_KEY = import.meta.env.VITE_API_KEY || null;
 console.info(`[FinShield] API base URL: ${API_URL ?? "not configured (VITE_API_URL is unset)"}`);
 
 export class ApiError extends Error {
-  /** `kind` is "timeout", "network" or "http"; `status` and `detail` are set for "http". */
-  constructor(kind, message, { status = null, detail = null, timeoutSeconds = null, cause } = {}) {
+  /**
+   * `kind` is "timeout", "network" or "http"; `status` and `detail` are set for "http".
+   * `code` is the server's machine-readable reason when it sends one (such as
+   * "api_key_rejected"); it is for branching on, never for display.
+   */
+  constructor(kind, message, { status = null, detail = null, code = null, timeoutSeconds = null, cause } = {}) {
     super(message, { cause });
     this.name = "ApiError";
     this.kind = kind;
     this.status = status;
     this.detail = detail;
+    this.code = code;
     // For "timeout": how long the request waited.
     this.timeoutSeconds = timeoutSeconds;
     // The address the request went to, or null when none is configured.
@@ -169,7 +174,8 @@ async function exchange(url, method, body, signal, auth) {
 
   if (!response.ok) {
     const detail = detailToString(payload?.detail, `Request failed with status ${response.status}.`);
-    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail });
+    const code = typeof payload?.code === "string" ? payload.code : null;
+    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail, code });
   }
   if (unreadable) {
     const detail = "The response was not valid JSON.";
