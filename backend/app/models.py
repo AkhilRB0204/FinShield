@@ -182,6 +182,10 @@ class ReviewDecision(str, Enum):
     FALSE_POSITIVE = "false_positive"
 
 
+LabelSource = Literal["analyst", "customer"]
+LABEL_SOURCES: tuple[str, ...] = ("analyst", "customer")
+
+
 class Review(BaseModel):
     """The current analyst decision on one transaction. A new decision replaces
     the old one. It never changes the stored assessment: scores stay the engine's."""
@@ -191,6 +195,10 @@ class Review(BaseModel):
     note: str = ""
     # Naive UTC, like every other time FinShield stores.
     reviewed_at: datetime
+    # Who gave the label. A transaction holds at most one current label per
+    # source, so a customer's answer sits next to an analyst's review rather
+    # than replacing it.
+    source: LabelSource = "analyst"
 
 
 class CaseStatus(str, Enum):
@@ -237,3 +245,34 @@ class Case(BaseModel):
     summary: Optional[CaseSummary] = None
     closed_at: Optional[datetime] = None
     close_note: str = ""
+    # Set when a customer said a transaction in the case was not theirs: the
+    # case needs an analyst first. Never changes a score.
+    escalated_at: Optional[datetime] = None
+
+
+class ConfirmationStatus(str, Enum):
+    """A simulated customer confirmation. Enum values are never shown to users."""
+
+    PENDING = "pending"
+    # "Yes, this was me".
+    CUSTOMER_CONFIRMED = "customer_confirmed"
+    # "No, this wasn't me".
+    CUSTOMER_DENIED = "customer_denied"
+    # No answer in time: flagged for analyst follow-up.
+    EXPIRED = "expired"
+
+
+class Confirmation(BaseModel):
+    """A simulated "did you make this purchase?" message to the customer, built
+    from a fixed template (never by a model). Nothing is ever sent: the demo
+    inbox is the only place it appears. Holds no token: tokens are derived
+    from a server secret on demand (see ``confirmations.token_for``)."""
+
+    confirmation_id: str
+    transaction_id: str
+    user_id: str
+    message: str
+    created_at: datetime
+    expires_at: datetime
+    status: ConfirmationStatus = ConfirmationStatus.PENDING
+    answered_at: Optional[datetime] = None

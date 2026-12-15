@@ -8,7 +8,7 @@ import ErrorNotice from "../components/ErrorNotice.jsx";
 import ReviewPanel from "../components/ReviewPanel.jsx";
 import ScoreBar, { scoreSegments } from "../components/ScoreBar.jsx";
 import Skeleton from "../components/Skeleton.jsx";
-import { formatDateTime, formatMoney, formatPoints, riskLevelLabel } from "../format.js";
+import { confirmationStatusLabel, formatDateTime, formatMoney, formatPoints, riskLevelLabel } from "../format.js";
 import { useApi } from "../useApi.js";
 import "./TransactionDetail.css";
 
@@ -81,6 +81,17 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
           headingLevel={headingLevel + 1}
         />
       </Band>
+
+      {txn.confirmation && (
+        <Band>
+          <section>
+            <ConfirmationHeading level={headingLevel + 1} />
+            <p className="txn-quiet">A simulated message to the customer. Nothing is sent anywhere.</p>
+            <p>{txn.confirmation.message}</p>
+            <p>{confirmationStatusLabel(txn.confirmation.status)}</p>
+          </section>
+        </Band>
+      )}
 
       {reviewable && txn.flagged_for_review && (
         <Band>
@@ -181,4 +192,9 @@ function DetailError({ error, onRetry, headingLevel }) {
       <ErrorNotice error={error} subject="The transaction" onRetry={onRetry} />
     </Band>
   );
+}
+
+function ConfirmationHeading({ level }) {
+  const Title = `h${level}`;
+  return <Title>Customer confirmation</Title>;
 }

@@ -5,6 +5,9 @@ import { listTransactions } from "../api.js";
 import Band from "../components/Band.jsx";
 import CaseDetail from "../components/CaseDetail.jsx";
 import CaseList from "../components/CaseList.jsx";
+import CustomerInbox from "../components/CustomerInbox.jsx";
+import FollowUpList from "../components/FollowUpList.jsx";
+import { useUser } from "../UserContext.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import ReviewStats from "../components/ReviewStats.jsx";
 import Skeleton from "../components/Skeleton.jsx";
@@ -44,11 +47,20 @@ function useFilters() {
 }
 
 const CASE_ID = /^case-\d{1,12}$/;
+const USER_ID = /^user_\d{1,6}$/;
 
 /** A case opens inside this page (`?case=case-003709`): the app adds no routes. */
 export default function Transactions() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const { users } = useUser();
   const caseId = params.get("case");
+  const inbox = params.get("inbox");
+  if (inbox !== null) {
+    // "?inbox=1" opens the first customer's inbox; an id opens theirs.
+    const userId = USER_ID.test(inbox) ? inbox : users[0]?.user_id;
+    if (!userId) return <Band><h1>Customer inbox</h1></Band>;
+    return <CustomerInbox userId={userId} onChooseCustomer={(id) => setParams({ inbox: id }, { replace: true })} />;
+  }
   if (caseId !== null) {
     return CASE_ID.test(caseId) ? (
       <CaseDetail caseId={caseId} />
@@ -106,6 +118,15 @@ function TransactionList() {
 
       <Band>
         <ReviewStats />
+      </Band>
+
+      <Band aria-labelledby="follow-up-heading">
+        <h2 id="follow-up-heading">Customer confirmations needing follow-up</h2>
+        <p className="table-count">
+          Simulated messages asking customers about high-risk transactions, where the customer said it wasn't
+          them or did not answer in time. <Link to="/transactions?inbox=1">Open the demo customer inbox</Link>
+        </p>
+        <FollowUpList />
       </Band>
 
       <Band aria-labelledby="cases-heading">

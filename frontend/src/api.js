@@ -36,15 +36,28 @@ const API_KEY = import.meta.env.VITE_API_KEY || null;
 console.info(`[FinShield] API base URL: ${API_URL ?? "not configured (VITE_API_URL is unset)"}`);
 
 export class ApiError extends Error {
-  /** `kind` is "timeout", "network" or "http"; `status` and `detail` are set for "http". */
-  constructor(kind, message, { status = null, detail = null, timeoutSeconds = null, cause } = {}) {
+  /**
+   * `kind` is "timeout", "network" or "http"; `status` and `detail` are set for "http".
+   * `code` is the server's machine-readable reason when it sends one (such as
+   * "api_key_rejected"); it is for branching on, never for display.
+   */
+  constructor(
+    kind,
+    message,
+    { status = null, detail = null, code = null, timeoutSeconds = null, keySent = null, cause } = {},
+  ) {
     super(message, { cause });
     this.name = "ApiError";
     this.kind = kind;
     this.status = status;
     this.detail = detail;
+    this.code = code;
     // For "timeout": how long the request waited.
     this.timeoutSeconds = timeoutSeconds;
+    // For "http": whether the request carried this site's key. A 401 without
+    // one means the site was built with no key (VITE_API_KEY unset), not that
+    // the service refused it. `null` when not known.
+    this.keySent = keySent;
     // The address the request went to, or null when none is configured.
     this.baseUrl = API_URL;
   }
@@ -169,7 +182,9 @@ async function exchange(url, method, body, signal, auth) {
 
   if (!response.ok) {
     const detail = detailToString(payload?.detail, `Request failed with status ${response.status}.`);
-    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail });
+    const code = typeof payload?.code === "string" ? payload.code : null;
+    const keySent = Boolean(auth && API_KEY);
+    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail, code, keySent });
   }
   if (unreadable) {
     const detail = "The response was not valid JSON.";
@@ -290,6 +305,31 @@ export function closeCase(caseId, { decision, note = "" }, { signal } = {}) {
   return request(`/cases/${encodeURIComponent(caseId)}/close`, {
     method: "POST",
     body: { decision, note },
+    signal,
+    auth: true,
+  });
+}
+
+// --- Simulated customer confirmations ---------------------------------------------
+
+/**
+ * A customer's simulated inbox: pending confirmations with their answer tokens,
+ * and past ones. Needs the site's key, because it hands out tokens.
+ */
+export function getInbox(userId, { signal } = {}) {
+  return request(`/customers/${encodeURIComponent(userId)}/inbox`, { signal, auth: true });
+}
+
+/** Confirmations for analysts, newest first. `followUp: true` keeps those needing one. */
+export function listConfirmations({ followUp, signal } = {}) {
+  return request("/confirmations", { query: { follow_up: followUp || undefined }, signal });
+}
+
+/** Answer a confirmation once. `answer` is "yes" or "no". */
+export function answerConfirmation(confirmationId, { userId, token, answer }, { signal } = {}) {
+  return request(`/confirmations/${encodeURIComponent(confirmationId)}/answer`, {
+    method: "POST",
+    body: { user_id: userId, token, answer },
     signal,
     auth: true,
   });

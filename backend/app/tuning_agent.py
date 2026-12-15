@@ -147,23 +147,29 @@ class ReviewMetrics:
 def parse_reviews(items: Sequence[Any]) -> tuple[dict[str, ReviewDecision], int]:
     """Transaction id -> decision from ``Review`` objects or the dicts that
     ``GET /reviews`` returns. Notes are ignored. Returns the labels and how many
-    items were unusable."""
-    labels: dict[str, ReviewDecision] = {}
+    items were unusable.
+
+    A transaction can carry a label from an analyst and one from the customer
+    (a simulated confirmation). When both exist the analyst's is used: the
+    analyst saw the customer's answer too. An item without a source is an
+    analyst's, as every review was before sources were recorded."""
+    by_source: dict[str, dict[str, ReviewDecision]] = {"analyst": {}, "customer": {}}
     unusable = 0
     for item in items:
         if isinstance(item, Review):
-            labels[item.transaction_id] = item.decision
+            by_source[item.source][item.transaction_id] = item.decision
             continue
         try:
             tid, decision = item["transaction_id"], ReviewDecision(item["decision"])
-        except (TypeError, KeyError, ValueError):
+            source = item.get("source", "analyst")
+        except (TypeError, KeyError, ValueError, AttributeError):
             unusable += 1
             continue
-        if not isinstance(tid, str):
+        if not isinstance(tid, str) or source not in by_source:
             unusable += 1
             continue
-        labels[tid] = decision
-    return labels, unusable
+        by_source[source][tid] = decision
+    return {**by_source["customer"], **by_source["analyst"]}, unusable
 
 
 class ReviewLabels:

@@ -92,6 +92,12 @@ REVIEWS = Budget(
     per_minute=_env_int("REVIEW_PER_MINUTE", 20),
     per_day=_env_int("REVIEW_PER_DAY", 1000),
 )
+# Answers to simulated customer confirmations. Tight, because each attempt is
+# also a guess at a token: spent before the token is checked.
+CONFIRMATIONS = Budget(
+    per_minute=_env_int("CONFIRM_PER_MINUTE", 10),
+    per_day=_env_int("CONFIRM_PER_DAY", 500),
+)
 
 
 def visitor(request: Request) -> str:

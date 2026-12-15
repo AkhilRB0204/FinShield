@@ -1,0 +1,38 @@
+.inbox-simulation {
+  max-width: var(--measure);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline);
+}
+
+.inbox-list {
+  list-style: none;
+  margin: 0 0 var(--space-5);
+  padding: 0;
+}
+
+.inbox-message {
+  max-width: var(--measure);
+  padding: var(--space-4) 0;
+  border-bottom: var(--hairline);
+}
+
+.inbox-text {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-serif);
+  font-size: var(--text-prose);
+  overflow-wrap: anywhere;
+}
+
+.inbox-meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--slate);
+}
+
+.inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

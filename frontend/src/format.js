@@ -75,9 +75,18 @@ const REVIEW_DECISIONS = {
   false_positive: "Marked as a false positive by an analyst",
 };
 
-/** Fixed lookup: a review `decision` arrives as an enum value and is never shown raw. */
-export function reviewDecisionLabel(decision) {
-  return REVIEW_DECISIONS[decision] ?? "Reviewed";
+const CUSTOMER_DECISIONS = {
+  confirmed: "Customer said it wasn't them",
+  false_positive: "Customer confirmed it was them",
+};
+
+/**
+ * Fixed lookup: a review `decision` arrives as an enum value and is never shown
+ * raw. `source` is who gave the label: an analyst (the default) or the customer.
+ */
+export function reviewDecisionLabel(decision, source = "analyst") {
+  const labels = source === "customer" ? CUSTOMER_DECISIONS : REVIEW_DECISIONS;
+  return labels[decision] ?? "Reviewed";
 }
 
 /**
@@ -145,4 +154,23 @@ const SUMMARY_SOURCES = {
 export function caseSummarySourceNote(source, fallbackReason) {
   if (SUMMARY_SOURCES[source]) return SUMMARY_SOURCES[source];
   return explanationSourceNote(fallbackReason);
+}
+
+const CONFIRMATION_STATUSES = {
+  pending: "Waiting for the customer",
+  customer_confirmed: "Customer confirmed it was them",
+  customer_denied: "Customer said it wasn't them",
+  expired: "No answer in time: analyst follow-up needed",
+};
+
+/** Fixed lookup: a confirmation `status` arrives as an enum value and is never shown raw. */
+export function confirmationStatusLabel(status) {
+  return CONFIRMATION_STATUSES[status] ?? "Unknown";
+}
+
+const LABEL_SOURCES = { analyst: "Analyst", customer: "Customer" };
+
+/** Fixed lookup: who gave a label (`source`), never shown raw. */
+export function labelSourceLabel(source) {
+  return LABEL_SOURCES[source] ?? "Unknown";
 }
