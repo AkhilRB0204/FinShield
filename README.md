@@ -308,6 +308,7 @@ An experiment (`python -m experiments.new_payee_signal`, tuning set only, not in
 
 - **Synthetic tuning data.** Rules were tuned on synthetic data built around the patterns they target.
 - **Keyword- and structure-based message rules.** New scam wording can get through. The red team gets 2 of 199 message variants past the detector at both seeds, but its wording comes from one fixed synonym list that the patterns were designed after. The scam patterns were also designed and measured on messages written by one author.
+- **Openers with no request aren't caught, on purpose.** Many scams start with a harmless first text ("Hi, is this Kevin?", "Are we still on for golf Saturday?") and ask for money only after the reader replies. With nothing asked for, nothing in the message tells a scam opener from a wrong number, and flagging every unknown greeting would bury real alerts. The detector scores the later message that makes the request. The `heldout_v2` set keeps three such openers as scams, so the report counts them as misses (`backend/evaluation/messages.md`).
 - **PaySim has no location or merchant data,** so it can't test the geographic rule or anything merchant-based.
 - **Thefts that spend like the customer.** The Multi-day spending rule catches thefts that push a few days' total well above usual. A thief who keeps each day near one usual day's spending, in usual places, categories and hours, still evades: the red team's combined tactic gets through every time.
 
