@@ -162,8 +162,12 @@ def _host(url: str) -> str:
     return host
 
 
-def _defanged_links(text: str, endings: frozenset[str], covered: list[tuple[int, int]]) -> list[tuple[Link, tuple[int, int]]]:
-    """Links written so they cannot be clicked, with the span each covers.
+def _defanged_links(
+    text: str, endings: frozenset[str], covered: list[tuple[int, int]], bare_domains: bool = False
+) -> list[tuple[Link, tuple[int, int]]]:
+    """Links written so they cannot be clicked, with the span each covers; and, with
+    ``bare_domains``, plain addresses with no scheme and no path
+    ("netflix-billing.example.com"), which are links to the reader all the same.
 
     An address counts when it ends in one of ``endings`` and is written in a disguised
     way: "hxxp", or a dot as "[.]", "(.)", "{.}", "[dot]", "(dot)" or " dot ". With
@@ -171,6 +175,9 @@ def _defanged_links(text: str, endings: frozenset[str], covered: list[tuple[int,
     com era" is not a link, and one like that written after "@" or "at" is an email
     address."""
     found = []
+    # Ordinary URLs ("https://...", "www..."): a plain address that starts inside one
+    # is part of it, not a second link ("https://xn--pypal-4ve.com" holds "pypal-4ve.com").
+    urls = [m.span() for m in _BARE_URL_RE.finditer(text)] if bare_domains else []
     for match in _DEFANGED_RE.finditer(text):
         start = match.start()
         if any(s <= start < e for s, e in covered):
@@ -181,7 +188,20 @@ def _defanged_links(text: str, endings: frozenset[str], covered: list[tuple[int,
         bracketed = any("[" in d or "(" in d or "{" in d for d in dots)
         spelled = any(d.strip().lower() == "dot" for d in dots)
         hxxp = "xx" in scheme.lower()
-        if not (bracketed or spelled or hxxp) or labels[-1].lower() not in endings:
+        if labels[-1].lower() not in endings:
+            continue
+        if not (bracketed or spelled or hxxp):
+            # A plain address. The ending must be a listed one, so "e.g." and "Node.js"
+            # are not links; every part must hold a letter, so "3.5" is not either; and
+            # one followed by "@" is the first half of an email address.
+            if not bare_domains or not all(_LATIN_RE.search(label) for label in labels):
+                continue
+            if text[match.end():match.end() + 1] == "@" or text[start - 1:start] == "-":
+                continue
+            if any(s <= start < e for s, e in urls):
+                continue
+            url = match.group(0).rstrip(".,;:!?")
+            found.append((Link(url=url, host=".".join(labels).lower()), match.span()))
             continue
         if spelled and not (bracketed or hxxp) and not path:
             # Spelled out with no path: too short to be an address, or an email address
@@ -194,7 +214,7 @@ def _defanged_links(text: str, endings: frozenset[str], covered: list[tuple[int,
     return found
 
 
-def _links(text: str, obfuscated_link_endings: tuple[str, ...] = ()) -> tuple[Link, ...]:
+def _links(text: str, obfuscated_link_endings: tuple[str, ...] = (), bare_domains: bool = False) -> tuple[Link, ...]:
     links: list[Link] = []
     seen: set[tuple[str, Optional[str]]] = set()
 
@@ -213,7 +233,8 @@ def _links(text: str, obfuscated_link_endings: tuple[str, ...] = ()) -> tuple[Li
         add(match.group(2), match.group(1).strip() or None)
         covered.append(match.span())
     if obfuscated_link_endings:
-        for link, span in _defanged_links(text, frozenset(e.lower() for e in obfuscated_link_endings), covered):
+        endings = frozenset(e.lower() for e in obfuscated_link_endings)
+        for link, span in _defanged_links(text, endings, covered, bare_domains):
             if (link.url, None) not in seen:
                 seen.add((link.url, None))
                 links.append(link)
@@ -231,12 +252,20 @@ def _link_endings(rules: Registry) -> tuple[str, ...]:
     return tuple(link_rule.params.get("obfuscated_link_endings", ())) if link_rule else ()
 
 
+def _bare_domains(rules: Registry) -> bool:
+    """Whether plain addresses with no scheme ("example.com") are read as links."""
+    link_rule = rules.get("suspicious_link")
+    return bool(link_rule.params.get("read_bare_domains", False)) if link_rule else False
+
+
 def _parsed(text: str, rules: Registry) -> ParsedMessage:
-    return parse_message(text, _link_endings(rules))
+    return parse_message(text, _link_endings(rules), _bare_domains(rules))
 
 
 @lru_cache(maxsize=64)
-def parse_message(text: str, obfuscated_link_endings: Optional[tuple[str, ...]] = None) -> ParsedMessage:
+def parse_message(
+    text: str, obfuscated_link_endings: Optional[tuple[str, ...]] = None, bare_domains: Optional[bool] = None
+) -> ParsedMessage:
     """Split leading email headers from the body.
 
     Only known header names count (From, Reply-To, To, Cc, Subject, Date and
@@ -251,6 +280,8 @@ def parse_message(text: str, obfuscated_link_endings: Optional[tuple[str, ...]] 
     """
     if obfuscated_link_endings is None:
         obfuscated_link_endings = _link_endings(MESSAGE_RULES)
+    if bare_domains is None:
+        bare_domains = _bare_domains(MESSAGE_RULES)
     invisible = _invisible_in(text)
     zero_width_words = _zero_width_words(text, invisible)
     if invisible:
@@ -277,7 +308,7 @@ def parse_message(text: str, obfuscated_link_endings: Optional[tuple[str, ...]] 
         reply_to=reply_to.strip().lower(),
         subject=_unmix(headers.get("subject", "")),
         body=_unmix(body),
-        links=_links(text, obfuscated_link_endings),
+        links=_links(text, obfuscated_link_endings, bare_domains),
         zero_width_words=zero_width_words,
         mixed_alphabet_words=_dedupe(mixed),
     )

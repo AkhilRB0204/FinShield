@@ -37,7 +37,16 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BACKEND_DIR / "evaluation" / "messages"
 BEFORE_PATH = DATA_DIR / "registry_before.json"
 REPORT_PATH = BACKEND_DIR / "evaluation" / "messages.md"
-SPLITS = ("design", "held-out", "all")
+# "all" is the labelled set (both halves). "heldout_v2" is a separate set written
+# before the generalization fix and scored once after it (see ``v2_report``).
+SPLITS = ("design", "held-out", "heldout_v2", "all")
+HELDOUT_V2_PATH = DATA_DIR / "heldout_v2.jsonl"
+# Every message's score with the detector as it stood before the fix, and the
+# heldout_v2 file's SHA-256 at that moment.
+V2_BEFORE_PATH = DATA_DIR / "v2_before.json"
+# heldout_v2's scores with the fix, taken the one time it was scored, before a
+# follow-up fix made after seeing what it missed: the clean held-out result.
+V2_ONCE_PATH = DATA_DIR / "v2_after_once.json"
 
 SCAM_TYPE_LABELS = {
     "impostor_family": "Impostor family or new number",
@@ -49,6 +58,24 @@ SCAM_TYPE_LABELS = {
     "tech_support_callback": "Tech-support callback",
     "threat_urgency": "Threat of arrest, closure or exposure",
     "payment_channel_stranger": "Gift card, wire, crypto or payment app to a stranger",
+}
+V2_SCAM_TYPE_LABELS = {
+    "bare_domain_link": "Link written as a bare domain",
+    "account_security_link": "Account-security alarm with a link",
+    "prize_fee": "Prize that requires a fee",
+    "emergency_secrecy": "Emergency money request with secrecy",
+    "overpayment": "Buyer overpayment",
+    "investment_pitch": "Investment pitch with promised returns",
+    "opener_no_request": "Opener with no request (not caught on purpose)",
+}
+V2_LEGITIMATE_TYPE_LABELS = {
+    "legit_domain_mention": "Message that mentions a website",
+    "legit_security_alert": "Real security notice",
+    "legit_prize": "Real prize or small fee",
+    "legit_family_emergency": "Real family emergency",
+    "legit_marketplace": "Real marketplace payment or refund",
+    "legit_investment": "Real investment message",
+    "legit_greeting": "Real introduction",
 }
 LEGITIMATE_TYPE_LABELS = {
     "verification_code": "Verification code",
@@ -80,6 +107,11 @@ def load_messages(data_dir: Path = DATA_DIR) -> list[LabelledMessage]:
                 row = json.loads(line)
                 out.append(LabelledMessage(row["id"], row["type"], row["split"], row["text"], scam))
     return out
+
+
+def load_heldout_v2(path: Path = HELDOUT_V2_PATH) -> list[LabelledMessage]:
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [LabelledMessage(r["id"], r["type"], "heldout_v2", r["text"], bool(r["scam"])) for r in rows]
 
 
 def registry_to_json(rules: Registry) -> dict[str, Any]:
@@ -122,7 +154,9 @@ def evaluate_messages(
     message's score."""
     if split not in SPLITS:
         raise ValueError(f"split must be one of {SPLITS}")
-    data = [m for m in (load_messages() if messages is None else messages) if split == "all" or m.split == split]
+    if messages is None:
+        messages = load_heldout_v2() if split == "heldout_v2" else load_messages()
+    data = [m for m in messages if split == "all" or m.split == split]
     counts: Counter[tuple[str, bool]] = Counter()
     flagged: Counter[tuple[str, bool]] = Counter()
     scores = []
@@ -151,8 +185,8 @@ def evaluate_messages(
         "recall": tp / scams if scams else 0.0,
         "precision": tp / (tp + fp) if tp + fp else 0.0,
         "false_positive_rate": fp / legit if legit else 0.0,
-        "scam_types": rows(SCAM_TYPE_LABELS, True),
-        "legitimate_types": rows(LEGITIMATE_TYPE_LABELS, False),
+        "scam_types": rows({**SCAM_TYPE_LABELS, **V2_SCAM_TYPE_LABELS}, True),
+        "legitimate_types": rows({**LEGITIMATE_TYPE_LABELS, **V2_LEGITIMATE_TYPE_LABELS}, False),
         "scores": scores,
     }
 
@@ -221,7 +255,116 @@ def report_data(before_rules: Registry, after_rules: Registry = MESSAGE_RULES) -
         "registry_after": registry_hash(after_rules),
         "redteam_before": json.loads(REDTEAM_BEFORE_PATH.read_text(encoding="utf-8")),
         "redteam_after": {k: after_red[k] for k in ("summary", "by_category", "by_mutation", "not_counted")},
+        "v2": v2_report(after_rules) if V2_BEFORE_PATH.exists() else None,
     }
+
+
+def v2_report(after_rules: Registry = MESSAGE_RULES, before_path: Path = V2_BEFORE_PATH) -> dict[str, Any]:
+    """Before and after the generalization fix on the design half, the held-out half
+    and heldout_v2. "Before" is the frozen per-message scores in ``before_path``,
+    taken before any change, because the fix changed detection code as well as the
+    registry. Scores heldout_v2: run once, when the fix is final. Writes nothing."""
+    frozen = json.loads(before_path.read_text(encoding="utf-8"))
+    before_scores, threshold = frozen["scores"], frozen["review_threshold"]
+    once = json.loads(V2_ONCE_PATH.read_text(encoding="utf-8"))["scores"] if V2_ONCE_PATH.exists() else None
+    sets = {}
+    for split in ("design", "held-out", "heldout_v2"):
+        after = evaluate_messages(after_rules, split=split, threshold=threshold)
+        hit_before = {row["id"]: before_scores[row["id"]] >= threshold for row in after["scores"]}
+        hit_once = (
+            {row["id"]: once[row["id"]] >= threshold for row in after["scores"]}
+            if once is not None and split == "heldout_v2" else None
+        )
+        types = []
+        for t in after["scam_types"] + after["legitimate_types"]:
+            ids = [row["id"] for row in after["scores"] if row["type"] == t.type and row["scam"] == t.scam]
+            types.append({"label": t.label, "scam": t.scam, "messages": t.messages,
+                          "before": sum(hit_before[i] for i in ids), "after": t.flagged,
+                          "once": sum(hit_once[i] for i in ids) if hit_once else None})
+        sets[split] = {
+            "scams": after["scams"],
+            "legitimate": after["legitimate"],
+            "caught_before": sum(hit_before[r["id"]] for r in after["scores"] if r["scam"]),
+            "caught_after": after["true_positives"],
+            "flagged_before": sum(hit_before[r["id"]] for r in after["scores"] if not r["scam"]),
+            "flagged_after": after["false_positives"],
+            "caught_once": sum(hit_once[r["id"]] for r in after["scores"] if r["scam"]) if hit_once else None,
+            "flagged_once": sum(hit_once[r["id"]] for r in after["scores"] if not r["scam"]) if hit_once else None,
+            "types": types,
+            "missed_after": [
+                {"id": r["id"], "type": r["type"], "score": r["score"]}
+                for r in after["scores"] if r["scam"] and r["score"] < threshold
+            ],
+        }
+    digest = hashlib.sha256(HELDOUT_V2_PATH.read_bytes()).hexdigest()
+    return {"sets": sets, "threshold": threshold, "heldout_v2_unchanged": digest == frozen["heldout_v2_sha256"]}
+
+
+def v2_markdown(v2: Mapping[str, Any]) -> list[str]:
+    names = {"design": "Labelled set, design half", "held-out": "Labelled set, held-out half", "heldout_v2": "heldout_v2"}
+    labels = {**V2_SCAM_TYPE_LABELS, **SCAM_TYPE_LABELS}
+    rows = "\n".join(
+        f"| {names[k]} | {r['caught_before']}/{r['scams']} | {r['caught_after']}/{r['scams']} "
+        f"| {r['flagged_before']}/{r['legitimate']} | {r['flagged_after']}/{r['legitimate']} |"
+        for k, r in v2["sets"].items()
+    )
+    v2s = v2["sets"]["heldout_v2"]
+    has_once = v2s.get("caught_once") is not None
+    type_rows = "\n".join(
+        f"| {t['label']} | {'Scam' if t['scam'] else 'Legitimate'} | {t['messages']} | {t['before']} | "
+        + (f"{t['once']} | " if has_once else "") + f"{t['after']} |"
+        for t in v2s["types"]
+    )
+    once_note = (
+        f"**Clean held-out result: {v2s['caught_once']} of {v2s['scams']} scams caught and {v2s['flagged_once']} of "
+        f"{v2s['legitimate']} legitimate flagged**, from the one time heldout_v2 was scored "
+        "(`evaluation/messages/v2_after_once.json`). After seeing which scam it missed (`v2s04`, a fake order "
+        "alert with a link to cancel), a follow-up fix added a pattern for purchase alerts with a link to cancel or "
+        "dispute, designed on new examples in the tests. The \"after\" columns below include that follow-up, so "
+        "for that tactic they are not a held-out measure."
+        if has_once else ""
+    )
+    missed = "\n".join(f"- `{m['id']}` ({labels.get(m['type'], m['type'])}), score {m['score']:.1f}" for m in v2s["missed_after"])
+    return [
+        "## Generalization fix: unseen tactics (heldout_v2)",
+        "An independent tester's unseen scams were mostly missed (3 of 10 caught, 0 of 18 legitimate flagged). "
+        "The fix targets the tactics behind those misses, not the tester's messages, which are not in this "
+        "repository. `evaluation/messages/heldout_v2.jsonl` (41 messages: at least 3 scams and 1 legitimate "
+        "counterexample per tactic) was written **before** the fix, its scores with the unchanged detector were "
+        "frozen in `evaluation/messages/v2_before.json` together with the file's SHA-256, and it was scored with the "
+        "fixed detector once, for this report. A test fails if the file changes after the freeze"
+        + ("" if v2["heldout_v2_unchanged"] else " (**it has changed: these numbers are not clean**)")
+        + ". The same author wrote heldout_v2 and the fix, so even these numbers are somewhat optimistic.",
+        f"Flagged means a score of at least {v2['threshold']:g}, the unchanged review threshold.\n\n"
+        "| Set | Scams caught before | Scams caught after | Legitimate flagged before | Legitimate flagged after |\n"
+        "|---|---:|---:|---:|---:|\n" + rows,
+        *([once_note] if once_note else []),
+        "### heldout_v2 by type\n\n| Type | Kind | Messages | Flagged before | "
+        + ("Flagged after the fix, scored once | Flagged after the follow-up |\n|---|---|---:|---:|---:|---:|\n"
+           if has_once else "Flagged after |\n|---|---|---:|---:|---:|\n")
+        + type_rows,
+        "### heldout_v2 scams still missed\n\n" + (missed or "None.")
+        + "\n\nOpeners with no request (\"Hi, is this Kevin?\") are left uncaught on purpose: with nothing asked "
+        "for, nothing tells a scam opener from a wrong number. See the README's known limits.",
+        "### What changed in this fix",
+        "- **Bare domains are links.** `word.word.tld` with no `https://` and no path is read as a link when it ends "
+        "in a listed ending (`read_bare_domains` in the Suspicious link rule). \"e.g.\", \"Node.js\", \"3.5\", "
+        "\"U.S.\" and email addresses are not.\n"
+        "- **Security alarm with a link:** a blocked login, unusual sign-in or unknown device, an instruction to secure "
+        "or confirm the account, and a link that is not the brand's own site.\n"
+        "- **Prize with a fee:** a prize, giveaway, draw or winnings with a fee tied to claiming it (activation, "
+        "release, processing, shipping, or tax before payout). It replaces the old prize shape, which counted any "
+        "\"fee\" or \"tax\" next to an amount and so flagged a raffle's ticket price.\n"
+        "- **Emergency with secrecy:** a relative, an emergency (accident, bail, hospital, stranded), a request to keep "
+        "it secret or a lawyer who will call, and money.\n"
+        "- **Overpayment:** a payment or check, more than the price, and the difference sent back or to a mover or shipper.\n"
+        "- **Purchase alert with a link (follow-up):** a purchase, order or charge, an instruction to cancel or "
+        "dispute it, and a link that is not the brand's own site. Real alerts that say to call the number on the card "
+        "or link to the brand's own site do not match.\n"
+        "- **Investment pitch:** guaranteed or per-day/per-week returns, a mentor, platform or trading group, and a "
+        "small start. No longer needs cryptocurrency to be named.\n"
+        "- Transaction rules and the review threshold are unchanged.",
+    ]
 
 
 def markdown(data: Mapping[str, Any]) -> str:
@@ -316,6 +459,8 @@ def markdown(data: Mapping[str, Any]) -> str:
         "- **Look-alike links** now read brand names in hyphenated subdomains (`usps-redelivery.example.net`).\n"
         "- Transaction rules and the review threshold are unchanged.",
     ]
+    if data.get("v2"):
+        out += v2_markdown(data["v2"])
     return "\n\n".join(out) + "\n"
 
 

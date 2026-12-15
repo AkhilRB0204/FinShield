@@ -387,6 +387,10 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "ru", "cn", "xyz", "top", "online", "site", "app", "live", "shop", "club", "icu",
                 "vip", "cc", "me", "tk", "gov", "edu",
             ],
+            # Read a plain address with no "https://" and no path ("netflix-billing.example.com")
+            # as a link too, when it ends in one of the endings above. Text such as "e.g." or
+            # "Node.js" does not end in one, and an address directly after "@" is an email.
+            "read_bare_domains": True,
             # A brand name with a letter written twice ("paypall", "netflixx") still imitates it.
             "collapse_repeated_letters": True,
             "shorteners": [
@@ -502,6 +506,8 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                 "amount": r"[$€£]\s?\d[\d,]*(?:\.\d{2})?",
                 # "guaranteed 20% weekly returns", "guaranteed daily profit"
                 "guaranteed returns": r"(?i)\bguaranteed\s+(?:\S+\s+){0,3}?(?:returns?|profits?|gains|income)\b",
+                # "4% daily", "5% every day", "30% weekly", "2.5% per day"
+                "periodic returns": r"(?i)\b\d+(?:\.\d+)?\s?%\s+(?:(?:a|per|each|every)\s+)?(?:day|daily|week|weekly)\b",
             },
             "structures": [
                 {
@@ -820,12 +826,136 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                     ],
                 },
                 {
-                    # Real prizes are not paid for: a fee to receive one is the scam.
-                    "name": "a prize that has to be paid for first",
+                    # A security alarm about the account and a link to act on it. A real alert
+                    # either has no link or links to the brand's own site, which does not count.
+                    # "Reset your password" alone is left out: real reset emails carry a link.
+                    "name": "a security alarm with a link to act on it",
+                    "link_satisfies_group": 2,
                     "groups": [
-                        ["you won", "you've won", "you have won", "winner", "lottery", "prize", "sweepstakes"],
-                        ["fee", "fees", "charge", "tax", "taxes"],
-                        ["{amount}"],
+                        [
+                            "login attempt", "log-in attempt", "sign-in attempt", "unusual sign-in", "unusual login",
+                            "suspicious sign-in", "suspicious login", "unrecognized device", "unrecognised device",
+                            "unknown device", "new device", "someone tried", "tried to sign in", "tried to log in",
+                            "tried to access", "was blocked", "we blocked", "unauthorized access",
+                            "unauthorised access",
+                        ],
+                        [
+                            "secure your account", "protect your account", "keep your account safe",
+                            "confirm it's you", "confirm it was you", "confirm that it's you", "verify it's you",
+                            "verify it was you", "if this wasn't you", "if this was not you", "if it wasn't you",
+                            "if you did not", "if you didn't", "will be locked", "verify your account",
+                        ],
+                        [],
+                    ],
+                },
+                {
+                    # Real prizes are not paid for: a fee to receive one is the scam. Only fees
+                    # tied to claiming count, so a raffle ticket's price or an entry fee is not
+                    # one. (Replaced "a prize that has to be paid for first", which counted any
+                    # "fee" or "tax" next to an amount.)
+                    "name": "a prize or giveaway that charges a fee to claim it",
+                    "groups": [
+                        [
+                            "you won", "you've won", "you have won", "winner", "winners", "winnings", "lottery",
+                            "prize", "sweepstakes", "giveaway", "jackpot", "cash award", "award", "draw",
+                            "selected to receive", "been selected",
+                        ],
+                        [
+                            "activation fee", "release fee", "processing fee", "clearance fee", "handling fee",
+                            "shipping fee", "delivery fee", "transfer fee", "redemption fee", "claim fee",
+                            "shipping and activation", "shipping and handling", "tax before", "taxes before",
+                            "before payout", "before the payout", "fee to claim", "fee to release", "fee to receive",
+                            "fee is required", "pay the tax", "pay the taxes", "cover the fee", "cover the shipping",
+                        ],
+                    ],
+                },
+                {
+                    # The "grandparent" pattern: a relative in trouble, money, and a request to
+                    # keep it secret or to deal with a lawyer instead of the family.
+                    "name": "an emergency money request from a relative that asks for secrecy",
+                    "groups": [
+                        [
+                            "mom", "mum", "dad", "grandma", "grandpa", "grandmother", "grandfather", "grandson",
+                            "granddaughter", "nana", "auntie", "aunt", "uncle", "nephew", "niece", "it's me",
+                            "your son", "your daughter",
+                        ],
+                        [
+                            "accident", "bail", "arrested", "in jail", "jail", "hospital", "stranded", "stolen",
+                            "police", "lawyer", "attorney", "custody",
+                        ],
+                        [
+                            "don't tell", "do not tell", "dont tell", "not tell", "keep this between us",
+                            "between us", "keep it quiet", "keep this quiet", "keep it a secret", "our secret",
+                            "lawyer will call", "lawyer will contact", "attorney will call", "attorney will contact",
+                            "don't want dad to", "don't want mom to", "don't want mum to",
+                        ],
+                        [
+                            "{amount}", "wire", "send money", "send me", "transfer", "zelle", "venmo", "cash app",
+                            "western union", "moneygram", "gift card", "bail money", "need money", "need cash",
+                        ],
+                    ],
+                },
+                {
+                    # A buyer pays more than the price, then wants the excess back or passed to a
+                    # mover or shipper. The payment bounces after the money has gone.
+                    "name": "an overpayment by a buyer with the difference to be sent on",
+                    "groups": [
+                        [
+                            "check", "cheque", "cashier's check", "cashier's cheque", "money order", "payment",
+                            "sent you", "i sent", "i've sent", "accidentally sent",
+                        ],
+                        [
+                            "more than the price", "more than the asking", "over the price", "over the asking",
+                            "more than", "instead of", "too much", "extra", "excess",
+                        ],
+                        [
+                            "the difference", "the balance", "the extra", "the excess", "the rest back",
+                            "my mover", "the mover", "the shipper", "shipping agent", "pay the mover",
+                            "pay the shipper", "send it back", "refund the",
+                        ],
+                    ],
+                },
+                {
+                    # An investment pitch: returns promised as certain or as a fixed rate per day or
+                    # week, a mentor, platform or trading group, and a small amount to start.
+                    "name": "an investment pitch with promised returns and a small start",
+                    "groups": [
+                        [
+                            "{guaranteed returns}", "{periodic returns}", "guaranteed profit", "guaranteed profits",
+                            "zero risk", "no risk", "risk-free", "totally guaranteed", "returns guaranteed",
+                        ],
+                        [
+                            "mentor", "trading platform", "platform", "trading team", "trading bot", "signals group",
+                            "vip group", "investment assistant", "investing", "trading", "invest", "investment",
+                        ],
+                        [
+                            "start with", "start small", "only need", "minimum deposit", "to start", "starting with",
+                            "you only need", "{amount}",
+                        ],
+                    ],
+                },
+                {
+                    # A purchase or charge the reader did not make, and a link to cancel or dispute
+                    # it. A real alert says to call the number on the card or open the app, or links
+                    # to the brand's own site, which does not count.
+                    "name": "a purchase alert with a link to cancel or dispute it",
+                    "link_satisfies_group": 2,
+                    "groups": [
+                        [
+                            "an order for", "order was placed", "order has been placed", "order placed",
+                            "purchase of", "a purchase", "you were charged", "you have been charged",
+                            "has been charged", "was charged", "will be charged", "charge of",
+                            "subscription has renewed", "subscription renewed", "auto-renewal", "has been renewed",
+                            "payment of",
+                        ],
+                        [
+                            "cancel it", "cancel now", "cancel this order", "cancel the order", "cancel your order",
+                            "cancel this purchase", "cancel the purchase", "cancel the charge", "cancel the payment",
+                            "if you did not make", "if you didn't make", "if you did not authorize",
+                            "if you didn't authorize", "did not authorize", "didn't authorize", "not authorized by you",
+                            "dispute", "request a refund",
+                        ],
+                        [],
                     ],
                 },
                 {
