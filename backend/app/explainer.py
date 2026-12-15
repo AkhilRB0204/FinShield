@@ -238,7 +238,19 @@ def explain(
     except Exception:  # The explanation is never load-bearing; detection has already run.
         logger.warning("Explanation call failed for %s; using fallback", assessment.transaction_id, exc_info=True)
         return _fallback(subject, assessment, rules)
+    return explanation_from_reply(subject, assessment, text, rules)
 
+
+def explanation_from_reply(
+    subject: ExplanationSubject,
+    assessment: RiskAssessment,
+    text: str,
+    rules: Registry = RULES,
+) -> Explanation:
+    """What a reader is shown for the model reply ``text``: the parsed reply, or
+    the fallback when it does not parse or breaks a writing rule. The live path
+    and the faithfulness evaluation (``faithfulness.py``) share this, so the
+    evaluation measures exactly what the product would show."""
     parsed = _parse(text)
     if parsed is None:
         logger.warning("Unparseable explanation for %s; using fallback", assessment.transaction_id)
