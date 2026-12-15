@@ -274,6 +274,33 @@ Single tactics rarely work, but all of them combined evade every time. Each dist
 
 ---
 
+## Explanation faithfulness
+
+The language model explains a decision; it never makes one. `backend/app/faithfulness.py` measures how often an explanation says something the scoring didn't. It uses a fixed-seed sample of 200 transactions and 100 messages, stratified by risk level. Six checks run separately on each explanation:
+
+- every indicator it names actually fired;
+- it mentions the top-scoring indicator;
+- amounts, merchant, score and risk level match the assessment exactly;
+- it never implies an AI decided or changed the score;
+- the recommended action fits the risk level;
+- it passes the writing rules.
+
+Results are in [`backend/evaluation/faithfulness.md`](backend/evaluation/faithfulness.md).
+
+The deterministic template fails 0 of 300 checks. It only repeats the details of indicators that fired, so this also shows the checks' phrase lists raise no false alarms on this sample. Gemini's column is empty until replies are fetched.
+
+```bash
+cd backend
+python -m app.faithfulness              # report from cached replies only; no model calls
+python -m app.faithfulness --calls 200  # fetch up to 200 uncached Gemini replies first
+```
+
+Each Gemini reply is cached in `backend/evaluation/faithfulness/cache.jsonl`, keyed by the model and the exact prompt. Reruns therefore cost nothing and give the same numbers. Free-tier limits are spread over days by rerunning with `--calls`; a run stops at the first rate-limit error. The report shows each check for Gemini's raw reply and for what a reader would actually see once the fallback has replaced replies that break a writing rule. It also counts how often the fallback did so, and why.
+
+Once 20 Gemini replies are cached, the run writes `backend/evaluation/faithfulness/human_grades.csv`. It holds 20 Gemini and 20 template explanations, shuffled and unlabelled, with columns for *accurate*, *clear* and *notes*. The answer key is kept in `human_key.json`. A sheet with grades in it is never overwritten, and the report reads the grades back in.
+
+---
+
 ## Outside data: PaySim
 
 `python -m app.external_eval` scores the transaction rules on PaySim, a public synthetic mobile-money dataset. It is split by time: steps 1 to 400 (one step per hour) are the tuning set, and steps 401 onward are held out. The Account drain rule was designed on the tuning set only. The held-out set was run once, after the design was frozen as v1.1, and the code refuses to read it again for the same design. The full report is `backend/evaluation/paysim.md`.
