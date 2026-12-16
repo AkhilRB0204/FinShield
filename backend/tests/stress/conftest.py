@@ -118,9 +118,28 @@ def tool_call(name: str, arguments: Any = None, call_id: str = "call_1", raw: Op
     return SimpleNamespace(id=call_id, function=SimpleNamespace(name=name, arguments=text))
 
 
+# Placeholders ``FakeModel`` replaces with the request's own schema enums, so a
+# scripted reply lists exactly the indicators that fired and the right action.
+FIRED, RIGHT_ACTION = "__FIRED__", "__ACTION__"
+
+
 def explanation(text: str = "This purchase is far above the customer's usual spending.",
-                action: str = "Hold it for manual review.") -> str:
-    return f"EXPLANATION: {text}\nACTION: {action}"
+                action: str = RIGHT_ACTION, indicators: Any = FIRED, caveats: tuple[str, ...] = ()) -> str:
+    """A structured explanation reply, as JSON text."""
+    return json.dumps({"summary": text, "indicators_mentioned": indicators,
+                       "recommended_action": action, "caveats": list(caveats)})
+
+
+def _fill_placeholders(response: Any, request: dict[str, Any]) -> Any:
+    schema = (request.get("response_format") or {}).get("json_schema", {}).get("schema")
+    message = response.choices[0].message if getattr(response, "choices", None) else None
+    if schema is None or message is None or not isinstance(message.content, str):
+        return response
+    props = schema["properties"]
+    message.content = (message.content
+                       .replace(json.dumps(FIRED), json.dumps(props["indicators_mentioned"]["items"]["enum"]))
+                       .replace(json.dumps(RIGHT_ACTION), json.dumps(props["recommended_action"]["enum"][0])))
+    return response
 
 
 class FakeModel:
@@ -140,7 +159,7 @@ class FakeModel:
     def _create(self, **request):
         with self._lock:
             self.requests.append(copy.deepcopy(request))
-        return self.script(request)
+        return _fill_placeholders(self.script(request), request)
 
     @property
     def explanation_requests(self) -> list[dict[str, Any]]:

@@ -37,6 +37,7 @@ from .models import ExplanationSubject, FraudFlag, RiskAssessment, RiskLevel
 from .rules import RuleConfig
 from .scoring import assessment_from_flags
 from .scoring import flag as _flag
+from .untrusted_text import quoted
 
 Registry = Mapping[str, RuleConfig]
 Rule = Callable[[str, Registry], Optional[FraudFlag]]
@@ -811,7 +812,7 @@ def message_subject(text: str, review_threshold: float = REVIEW_THRESHOLD) -> Ex
     return ExplanationSubject(
         noun="message",
         facts=facts,
-        summary=f"This message from {message.sender_address}" if message.sender_address else "This message",
+        summary=f"This message from {quoted(message.sender_address)}" if message.sender_address else "This message",
         review_threshold=review_threshold,
         actions=MESSAGE_ACTIONS,
     )

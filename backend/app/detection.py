@@ -30,6 +30,7 @@ from .models import (
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
 from .scoring import assessment_from_flags, compound_multiplier  # noqa: F401 (re-exported)
 from .scoring import flag as _flag
+from .untrusted_text import quoted
 
 Registry = Mapping[str, RuleConfig]
 Rule = Callable[[Transaction, UserProfile, list[Transaction], Registry], Optional[FraudFlag]]
@@ -91,7 +92,9 @@ def transaction_subject(txn: Transaction, review_threshold: float = REVIEW_THRES
             ("Location", f"{txn.city}, {txn.state}"),
             ("Date and time", f"{txn.timestamp:%A %d %B %Y at %H:%M}"),
         ],
-        summary=f"This transaction of {_money(txn.amount)} at {txn.merchant}",
+        # The merchant name is submitted text, so it is quoted: a name that reads
+        # like an instruction is shown as a name, not as FinShield's words.
+        summary=f"This transaction of {_money(txn.amount)} at {quoted(txn.merchant)}",
         review_threshold=review_threshold,
         actions=TRANSACTION_ACTIONS,
     )

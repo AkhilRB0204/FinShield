@@ -101,6 +101,45 @@ describe("Analyst review on the transaction detail page", () => {
   });
 });
 
+describe("Structured explanation on the transaction detail page", () => {
+  const parts = {
+    summary: "Two purchases arrived within half an hour, which is faster than this customer usually buys.",
+    indicators_mentioned: ["Velocity"],
+    caveats: ["Back-to-back bookings can have an innocent explanation."],
+  };
+
+  it("shows the summary, the indicators it describes and its caveats", async () => {
+    await show({
+      ...transaction({ flagged: true }),
+      explanation: `${parts.summary} ${parts.caveats[0]}`,
+      action: "Keep watching this account for further unusual activity.",
+      explanation_source: "model",
+      explanation_parts: parts,
+    });
+    expect(screen.getByText(parts.summary)).toBeTruthy();
+    expect(screen.getByText("Indicators described")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Caveats" }).textContent).toBe(parts.caveats[0]);
+  });
+
+  it("falls back to the plain explanation when there are no structured parts", async () => {
+    await show({ ...transaction({ flagged: true }), explanation: "Assembled text.", action: "Keep watching." });
+    expect(screen.getByText("Assembled text.")).toBeTruthy();
+    expect(screen.queryByText("Indicators described")).toBeNull();
+  });
+
+  it("explains a rejected model reply in plain words", async () => {
+    await show({
+      ...transaction({ flagged: true }),
+      explanation: "Assembled text.",
+      action: "Keep watching.",
+      explanation_source: "contradicts_assessment",
+      explanation_parts: { summary: "Assembled text.", indicators_mentioned: ["Velocity"], caveats: [] },
+    });
+    expect(screen.getByText(/contradicted the score or risk level/)).toBeTruthy();
+    expect(screen.queryByText(/contradicts_assessment/)).toBeNull();
+  });
+});
+
 function rulesVersion(overrides = {}) {
   return {
     scored_with: "v1.0",

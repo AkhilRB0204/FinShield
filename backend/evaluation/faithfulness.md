@@ -13,9 +13,13 @@ Fixed seed 2026. Transactions from the five standard seeded datasets (42, 7, 123
 
 Model: gemini-2.5-flash. 213 sampled cases have at least one indicator and would be sent to the model; 0 have a cached reply and 213 are not fetched yet.
 
+## Schema failures
+
+Replies that were not JSON matching the explanation schema: –.
+
 ## Error rate per check
 
-*Gemini reply* is the model's parsed text before any safety net; *Gemini as shown* is what a reader would see after `explanation_from_reply` swaps in the template for replies that do not parse or break a writing rule. Both cover only cases with a cached reply.
+*Gemini reply* is the model's structured reply before any check (summary and caveats as prose, `indicators_mentioned` for the indicator checks, the chosen action in its reader wording); replies that fail the schema are counted above instead. *Gemini as shown* is what a reader would see after `explanation_from_reply` swaps in the template for replies that fail the schema or a check. Both cover only cases with a cached reply. The template's indicator checks use the indicators it lists.
 
 ### All
 

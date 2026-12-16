@@ -526,8 +526,31 @@ class TransactionView(BaseModel):
 # used ("no_indicators", "no_api_key", "model_unavailable"). An enum like
 # ``risk_level``: the client maps it to display text through a fixed lookup.
 ExplanationSource = Literal[
-    "model", "no_indicators", "no_api_key", "model_unavailable", "model_rejected", "rate_limited", "key_required"
+    "model",
+    "no_indicators",
+    "no_api_key",
+    "model_unavailable",
+    "schema_invalid",
+    "unfired_indicator",
+    "action_mismatch",
+    "model_rejected",
+    "contradicts_assessment",
+    "rate_limited",
+    "key_required",
 ]
+
+
+class ExplanationParts(BaseModel):
+    """The structured fields an explanation is built from. ``explanation`` is
+    their plain-text form. Indicators are labels, never rule ids."""
+
+    summary: str
+    indicators_mentioned: list[str]
+    caveats: list[str]
+
+    @classmethod
+    def of(cls, written: Explanation) -> "ExplanationParts":
+        return cls(summary=written.summary, indicators_mentioned=written.indicators_mentioned, caveats=written.caveats)
 
 
 def explanation_source(written: Explanation) -> ExplanationSource:
@@ -654,6 +677,7 @@ class TransactionDetail(TransactionView):
     explanation: Optional[str] = None
     action: Optional[str] = None
     explanation_source: Optional[ExplanationSource] = None
+    explanation_parts: Optional[ExplanationParts] = None
     # The analyst's current decision, if any. Never shown to the model.
     review: Optional[ReviewView] = None
     # The customer's answer to a simulated confirmation, stored as a label, and
@@ -1021,6 +1045,7 @@ class AnalyzeResponse(BaseModel):
     explanation: Optional[str] = None
     action: Optional[str] = None
     explanation_source: Optional[ExplanationSource] = None
+    explanation_parts: Optional[ExplanationParts] = None
 
 
 # --- Routes --------------------------------------------------------------------
@@ -1070,6 +1095,7 @@ def analyze(
         explanation=written.explanation,
         action=written.action,
         explanation_source=explanation_source(written),
+        explanation_parts=ExplanationParts.of(written),
     )
 
 
@@ -1102,6 +1128,7 @@ def analyze_message(
         explanation=written.explanation,
         action=written.action,
         explanation_source=explanation_source(written),
+        explanation_parts=ExplanationParts.of(written),
     )
 
 
@@ -1188,6 +1215,7 @@ def get_transaction(
         detail.explanation = written.explanation
         detail.action = written.action
         detail.explanation_source = explanation_source(written)
+        detail.explanation_parts = ExplanationParts.of(written)
         record_explanation(repo, assessment, "model" if written.source == "model" else "template")
     # Read after the explanation, which never sees it, so it is as fresh as possible.
     review = repo.get_review(transaction_id)

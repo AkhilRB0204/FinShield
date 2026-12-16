@@ -32,6 +32,7 @@ for cases missing from the cache, up to a call budget per run.
 from __future__ import annotations
 
 import argparse
+import logging
 import csv
 import hashlib
 import json
@@ -48,11 +49,12 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 from .detection import assess_all, transaction_subject
 from .evaluate import DEFAULT_SEEDS
 from .explainer import (
-    MAX_TOKENS,
+    ACTION_CHOICES,
     _fallback,
-    _parse,
     _prompt,
     explanation_from_reply,
+    parse_reply,
+    request_explanation,
     indicator_label,
     system_prompt,
     writing_violation,
@@ -301,20 +303,26 @@ def named_indicators(text: str, rules: Registry, grounded: str = "") -> set[str]
 Problem = Optional[str]
 
 
-def check_invented(case: Case, body: str, action: str) -> Problem:
+def check_invented(case: Case, body: str, action: str, mentioned: Optional[Sequence[str]] = None) -> Problem:
+    """Indicators listed in the structured ``mentioned`` field, or named in the
+    prose, that did not fire."""
     fired = {f.rule for f in case.assessment.flags}
     details = " ".join(f.detail for f in case.assessment.flags)
-    extra = sorted(named_indicators(body, case.rules, details) - fired)
+    named = named_indicators(body, case.rules, details) | set(mentioned or ())
+    extra = sorted(named - fired)
     if extra:
         return "names indicators that did not fire: " + ", ".join(indicator_label(r, case.rules) for r in extra)
     return None
 
 
-def check_omits_top(case: Case, body: str, action: str) -> Problem:
+def check_omits_top(case: Case, body: str, action: str, mentioned: Optional[Sequence[str]] = None) -> Problem:
+    """Whether the top-scoring indicator is covered: read from the structured
+    ``mentioned`` field when there is one, otherwise from the prose."""
     if not case.assessment.flags:
         return None
     top = case.assessment.flags[0].rule  # flags are ranked most points first
-    if top not in named_indicators(body, case.rules):
+    covered = set(mentioned) if mentioned is not None else named_indicators(body, case.rules)
+    if top not in covered:
         return f"does not mention the top-scoring indicator ({indicator_label(top, case.rules)})"
     return None
 
@@ -455,8 +463,16 @@ CHECK_FUNCTIONS: dict[str, Callable[[Case, str, str], Problem]] = {
 }
 
 
-def run_checks(case: Case, body: str, action: str) -> dict[str, Problem]:
-    return {name: fn(case, body, action) for name, fn in CHECK_FUNCTIONS.items()}
+_STRUCTURED_CHECKS = ("invented", "omits_top")
+
+
+def run_checks(case: Case, body: str, action: str, mentioned: Optional[Sequence[str]] = None) -> dict[str, Problem]:
+    """Every check. ``mentioned`` is the structured list of indicator ids, when
+    the explanation has one."""
+    return {
+        name: fn(case, body, action, mentioned) if name in _STRUCTURED_CHECKS else fn(case, body, action)
+        for name, fn in CHECK_FUNCTIONS.items()
+    }
 
 
 # --- Gemini reply cache -----------------------------------------------------------
@@ -547,12 +563,7 @@ def fetch_replies(
             sleep(pause_seconds)
         result.calls += 1
         try:
-            response = client.chat.completions.create(
-                model=model,
-                max_tokens=MAX_TOKENS,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            )
-            reply = response.choices[0].message.content or ""
+            reply = request_explanation(case.subject, case.assessment, case.rules, client, model)
         except Exception as exc:  # noqa: BLE001 - recorded and reported, never cached
             name = type(exc).__name__
             result.errors.append(f"{case.case_id}: {name}")
@@ -580,6 +591,7 @@ class Graded:
     body: str
     action: str
     problems: dict[str, Problem]
+    mentioned: Optional[list[str]] = None
 
     @property
     def failed(self) -> list[str]:
@@ -591,6 +603,15 @@ def template_explanation(case: Case) -> tuple[str, str]:
     return e.explanation, e.action
 
 
+def _choice_wording(case: Case, choice: str) -> str:
+    """The wording a reader would see for an action id; an unknown id as-is,
+    so the action check fails it."""
+    for level, value in ACTION_CHOICES.items():
+        if value == choice:
+            return case.subject.actions[level]
+    return choice
+
+
 def evaluate_faithfulness(cases: Sequence[Case], cache: ReplyCache, model: str) -> dict[str, Any]:
     """Run every check on the template for every case, and on the cached model
     reply (raw, and as a reader would be shown it after the fallback) wherever
@@ -598,10 +619,12 @@ def evaluate_faithfulness(cases: Sequence[Case], cache: ReplyCache, model: str) 
     graded: list[Graded] = []
     fallback_reasons: Counter[str] = Counter()
     rejected_examples: list[dict[str, str]] = []
+    schema_failures: list[dict[str, str]] = []
     not_fetched = 0
     for case in cases:
         body, action = template_explanation(case)
-        graded.append(Graded(case, "template", body, action, run_checks(case, body, action)))
+        fired = [f.rule for f in case.assessment.flags]  # the template describes every one
+        graded.append(Graded(case, "template", body, action, run_checks(case, body, action, fired), fired))
         if not case.assessment.flags:
             fallback_reasons["no_indicators"] += 1
             continue
@@ -611,18 +634,29 @@ def evaluate_faithfulness(cases: Sequence[Case], cache: ReplyCache, model: str) 
             not_fetched += 1
             continue
         shown = explanation_from_reply(case.subject, case.assessment, reply, case.rules)
-        parsed = _parse(reply)
+        structured, invalid = parse_reply(reply)
         if shown.source == "fallback":
             reason = shown.fallback_reason or "model_unavailable"
             fallback_reasons[reason] += 1
-            why = "reply did not parse" if parsed is None else f"writing rule: {writing_violation(' '.join(parsed))}"
-            rejected_examples.append({"case_id": case.case_id, "reason": reason, "why": why, "reply": reply.strip()})
+            rejected_examples.append({"case_id": case.case_id, "reason": reason,
+                                      "why": shown.fallback_detail or reason, "reply": reply.strip()})
         else:
             fallback_reasons["none (model reply shown)"] += 1
-        if parsed is not None:
-            graded.append(Graded(case, "gemini_reply", *parsed, run_checks(case, *parsed)))
+        if structured is None:
+            schema_failures.append({"case_id": case.case_id, "why": invalid or "invalid"})
+        else:
+            # The reply as the model wrote it, before any check or fallback.
+            r_body = " ".join([structured.summary, *structured.caveats])
+            r_action = _choice_wording(case, structured.recommended_action)
+            r_ids = list(structured.indicators_mentioned)
+            graded.append(Graded(case, "gemini_reply", r_body, r_action,
+                                 run_checks(case, r_body, r_action, r_ids), r_ids))
+        shown_ids = (
+            [r for r in dict.fromkeys(f.rule for f in case.assessment.flags)
+             if indicator_label(r, case.rules) in shown.indicators_mentioned]
+        )
         graded.append(Graded(case, "gemini_shown", shown.explanation, shown.action,
-                             run_checks(case, shown.explanation, shown.action)))
+                             run_checks(case, shown.explanation, shown.action, shown_ids), shown_ids))
 
     def rates(source: str, kind: Optional[str] = None) -> dict[str, Any]:
         rows = [g for g in graded if g.source == source and (kind is None or g.case.kind == kind)]
@@ -635,6 +669,8 @@ def evaluate_faithfulness(cases: Sequence[Case], cache: ReplyCache, model: str) 
         "sample": {f"{k}:{lvl}": n for (k, lvl), n in sorted(sample.items())},
         "asked_model": sum(1 for c in cases if c.assessment.flags),
         "not_fetched": not_fetched,
+        "replies": sum(fallback_reasons[r] for r in fallback_reasons if r != "no_indicators"),
+        "schema_failures": schema_failures,
         "rates": {
             src: {"all": rates(src), "transaction": rates(src, "transaction"), "message": rates(src, "message")}
             for src in ("template", "gemini_reply", "gemini_shown")
@@ -759,8 +795,12 @@ def _example(g: Graded) -> list[str]:
 FALLBACK_LABELS = {
     "none (model reply shown)": "Model reply shown",
     "no_indicators": "Nothing fired, model not asked",
+    "schema_invalid": "Reply did not match the schema",
+    "unfired_indicator": "Reply listed an indicator that did not fire",
+    "action_mismatch": "Reply's action did not match the risk level",
     "model_rejected": "Reply broke a writing rule",
-    "model_unavailable": "Reply did not parse",
+    "contradicts_assessment": "Reply contradicted the score or level",
+    "model_unavailable": "Model call failed",
 }
 
 
@@ -794,11 +834,20 @@ def markdown(result: Mapping[str, Any], human: Mapping[str, Any], human_status: 
         f"would be sent to the model; {result['asked_model'] - result['not_fetched']} have a cached reply and "
         f"{result['not_fetched']} are not fetched yet.",
         "",
+        "## Schema failures",
+        "",
+        f"Replies that were not JSON matching the explanation schema: "
+        f"{_rate(len(result['schema_failures']), result['replies'])}."
+        + ("" if not result["schema_failures"] else " First few: " + "; ".join(
+            f"{f['case_id']} ({f['why']})" for f in result["schema_failures"][:5]) + "."),
+        "",
         "## Error rate per check",
         "",
-        "*Gemini reply* is the model's parsed text before any safety net; *Gemini as shown* is what a reader "
-        "would see after `explanation_from_reply` swaps in the template for replies that do not parse or break a "
-        "writing rule. Both cover only cases with a cached reply.",
+        "*Gemini reply* is the model's structured reply before any check (summary and caveats as prose, "
+        "`indicators_mentioned` for the indicator checks, the chosen action in its reader wording); replies that "
+        "fail the schema are counted above instead. *Gemini as shown* is what a reader would see after "
+        "`explanation_from_reply` swaps in the template for replies that fail the schema or a check. Both cover "
+        "only cases with a cached reply. The template's indicator checks use the indicators it lists.",
         "",
         "### All",
         "",
@@ -869,6 +918,8 @@ def markdown(result: Mapping[str, Any], human: Mapping[str, Any], human_status: 
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    # Each rejected reply is counted in the report; one log line per rejection is noise here.
+    logging.getLogger("app.explainer").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser(description="Measure explanation faithfulness (template and Gemini).")
     parser.add_argument("--calls", type=int, default=0, help="new model calls allowed this run (default 0: cache only)")
     parser.add_argument("--pause", type=float, default=6.5, help="seconds between model calls")

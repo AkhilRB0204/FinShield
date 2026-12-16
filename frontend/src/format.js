@@ -114,6 +114,14 @@ const EXPLANATION_SOURCES = {
   model_unavailable: "Assembled from the detector output, because the language model could not be reached.",
   model_rejected:
     "Assembled from the detector output, because the language model's wording did not meet FinShield's rules.",
+  schema_invalid:
+    "Assembled from the detector output, because the language model's reply was not in the expected format.",
+  unfired_indicator:
+    "Assembled from the detector output, because the language model described an indicator that did not fire.",
+  action_mismatch:
+    "Assembled from the detector output, because the language model's recommended action did not match the risk level.",
+  contradicts_assessment:
+    "Assembled from the detector output, because the language model's reply contradicted the score or risk level.",
   rate_limited:
     "Assembled from the detector output, because the demo's language model budget is used up for now. The score is unaffected.",
   key_required:

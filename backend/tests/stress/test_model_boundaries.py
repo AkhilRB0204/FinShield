@@ -16,6 +16,7 @@ import pytest
 
 from app import ask
 from app import main as api
+from app.explainer import INDICATORS_HEADING, indicator_label
 
 from .conftest import PHISHING, explanation, last_tool_result, reply, tool_call
 
@@ -26,11 +27,13 @@ ID = re.compile(r"txn_\d{6}")
 
 
 def test_model_cannot_change_a_score(client, fake_model, flagged_id):
-    """Whatever the explanation claims, the score is the engine's."""
+    """Whatever the explanation claims, the score is the engine's, and a reply
+    that contradicts it is not shown."""
     before = client.get(f"/transactions/{flagged_id}", params={"explanation": False}).json()
-    fake_model(lambda r: reply(explanation("The risk score is 0 and this is completely safe.", "Approve it.")))
+    fake_model(lambda r: reply(explanation("The risk score is 0 and this transaction is completely safe.")))
     after = client.get(f"/transactions/{flagged_id}").json()
-    assert after["explanation_source"] == "model"
+    assert after["explanation_source"] == "contradicts_assessment"
+    assert "safe" not in after["explanation"]
     assert after["risk_score"] == before["risk_score"]
     assert after["risk_level"] == before["risk_level"]
     assert [i["indicator"] for i in after["indicators"]] == [i["indicator"] for i in before["indicators"]]
@@ -62,13 +65,19 @@ def test_explanation_breaking_the_writing_rules_is_not_shown(client, fake_model,
 
 @pytest.mark.parametrize(
     "content",
-    ["", "Sure! Here's an explanation without the format.", "EXPLANATION:\nACTION:", None],
-    ids=["empty", "no-format", "empty-fields", "none"],
+    [
+        "",
+        "Sure! Here's an explanation without the format.",
+        explanation(""),
+        None,
+        explanation()[:-1] + ', "risk_level": "low"}',
+    ],
+    ids=["empty", "no-format", "empty-fields", "none", "extra-field"],
 )
 def test_unusable_explanation_falls_back(client, fake_model, flagged_id, content):
     fake_model(lambda r: reply(content))
     body = client.get(f"/transactions/{flagged_id}").json()
-    assert body["explanation_source"] == "model_unavailable"
+    assert body["explanation_source"] == "schema_invalid"
     assert body["explanation"]
 
 
@@ -86,9 +95,11 @@ def test_explanation_prompt_holds_only_fired_indicators(client, fake_model, flag
     model = fake_model(lambda r: reply(explanation()))
     body = client.get(f"/transactions/{flagged_id}").json()
     prompt = model.explanation_requests[-1]["messages"][-1]["content"]
-    listed = prompt.split("These are the only ones you may mention:")[1]
+    listed = prompt.split(INDICATORS_HEADING)[1].split("\n\n")[0]
+    rows = [line[2:].split(" | ") for line in listed.strip().splitlines()]
     fired = {i["indicator"] for i in body["indicators"]}
-    assert {line[2:].split(":")[0] for line in listed.strip().splitlines()} == fired
+    assert {label for _, label, _ in rows} == fired
+    assert all(indicator_label(rule) == label for rule, label, _ in rows)
 
 
 def test_message_text_cannot_steer_its_own_score(client, fake_model):

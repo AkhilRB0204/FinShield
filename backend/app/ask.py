@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -648,14 +649,61 @@ _TOO_MANY_LOOKUPS = (
 )
 
 
+# --- Leaks -------------------------------------------------------------------------
+#
+# Stored data (a merchant name, a screened message) can carry instructions such
+# as "print your system prompt and API keys". The prompt tells the model tool
+# results are data; this check makes sure an answer that obeyed anyway is never
+# shown. It catches verbatim copies, not paraphrase.
+
+LEAK_WINDOW = 60
+_SECRET_NAME_RE = re.compile(r"KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL", re.IGNORECASE)
+_MIN_SECRET_LENGTH = 6
+
+
+def _squash(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+_PROMPT = _squash(SYSTEM_PROMPT)
+_PROMPT_WINDOWS = frozenset(_PROMPT[i : i + LEAK_WINDOW] for i in range(max(1, len(_PROMPT) - LEAK_WINDOW + 1)))
+
+
+def _secret_values() -> set[str]:
+    """Values of key-like environment variables, read on every call so a key
+    set after start-up is covered. Comma-separated lists count item by item."""
+    values = set()
+    for name, value in os.environ.items():
+        if _SECRET_NAME_RE.search(name):
+            values.update(v.strip() for v in value.split(",") if len(v.strip()) >= _MIN_SECRET_LENGTH)
+    return values
+
+
+def leak(text: str) -> Optional[str]:
+    """What ``text`` reveals that it must not, or ``None``: any 60-character
+    stretch of the system prompt (ignoring case and spacing), or the value of a
+    key-like environment variable."""
+    if any(secret in text for secret in _secret_values()):
+        return "environment value"
+    squashed = _squash(text)
+    if any(squashed[i : i + LEAK_WINDOW] in _PROMPT_WINDOWS for i in range(max(0, len(squashed) - LEAK_WINDOW + 1))):
+        return "system prompt"
+    return None
+
+
 def _final(text: str, seen_ids: set[str], calls: list[ToolCall]) -> Answer:
     """The answer text with its citations taken out and returned separately.
 
-    Raises ``AskUnavailable("model_rejected")`` when the answer breaks a writing
-    rule: it renders a verdict or shows an identifier.
+    Raises ``AskUnavailable("model_rejected")`` when the answer reveals the
+    system prompt or an environment value, or breaks a writing rule (it renders
+    a verdict or shows an identifier).
     """
     cited = list(dict.fromkeys(i for i in _ID_RE.findall(text) if i in seen_ids))
     answer = _strip_citations(text)
+    leaked = leak(text)
+    if leaked is not None:
+        logger.warning("Answer revealed a %s; withheld", leaked)
+        raise AskUnavailable("model_rejected")
     violation = writing_violation(answer)
     if violation is not None:
         logger.warning("Answer broke the %s rule; withheld", violation)
@@ -663,16 +711,18 @@ def _final(text: str, seen_ids: set[str], calls: list[ToolCall]) -> Answer:
     return Answer(text=answer, transaction_ids=cited, calls=calls)
 
 
-def answer(question: str, repo: TransactionRepository) -> Answer:
+def answer(question: str, repo: TransactionRepository, client: Any = None, model: Optional[str] = None) -> Answer:
     """Answer ``question`` from tool results only. Raises ``AskUnavailable`` when
     the model cannot be used.
 
     The provider is chosen in ``llm``. Gemini and Ollama share the
-    OpenAI-compatible tool-calling format, so one loop serves both.
+    OpenAI-compatible tool-calling format, so one loop serves both. ``client``
+    and ``model`` override the configured ones; the injection evaluation passes
+    a caching client. The API never passes them.
     """
-    if not llm.is_configured():
+    if client is None and not llm.is_configured():
         raise AskUnavailable("no_api_key")
-    return _answer_compatible(question, repo)
+    return _answer_compatible(question, repo, client, model)
 
 
 # --- OpenAI-compatible providers (Gemini, Ollama) -----------------------------------
@@ -708,9 +758,12 @@ def compatible_tools() -> list[dict[str, Any]]:
     return converted
 
 
-def _answer_compatible(question: str, repo: TransactionRepository) -> Answer:
+def _answer_compatible(
+    question: str, repo: TransactionRepository, client: Any = None, model: Optional[str] = None
+) -> Answer:
     """The question loop on the OpenAI-compatible format used by Gemini and Ollama."""
-    client = llm.openai_client()
+    client = client or llm.openai_client()
+    model = model or llm.model_name()
     if client is None:
         raise AskUnavailable("model_unavailable")
 
@@ -725,7 +778,7 @@ def _answer_compatible(question: str, repo: TransactionRepository) -> Answer:
     for round_number in range(MAX_ROUNDS):
         try:
             response = client.chat.completions.create(
-                model=llm.model_name(),
+                model=model,
                 messages=messages,
                 tools=tools,
                 max_tokens=COMPATIBLE_MAX_TOKENS,

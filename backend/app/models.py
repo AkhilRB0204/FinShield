@@ -110,7 +110,7 @@ class ExplanationSubject(BaseModel):
     # Labelled facts shown to the model, in order: ("Amount", "$12.00").
     facts: list[tuple[str, str]] = Field(default_factory=list)
     # Opens the deterministic explanation, completed by " scored ...":
-    # "This transaction of $12.00 at Shop".
+    # "This transaction of $12.00 at “Shop”" (submitted text is quoted).
     summary: str
     review_threshold: float
     # The recommended action for each risk level, used when the model is not.

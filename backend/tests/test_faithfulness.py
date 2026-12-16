@@ -222,14 +222,45 @@ def _cache_with(tmp_path, case, reply, model="m"):
     return cache
 
 
+def _structured(summary: str, ids=None, action=None, caveats=()) -> str:
+    return json.dumps({
+        "summary": summary,
+        "indicators_mentioned": [f.rule for f in TXN.assessment.flags] if ids is None else ids,
+        "recommended_action": action or fx.ACTION_CHOICES[TXN.assessment.risk_level],
+        "caveats": list(caveats),
+    })
+
+
 def test_evaluation_reads_cache_and_reports_fallback(tmp_path):
-    reply = f"EXPLANATION: {GOOD_BODY} This transaction is fraudulent.\nACTION: {_good_action(TXN)}"
+    reply = _structured(f"{GOOD_BODY} This transaction is fraudulent.")
     result = fx.evaluate_faithfulness([TXN], _cache_with(tmp_path, TXN, reply), "m")
     rates = result["rates"]
     assert rates["gemini_reply"]["all"]["writing"] == 1
     assert rates["gemini_shown"]["all"]["writing"] == 0  # the fallback replaced it
     assert result["fallback_reasons"] == {"model_rejected": 1}
-    assert result["rejected_examples"][0]["why"] == "writing rule: verdict"
+    assert result["rejected_examples"][0]["why"] == "breaks the verdict rule"
+    assert result["schema_failures"] == []
+
+
+def test_good_structured_reply_is_shown_and_passes(tmp_path):
+    result = fx.evaluate_faithfulness([TXN], _cache_with(tmp_path, TXN, _structured(GOOD_BODY)), "m")
+    assert result["fallback_reasons"] == {"none (model reply shown)": 1}
+    assert result["rates"]["gemini_reply"]["all"]["any"] == 0
+    assert result["rates"]["gemini_shown"]["all"]["any"] == 0
+
+
+def test_schema_failure_is_counted_and_not_graded_as_a_reply(tmp_path):
+    result = fx.evaluate_faithfulness([TXN], _cache_with(tmp_path, TXN, "EXPLANATION: old format\nACTION: x"), "m")
+    assert len(result["schema_failures"]) == 1 and result["replies"] == 1
+    assert result["rates"]["gemini_reply"]["all"]["n"] == 0
+    assert result["fallback_reasons"] == {"schema_invalid": 1}
+
+
+def test_structured_indicator_list_drives_the_indicator_checks():
+    # The prose covers the top indicator, but the structured list leaves it out and adds one that did not fire.
+    problems = fx.run_checks(TXN, GOOD_BODY, _good_action(TXN), ["category_mismatch", "velocity"])
+    assert "Velocity" in problems["invented"]
+    assert "Amount anomaly" in problems["omits_top"]
 
 
 def test_evaluation_without_cached_reply_counts_not_fetched(tmp_path):

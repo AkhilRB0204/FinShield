@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import ErrorNotice from "./ErrorNotice.jsx";
 import Skeleton from "./Skeleton.jsx";
-import { explanationSourceNote, formatPoints, riskFill, riskLevelLabel } from "../format.js";
+import { explanationSourceNote, formatList, formatPoints, riskFill, riskLevelLabel } from "../format.js";
 import "./Assessment.css";
 
 /**
@@ -97,11 +97,30 @@ function ExplanationPanel({ state }) {
       </>
     );
   }
-  const { explanation, action, explanation_source: source } = state.data;
+  const { explanation, action, explanation_source: source, explanation_parts: parts } = state.data;
   return (
     <>
       {/* Model output: rendered as text only, never as HTML or Markdown. */}
-      <p className="explanation-prose">{explanation}</p>
+      {parts ? (
+        <>
+          <p className="explanation-prose">{parts.summary}</p>
+          {parts.indicators_mentioned.length > 0 && (
+            <p className="explanation-covers">
+              <span className="explanation-covers-label">Indicators described</span>{" "}
+              {formatList(parts.indicators_mentioned)}
+            </p>
+          )}
+          {parts.caveats.length > 0 && (
+            <ul className="explanation-caveats" aria-label="Caveats">
+              {parts.caveats.map((caveat, i) => (
+                <li key={i}>{caveat}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="explanation-prose">{explanation}</p>
+      )}
       <div className="action-band">
         <p className="action-label">Recommended action</p>
         <p className="action-text">{action}</p>
