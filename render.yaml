@@ -45,7 +45,8 @@ services:
       # Google AI Studio key. Gemini has a free tier, so the hosted demo uses it.
       - key: GEMINI_API_KEY
         sync: false
-      # Optional model override, e.g. a newer Gemini model. Defaults per provider.
+      # Optional model override. Unset, the model comes from backend/config/models.json;
+      # see backend/evaluation/model_comparison.md for measured quality, speed and cost.
       - key: LLM_MODEL
         sync: false
       # Language-model budgets for the public demo. Scores never count against

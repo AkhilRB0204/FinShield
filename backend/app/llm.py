@@ -12,7 +12,8 @@ Detection never touches this module. It only decides who writes the words:
 
 ``LLM_PROVIDER`` picks one. Left unset, Gemini is used when ``GEMINI_API_KEY``
 is set; Ollama is only used when chosen explicitly, because a hosted backend has
-no Ollama to reach. ``LLM_MODEL`` overrides the model name.
+no Ollama to reach. The model for each provider comes from
+``backend/config/models.json``; ``LLM_MODEL`` overrides it.
 
 Gemini and Ollama share one code path: both speak the OpenAI chat-completions
 format, so the same client with a different base URL serves either.
@@ -20,7 +21,10 @@ format, so the same client with a different base URL serves either.
 
 from __future__ import annotations
 
+import json
+import logging
 import os
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Optional
 
 try:  # Optional at runtime: detection and the fallback never need it.
@@ -38,11 +42,23 @@ _PROVIDERS: tuple[Provider, ...] = ("gemini", "ollama", "none")
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 OLLAMA_BASE_URL_DEFAULT = "http://localhost:11434/v1"
 
-# Defaults per provider. Override with LLM_MODEL; model names change faster than code.
-DEFAULT_MODELS: dict[str, str] = {
-    "gemini": "gemini-2.5-flash",
-    "ollama": "llama3.1",
-}
+# The model per provider lives in ``backend/config/models.json``, so switching
+# models is a config change, not a code change; ``LLM_MODEL`` overrides it.
+MODELS_CONFIG_PATH = Path(__file__).resolve().parents[1] / "config" / "models.json"
+
+
+def load_default_models(path: Path = MODELS_CONFIG_PATH) -> dict[str, str]:
+    """Provider → model name from the config file. A missing or unreadable file
+    leaves no defaults (then only ``LLM_MODEL`` names a model), and says so."""
+    try:
+        models = json.loads(path.read_text(encoding="utf-8"))["models"]
+        return {str(k): str(v).strip() for k, v in models.items() if str(v).strip()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        logging.getLogger("uvicorn.error").error("Could not read model config %s; set LLM_MODEL.", path)
+        return {}
+
+
+DEFAULT_MODELS: dict[str, str] = load_default_models()
 
 DISPLAY_NAMES: dict[str, str] = {
     "gemini": "Gemini",

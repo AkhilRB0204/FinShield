@@ -1,0 +1,7 @@
+{
+  "about": "The model each provider uses for explanations and questions. Change a value here (or set LLM_MODEL in the environment, which takes precedence) to switch models with no code change. See evaluation/model_comparison.md for the measured trade-offs.",
+  "models": {
+    "gemini": "gemini-2.5-flash",
+    "ollama": "llama3.1"
+  }
+}

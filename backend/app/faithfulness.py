@@ -54,7 +54,7 @@ from .explainer import (
     _prompt,
     explanation_from_reply,
     parse_reply,
-    request_explanation,
+    call_model,
     indicator_label,
     system_prompt,
     writing_violation,
@@ -503,6 +503,11 @@ class ReplyCache:
         row = self._rows.get(key)
         return None if row is None else row["reply"]
 
+    def row(self, key: str) -> Optional[Mapping[str, Any]]:
+        """The whole stored record: the reply, and the ``usage`` and
+        ``latency_ms`` measured when it was fetched (absent on older rows)."""
+        return self._rows.get(key)
+
     def put(self, key: str, row: Mapping[str, Any]) -> None:
         if key in self._rows:
             return
@@ -563,7 +568,7 @@ def fetch_replies(
             sleep(pause_seconds)
         result.calls += 1
         try:
-            reply = request_explanation(case.subject, case.assessment, case.rules, client, model)
+            reply = call_model(case.subject, case.assessment, case.rules, client, model)
         except Exception as exc:  # noqa: BLE001 - recorded and reported, never cached
             name = type(exc).__name__
             result.errors.append(f"{case.case_id}: {name}")
@@ -576,7 +581,11 @@ def fetch_replies(
                 break
             continue
         consecutive = 0
-        cache.put(key, {"model": model, "case_id": case.case_id, "user": user, "reply": reply})
+        cache.put(key, {
+            "model": model, "case_id": case.case_id, "user": user, "reply": reply.text,
+            "usage": reply.usage.as_dict() if reply.usage else None,
+            "latency_ms": round(reply.latency_ms, 1),
+        })
         result.stored += 1
     return result
 

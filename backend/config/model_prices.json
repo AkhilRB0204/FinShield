@@ -1,0 +1,35 @@
+{
+  "about": "Paid Standard-tier Gemini API prices, used only to estimate what explanations would cost at paid rates. The free tier itself costs nothing. Prices are USD per 1,000,000 tokens, written as strings so they are read exactly. Output prices include thinking tokens, as Google bills them. Each price applies from 'effective_from' to 'effective_until' inclusive (null means open-ended). The model comparison (python -m app.model_comparison) compares every model listed here.",
+  "currency": "USD",
+  "per_tokens": 1000000,
+  "models": {
+    "gemini-4-hydrogen": {
+      "source_url": "https://aistudio.google.com/docs/pricing",
+      "retrieved": "2026-12-17",
+      "free_tier": true,
+      "structured_output": true,
+      "prices": [
+        { "effective_from": null, "effective_until": null, "input": "1.50", "output": "7.50" }
+      ]
+    },
+    "gemini-3.8-flash": {
+      "source_url": "https://aistudio.google.com/docs/pricing",
+      "retrieved": "2026-12-17",
+      "free_tier": true,
+      "structured_output": true,
+      "prices": [
+        { "effective_from": null, "effective_until": "2026-12-31", "input": "0.75", "output": "3.75" },
+        { "effective_from": "2027-01-01", "effective_until": null, "input": "1.50", "output": "7.50" }
+      ]
+    },
+    "gemini-3.5-flash-lite": {
+      "source_url": "https://aistudio.google.com/docs/pricing",
+      "retrieved": "2026-12-17",
+      "free_tier": true,
+      "structured_output": true,
+      "prices": [
+        { "effective_from": null, "effective_until": null, "input": "0.30", "output": "2.50" }
+      ]
+    }
+  }
+}

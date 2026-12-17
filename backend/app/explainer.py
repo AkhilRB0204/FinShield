@@ -33,9 +33,12 @@ same for both.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
-from typing import Any, Literal, Mapping, Optional
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Literal, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -278,11 +281,74 @@ def response_schema(assessment: RiskAssessment) -> dict[str, Any]:
     }
 
 
-def request_explanation(
-    subject: ExplanationSubject, assessment: RiskAssessment, rules: Registry, client: Any, model: str
-) -> str:
-    """Ask ``client`` for a structured explanation and return the raw reply text.
-    Raises whatever the client raises."""
+@dataclass(frozen=True)
+class TokenUsage:
+    """Token counts as the provider's usage metadata reports them. ``None`` where
+    the provider does not report a figure; nothing here is estimated.
+
+    ``output_tokens`` is what is billed as output: everything in the total that is
+    not input, so thinking tokens are included whether or not the provider also
+    counts them in ``completion_tokens``. ``thinking_tokens`` is the part of that
+    which is not the visible reply."""
+
+    input_tokens: Optional[int]
+    output_tokens: Optional[int]
+    reply_tokens: Optional[int]
+    thinking_tokens: Optional[int]
+
+    @classmethod
+    def from_response(cls, response: Any) -> Optional["TokenUsage"]:
+        usage = getattr(response, "usage", None)
+        if usage is None:
+            return None
+
+        def count(obj: Any, name: str) -> Optional[int]:
+            value = getattr(obj, name, None) if obj is not None else None
+            return value if isinstance(value, int) else None
+
+        prompt = count(usage, "prompt_tokens")
+        completion = count(usage, "completion_tokens")
+        total = count(usage, "total_tokens")
+        reported_thinking = count(getattr(usage, "completion_tokens_details", None), "reasoning_tokens")
+        if prompt is not None and total is not None:
+            billed = total - prompt
+        elif completion is not None:
+            billed = completion + (reported_thinking or 0)
+        else:
+            billed = None
+        thinking = billed - completion if billed is not None and completion is not None else reported_thinking
+        return cls(prompt, billed, completion, thinking)
+
+    def as_dict(self) -> dict[str, Optional[int]]:
+        return {
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "reply_tokens": self.reply_tokens,
+            "thinking_tokens": self.thinking_tokens,
+        }
+
+
+@dataclass(frozen=True)
+class ModelReply:
+    """One model call: the raw reply text, the usage the API reported, and how
+    long the call took from request to full reply."""
+
+    model: str
+    text: str
+    usage: Optional[TokenUsage]
+    latency_ms: float
+
+
+def call_model(
+    subject: ExplanationSubject,
+    assessment: RiskAssessment,
+    rules: Registry,
+    client: Any,
+    model: str,
+    clock: Callable[[], float] = time.perf_counter,
+) -> ModelReply:
+    """Ask ``client`` for a structured explanation. Raises whatever the client raises."""
+    started = clock()
     response = client.chat.completions.create(
         model=model,
         max_tokens=MAX_TOKENS,
@@ -292,7 +358,51 @@ def request_explanation(
         ],
         response_format=response_schema(assessment),
     )
-    return response.choices[0].message.content or ""
+    latency_ms = (clock() - started) * 1000
+    text = response.choices[0].message.content or ""
+    return ModelReply(model, text, TokenUsage.from_response(response), latency_ms)
+
+
+def request_explanation(
+    subject: ExplanationSubject, assessment: RiskAssessment, rules: Registry, client: Any, model: str
+) -> str:
+    """Ask ``client`` for a structured explanation and return the raw reply text.
+    Raises whatever the client raises."""
+    return call_model(subject, assessment, rules, client, model).text
+
+
+# One line per model call, for the operator's logs: the model, the usage the API
+# reported, latency, and what happened to the reply. Never the prompt or reply.
+# A child of uvicorn's logger, which is configured at INFO, so the lines reach the
+# console locally and Render's log stream in production (as ``main`` does).
+call_logger = logging.getLogger("uvicorn.error.explanation_calls")
+
+
+def log_call(
+    model: str,
+    usage: Optional[TokenUsage],
+    latency_ms: float,
+    explanation: Optional["Explanation"],
+    subject_id: str,
+) -> None:
+    usage_fields = (usage.as_dict() if usage else
+                    {"input_tokens": None, "output_tokens": None, "reply_tokens": None, "thinking_tokens": None})
+    if explanation is None:
+        passed, fell_back, reason = False, True, "model_unavailable"
+    else:
+        fell_back = explanation.source == "fallback"
+        passed, reason = not fell_back, explanation.fallback_reason
+    record = {
+        "event": "explanation_call",
+        "subject": subject_id,
+        "model": model,
+        **usage_fields,
+        "latency_ms": round(latency_ms, 1),
+        "passed_checks": passed,
+        "fell_back": fell_back,
+        "fallback_reason": reason,
+    }
+    call_logger.info(json.dumps(record))
 
 
 # --- The reply -----------------------------------------------------------------------
@@ -501,9 +611,14 @@ def explain(
     client = llm.openai_client()
     if client is None:
         return _fallback(subject, assessment, rules, "model_unavailable")
+    model = llm.model_name()
+    started = time.perf_counter()
     try:
-        text = request_explanation(subject, assessment, rules, client, llm.model_name())
+        reply = call_model(subject, assessment, rules, client, model)
     except Exception:  # The explanation is never load-bearing; detection has already run.
         logger.warning("Explanation call failed for %s; using fallback", assessment.transaction_id, exc_info=True)
+        log_call(model, None, (time.perf_counter() - started) * 1000, None, assessment.transaction_id)
         return _fallback(subject, assessment, rules, "model_unavailable", "the call failed")
-    return explanation_from_reply(subject, assessment, text, rules)
+    shown = explanation_from_reply(subject, assessment, reply.text, rules)
+    log_call(model, reply.usage, reply.latency_ms, shown, assessment.transaction_id)
+    return shown
