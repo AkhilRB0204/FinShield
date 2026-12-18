@@ -55,11 +55,16 @@ def _stores(dataset, clock):
     return InMemoryRepository(profiles, transactions, clock=clock), SqliteRepository(profiles, transactions, clock=clock)
 
 
+# One store only: building the one a test does not use is wasted setup.
+def _store(dataset, kind, clock):
+    cls = InMemoryRepository if kind == "memory" else SqliteRepository
+    return cls(*dataset, clock=clock)
+
+
 @pytest.fixture(params=["memory", "sqlite"])
 def store(request, dataset):
     clock = Clock()
-    mem, sql = _stores(dataset, clock)
-    repo = mem if request.param == "memory" else sql
+    repo = _store(dataset, request.param, clock)
     conf.ensure_confirmations(repo, expiry_hours=24)
     return repo, clock
 
@@ -101,7 +106,7 @@ def test_threshold_creates_one_request_per_transaction_at_or_above_it(store):
 
 
 def test_threshold_is_configurable(dataset):
-    repo, _ = _stores(dataset, Clock())
+    repo = _store(dataset, "memory", Clock())
     conf.ensure_confirmations(repo, threshold=75)
     assert all(repo.get_assessment(c.transaction_id).risk_score >= 75 for c in repo.list_confirmations())
     high = InMemoryRepository(*dataset)
