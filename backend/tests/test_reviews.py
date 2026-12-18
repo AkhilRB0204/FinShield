@@ -31,6 +31,11 @@ def _stores(dataset):
     return InMemoryRepository(profiles, transactions), SqliteRepository(profiles, transactions)
 
 
+# One store only: building the one a test does not use is wasted setup.
+def _store(dataset, kind):
+    return (InMemoryRepository if kind == "memory" else SqliteRepository)(*dataset)
+
+
 def _flagged(repo, n=None):
     ids = [t.transaction_id for t in repo.list_transactions(flagged_only=True)]
     return ids if n is None else ids[:n]
@@ -94,7 +99,7 @@ def test_reviews_never_change_assessments(dataset):
 
 
 def test_stored_review_is_a_copy(dataset):
-    mem, _ = _stores(dataset)
+    mem = _store(dataset, "memory")
     tid = _flagged(mem, 1)[0]
     review = _review(tid, note="original")
     mem.save_review(review)
@@ -153,8 +158,7 @@ def test_stats_precision_extremes():
 
 @pytest.fixture(params=["memory", "sqlite"])
 def repo(request, dataset):
-    mem, sql = _stores(dataset)
-    return mem if request.param == "memory" else sql
+    return _store(dataset, request.param)
 
 
 @pytest.fixture

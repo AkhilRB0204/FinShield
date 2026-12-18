@@ -55,6 +55,12 @@ def _stores(dataset):
     return InMemoryRepository(profiles, transactions, clock=clock), SqliteRepository(profiles, transactions, clock=clock)
 
 
+# One store only: building the one a test does not use is wasted setup.
+def _store(dataset, kind):
+    cls = InMemoryRepository if kind == "memory" else SqliteRepository
+    return cls(*dataset, clock=lambda: NOW)
+
+
 # --- Grouping ----------------------------------------------------------------------------
 
 
@@ -97,7 +103,7 @@ def test_grouping_is_deterministic_and_order_independent():
 
 
 def test_every_flagged_transaction_is_in_exactly_one_case(dataset):
-    repo, _ = _stores(dataset)
+    repo = _store(dataset, "memory")
     ensure_cases(repo, 48)
     in_cases = [tid for c in repo.list_cases() for tid in c.transaction_ids]
     flagged = [t.transaction_id for t in repo.list_transactions(flagged_only=True)]
@@ -132,7 +138,7 @@ def test_stores_agree_on_every_case_operation(dataset):
 
 
 def test_stored_case_is_a_copy(dataset):
-    mem, _ = _stores(dataset)
+    mem = _store(dataset, "memory")
     ensure_cases(mem, 48)
     case = mem.list_cases()[0]
     case.close_note = "changed outside"
@@ -202,7 +208,7 @@ def test_citation_check_does_not_split_names_with_full_stops():
 
 
 def test_every_template_passes_the_citation_check(dataset):
-    repo, _ = _stores(dataset)
+    repo = _store(dataset, "memory")
     ensure_cases(repo, 48)
     for case in repo.list_cases():
         entries = case_entries(case, repo)
@@ -227,7 +233,7 @@ def _fake_model(monkeypatch, reply=None, error=None):
 
 @pytest.fixture
 def one_case(dataset):
-    repo, _ = _stores(dataset)
+    repo = _store(dataset, "memory")
     ensure_cases(repo, 48)
     case = max(repo.list_cases(), key=lambda c: len(c.transaction_ids))
     return case, case_entries(case, repo)
@@ -305,7 +311,7 @@ def test_closing_a_case_writes_a_label_on_every_flagged_transaction(dataset, dec
 
 
 def test_a_case_cannot_be_closed_as_open(dataset):
-    repo, _ = _stores(dataset)
+    repo = _store(dataset, "memory")
     ensure_cases(repo, 48)
     with pytest.raises(InvalidTransition):
         cases.close_case(repo, repo.list_cases()[0], CaseStatus.UNDER_REVIEW, "", NOW)
@@ -317,8 +323,7 @@ def test_a_case_cannot_be_closed_as_open(dataset):
 
 @pytest.fixture(params=["memory", "sqlite"])
 def repo(request, dataset):
-    mem, sql = _stores(dataset)
-    return mem if request.param == "memory" else sql
+    return _store(dataset, request.param)
 
 
 @pytest.fixture

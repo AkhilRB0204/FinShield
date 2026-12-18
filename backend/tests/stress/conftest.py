@@ -35,9 +35,7 @@ PHISHING = (
 )
 
 
-def pytest_configure(config):
-    config.addinivalue_line("markers", "slow: takes more than a few seconds")
-    config.addinivalue_line("markers", "live: calls a deployed API and a real model; needs FINSHIELD_LIVE_URL")
+# The ``slow`` and ``live`` markers are registered in backend/pytest.ini.
 
 
 def pytest_collection_modifyitems(config, items):
