@@ -337,6 +337,7 @@ class ModelReply:
     text: str
     usage: Optional[TokenUsage]
     latency_ms: float
+    served_model: Optional[str] = None  # what the API reports produced the reply
 
 
 def call_model(
@@ -360,7 +361,9 @@ def call_model(
     )
     latency_ms = (clock() - started) * 1000
     text = response.choices[0].message.content or ""
-    return ModelReply(model, text, TokenUsage.from_response(response), latency_ms)
+    from .llm import served_model
+
+    return ModelReply(model, text, TokenUsage.from_response(response), latency_ms, served_model(response))
 
 
 def request_explanation(

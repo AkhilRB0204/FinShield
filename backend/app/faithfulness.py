@@ -549,7 +549,7 @@ def fetch_replies(
     client: Any,
     model: str,
     max_calls: int,
-    pause_seconds: float = 6.5,
+    pause_seconds: float = 12.5,
     sleep: Callable[[float], None] = time.sleep,
 ) -> FetchResult:
     """Ask the model about up to ``max_calls`` cases missing from ``cache``. Stops
@@ -582,7 +582,8 @@ def fetch_replies(
             continue
         consecutive = 0
         cache.put(key, {
-            "model": model, "case_id": case.case_id, "user": user, "reply": reply.text,
+            "model": model, "served_model": reply.served_model, "case_id": case.case_id, "user": user,
+            "reply": reply.text,
             "usage": reply.usage.as_dict() if reply.usage else None,
             "latency_ms": round(reply.latency_ms, 1),
         })
@@ -624,7 +625,12 @@ def _choice_wording(case: Case, choice: str) -> str:
 def evaluate_faithfulness(cases: Sequence[Case], cache: ReplyCache, model: str) -> dict[str, Any]:
     """Run every check on the template for every case, and on the cached model
     reply (raw, and as a reader would be shown it after the fallback) wherever
-    one exists. In-process, no network, no files written."""
+    one exists. In-process, no network, no files written. Raises
+    ``ServedModelMismatch`` if a cached reply was served by another model."""
+    from .llm import check_served
+
+    rows = [cache.row(prompt_key(model, *case_prompts(c))) for c in cases if c.assessment.flags]
+    check_served([r for r in rows if r is not None], model, "Faithfulness cache")
     graded: list[Graded] = []
     fallback_reasons: Counter[str] = Counter()
     rejected_examples: list[dict[str, str]] = []
@@ -931,7 +937,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     logging.getLogger("app.explainer").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser(description="Measure explanation faithfulness (template and Gemini).")
     parser.add_argument("--calls", type=int, default=0, help="new model calls allowed this run (default 0: cache only)")
-    parser.add_argument("--pause", type=float, default=6.5, help="seconds between model calls")
+    parser.add_argument("--pause", type=float, default=12.5, help="seconds between model calls")
     args = parser.parse_args(argv)
 
     from . import llm

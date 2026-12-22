@@ -19,6 +19,11 @@ from tests.keys import TEST_API_KEY, TEST_DEMO_KEY
 # when no keys are configured, and tests send ``tests.keys.AUTH_HEADERS``.
 os.environ["API_KEYS"] = TEST_API_KEY
 os.environ["DEMO_API_KEYS"] = TEST_DEMO_KEY
+# Tests never reach a real model. ``app.main`` loads ``backend/.env`` on import, and
+# ``load_dotenv`` never overrides a variable that is already set, even to "", so a
+# developer's real key stays out of every test. Tests that need a key set a fake one.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ.pop("LLM_MODEL", None)
 
 _weights = os.environ.get("FINSHIELD_TEST_WEIGHTS")
 if _weights:

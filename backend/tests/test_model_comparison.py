@@ -166,7 +166,8 @@ def _prices():
 
 def _put(cache, case, model, reply, usage, latency):
     cache.put(fx.prompt_key(model, *fx.case_prompts(case)),
-              {"model": model, "case_id": case.case_id, "reply": reply, "usage": usage, "latency_ms": latency})
+              {"model": model, "served_model": model, "case_id": case.case_id, "reply": reply, "usage": usage,
+               "latency_ms": latency})
 
 
 def test_compare_models_on_the_same_cases(tmp_path):
