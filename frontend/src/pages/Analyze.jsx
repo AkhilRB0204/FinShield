@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { analyzeTransaction, getReference } from "../api.js";
+import { analyzeTransaction, getReference, listTransactions } from "../api.js";
 import AnalysisResult from "../components/AnalysisResult.jsx";
 import Band from "../components/Band.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
@@ -9,6 +9,7 @@ import { customerLabel } from "../format.js";
 import { useApi } from "../useApi.js";
 import { useUser } from "../UserContext.jsx";
 import "./Analyze.css";
+import { TRANSACTION_EXAMPLES } from "./transactionExamples.js";
 
 const EMPTY_FORM = {
   amount: "",
@@ -35,7 +36,13 @@ export default function Analyze() {
   const { selectedUser, status: userStatus } = useUser();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, timestamp: localDateTime(new Date()) }));
   const [submission, setSubmission] = useState(null);
+  // The loaded example: { id, description }, or { id, problem } when it could not be built.
+  const [example, setExample] = useState(null);
   const resultRef = useRef(null);
+
+  // An example describes one customer; a different customer makes its description wrong.
+  const userId = selectedUser?.user_id;
+  useEffect(() => setExample(null), [userId]);
 
   const set = (field) => (event) => setForm((f) => ({ ...f, [field]: event.target.value }));
 
@@ -50,17 +57,24 @@ export default function Analyze() {
     }));
   };
 
-  const loadExample = () => {
-    const miami = cities.find((c) => c.city === "Miami");
-    setForm({
-      amount: "1000.00",
-      merchant: "GiftCardMall",
-      category: "gift_cards",
-      city: miami ? cityKey(miami) : "",
-      latitude: miami ? String(miami.latitude) : "",
-      longitude: miami ? String(miami.longitude) : "",
-      timestamp: localDateTime(new Date(), 3),
-    });
+  const loadExample = async (definition) => {
+    if (!selectedUser || !reference.data) return;
+    let recent = [];
+    if (definition.needsHistory) {
+      try {
+        recent = await listTransactions({ userId: selectedUser.user_id, limit: 1000 });
+      } catch {
+        setExample({ id: definition.id, problem: "Their recent purchases could not be loaded, so this example is unavailable." });
+        return;
+      }
+    }
+    const built = definition.build({ user: selectedUser, cities, categories: reference.data.categories, recent }, new Date());
+    if (!built) {
+      setExample({ id: definition.id, problem: `${customerLabel(selectedUser.user_id)} does not have what this example needs.` });
+      return;
+    }
+    setForm(built.form);
+    setExample({ id: definition.id, description: built.description });
   };
 
   const submit = (event) => {
@@ -110,6 +124,7 @@ export default function Analyze() {
             set={set}
             chooseCity={chooseCity}
             loadExample={loadExample}
+            example={example}
             submit={submit}
             reference={reference.data}
             canSubmit={canSubmit}
@@ -134,16 +149,34 @@ export default function Analyze() {
   );
 }
 
-function AnalyzeForm({ form, set, chooseCity, loadExample, submit, reference, canSubmit, customerMissing }) {
+function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, reference, canSubmit, customerMissing }) {
   const id = useId();
   const field = (name) => `${id}-${name}`;
   return (
     <form className="analyze-form" onSubmit={submit}>
-      <div className="analyze-example">
-        <button type="button" className="button-secondary" onClick={loadExample}>
-          Load a flagged example
-        </button>
-        <p>Fills the form with $1,000 of gift cards bought in Miami at 3:00 in the morning.</p>
+      <div className="analyze-example" role="group" aria-labelledby={field("examples")}>
+        <p id={field("examples")} className="control-label analyze-example-heading">
+          Try an example
+        </p>
+        <div className="analyze-example-buttons">
+          {TRANSACTION_EXAMPLES.map((definition) => (
+            <button
+              key={definition.id}
+              type="button"
+              className="button-secondary"
+              aria-pressed={example?.id === definition.id}
+              disabled={!canSubmit}
+              onClick={() => loadExample(definition)}
+            >
+              {definition.name}
+            </button>
+          ))}
+        </div>
+        <p aria-live="polite">
+          {example?.description ??
+            example?.problem ??
+            "Each example is built from this customer's own profile: their home, average amount, usual categories, hours and recent purchases."}
+        </p>
       </div>
 
       <div className="analyze-fields">
