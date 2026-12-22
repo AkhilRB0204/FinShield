@@ -68,6 +68,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import statistics
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -76,9 +77,10 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence, Union
 
 from .detection import assess, category_label
+from .enrichment import DestinationMemory
 from .models import Category, FraudFlag, Transaction, TransactionKind, UserProfile
 from .registry_version import current_version
-from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
+from .rules import REVIEW_THRESHOLD, RULES, SHADOW_RULES, RuleConfig
 from .scoring import assessment_from_flags
 
 Registry = Mapping[str, RuleConfig]
@@ -198,7 +200,9 @@ def timestamp_for(step: int) -> datetime:
     return EPOCH + timedelta(hours=step - 1)
 
 
-def to_transaction(row: PaySimRow, index: int) -> tuple[Optional[Transaction], str]:
+def to_transaction(
+    row: PaySimRow, index: int, destination_first_seen: Optional[bool] = None
+) -> tuple[Optional[Transaction], str]:
     """The FinShield transaction for a row, or None and the reason it is not scored.
     The label is kept out: ``is_fraud`` is always False on what the rules see."""
     if row.type not in CATEGORY_FOR_TYPE:
@@ -221,6 +225,7 @@ def to_transaction(row: PaySimRow, index: int) -> tuple[Optional[Transaction], s
         longitude=0.0,
         kind=KIND_FOR_TYPE[row.type],
         counterparty=row.name_dest,
+        destination_first_seen=destination_first_seen,
     ), ""
 
 
@@ -361,8 +366,19 @@ def evaluate(
     split: str = "all",
     frozen_version: Optional[str] = None,
     history_from_step: int = 1,
+    baseline_rules: Optional[Registry] = None,
 ) -> dict[str, Any]:
     """Score PaySim rows in step order and return metrics. Writes nothing.
+
+    Before scoring, an enrichment step sets ``destination_first_seen`` on each
+    transaction: whether any row in an earlier step (from ``history_from_step``)
+    sent money to its destination. Rules read that field, never bank-wide state.
+
+    With ``baseline_rules``, every row is also scored with that registry in the
+    same pass (for shadow runs: the live rules), and the result gains
+    ``"baseline"``: its metrics at the review threshold, and how many rows the two
+    registries scored differently although no shadow-only rule fired (which must
+    be 0).
 
     ``split`` is "tuning", "held-out" or "all" (see ``SPLITS``); only rows inside
     it are counted. Earlier rows from ``history_from_step`` onward build history.
@@ -417,17 +433,23 @@ def evaluate(
     drain_fired = Counter[bool]()
     drain_fired_on_debit = 0
     drain_money_out_fraud = drain_unjudged_fraud = drain_no_history_fraud = 0
+    # Enrichment (bank-wide), and transfer-level counts for this registry and the baseline.
+    destinations = DestinationMemory()
+    transfer = Counter[str]()  # fraud, legitimate, caught, false_positive (+ "base_" twins)
+    shadow_fired = Counter[str]()  # "<rule>:fraud" / "<rule>:legitimate"
+    base_tp = base_fp = differs_without_shadow = 0
 
     for index, row in enumerate(rows()):
         if row.step < prev_step:
             raise ValueError("Rows must be in step order, so that a profile never sees a later transaction.")
         prev_step = row.step
+        first_seen = destinations.observe(row.step, row.name_dest) if row.step >= history_from_step else None
         if row.step < first_step:
             # Before the split: history only (from history_from_step on). The label
             # is not kept, since to_transaction leaves is_fraud False, and nothing
             # here is counted.
             if row.step >= history_from_step and row.name_orig in repeat:
-                early, _ = to_transaction(row, index)
+                early, _ = to_transaction(row, index, first_seen)
                 if early is not None:
                     history.setdefault(row.name_orig, []).append(early)
             continue
@@ -436,7 +458,7 @@ def evaluate(
         if row.is_fraud:
             fraud_by_type[TYPE_LABELS.get(row.type, row.type)] += 1
 
-        txn, reason = to_transaction(row, index)
+        txn, reason = to_transaction(row, index, first_seen)
         if txn is None:
             excluded[reason] += 1
             if row.is_fraud:
@@ -466,6 +488,24 @@ def evaluate(
                 (tp if row.is_fraud else fp)[t] += 1
         caught = score >= REVIEW_THRESHOLD
         labels = [rules[f.rule].label for f in assessment.flags]
+        fired_shadow = [f.rule for f in assessment.flags if f.rule in SHADOW_RULES]
+        for name in fired_shadow:
+            shadow_fired[f"{name}:{'fraud' if row.is_fraud else 'legitimate'}"] += 1
+        is_transfer = row.type == "TRANSFER"
+        if is_transfer:
+            transfer["fraud" if row.is_fraud else "legitimate"] += 1
+            transfer["caught" if row.is_fraud else "false_positive"] += caught
+            transfer["fraud_first_seen" if row.is_fraud else "legitimate_first_seen"] += txn.destination_first_seen is True
+        if baseline_rules is not None:
+            base_reasons = not_applicable(txn, prior, profile, baseline_rules)
+            base_registry = {n: c for n, c in baseline_rules.items() if n not in base_reasons}
+            base_score = assess(txn, profile or _placeholder_profile(row.name_orig), prior, base_registry).risk_score
+            base_caught = base_score >= REVIEW_THRESHOLD
+            base_tp += base_caught and row.is_fraud
+            base_fp += base_caught and not row.is_fraud
+            if is_transfer:
+                transfer["base_caught" if row.is_fraud else "base_false_positive"] += base_caught
+            differs_without_shadow += (not fired_shadow) and base_score != score
         if "account_drain" in rules and txn.kind != TransactionKind.PAYMENT and row.is_fraud:
             drain_money_out_fraud += 1
             drain_unjudged_fraud += "account_drain" in reasons
@@ -543,9 +583,79 @@ def evaluate(
         "missed_patterns": [(f"{kind}, {bucket}", n) for (kind, bucket), n in missed_patterns.most_common()],
         "missed_in_transfer_cash_out_pair": missed_in_pair,
     }
+    result["transfers"] = dict(transfer)
+    result["shadow_rules_fired"] = dict(shadow_fired)
+    result["destinations_known"] = len(destinations)
+    if baseline_rules is not None:
+        result["baseline"] = {
+            "registry_version": current_version(baseline_rules).version_id,
+            "current": Metrics(REVIEW_THRESHOLD, fraud, legitimate, base_tp, base_fp),
+            "differs_without_shadow_rule": differs_without_shadow,
+        }
     if keep_scores:
         result["scores"] = scores
     return result
+
+
+# --- Peer baseline for new customers (tuning steps only) -------------------------------
+
+# Where the frozen baseline is written; the shadow registry's value must match it.
+PEER_BASELINE_PATH = BACKEND_DIR / "evaluation" / "paysim_peer_baseline.json"
+PEER_PERCENTILES = (90, 95, 99)
+
+
+def nearest_rank(sorted_values: Sequence[float], pct: float) -> float:
+    """The nearest-rank percentile: the smallest value with at least ``pct``% of
+    values at or below it. Always one of the values; nothing is interpolated."""
+    if not sorted_values:
+        raise ValueError("No values.")
+    rank = max(1, math.ceil(pct / 100 * len(sorted_values)))
+    return sorted_values[rank - 1]
+
+
+def peer_transfer_percentiles(
+    source: Source = DEFAULT_PATH,
+    *,
+    percentiles: Sequence[float] = PEER_PERCENTILES,
+    max_history: int = 10,
+    sample: Optional[int] = None,
+) -> dict[str, Any]:
+    """Transfer amounts by customers with fewer than ``max_history`` earlier
+    transactions, at the given percentiles. Reads the tuning steps only (reading
+    stops after step ``LAST_TUNING_STEP``) and never reads the fraud label.
+    "Earlier transactions" are counted as the harness counts history: the
+    customer's scored transactions in strictly earlier steps. Writes nothing."""
+    rows = _rows_factory(source, sample, LAST_TUNING_STEP)
+    seen: set[str] = set()
+    repeat: set[str] = set()
+    for row in rows():
+        (repeat if row.name_orig in seen else seen).add(row.name_orig)
+    del seen
+    counts: Counter[str] = Counter()
+    pending: list[str] = []
+    current: Optional[int] = None
+    amounts: list[float] = []
+    for row in rows():
+        if row.step > LAST_TUNING_STEP:
+            raise ValueError("The peer baseline reads tuning steps only.")
+        if row.step != current:
+            counts.update(pending)  # a step's transactions count as history only after it ends
+            pending, current = [], row.step
+        if CATEGORY_FOR_TYPE.get(row.type) is None or row.amount <= 0:
+            continue  # not a scored transaction
+        if row.type == "TRANSFER" and counts.get(row.name_orig, 0) < max_history:
+            amounts.append(row.amount)
+        if row.name_orig in repeat:
+            pending.append(row.name_orig)
+    amounts.sort()
+    return {
+        "steps": [1, LAST_TUNING_STEP],
+        "max_history": max_history,
+        "transfers": len(amounts),
+        "method": "nearest rank",
+        "labels_read": False,
+        "percentiles": {str(int(p) if float(p).is_integer() else p): nearest_rank(amounts, p) for p in percentiles},
+    }
 
 
 # --- Report ----------------------------------------------------------------------------

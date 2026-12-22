@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, runtime_checkable
 
 from .audit import audit_record, utc_now
+from .enrichment import enrich_destinations
 from .detection import assess_all
 from .generator import generate_dataset
 from .models import (
@@ -176,7 +177,8 @@ class InMemoryRepository:
         self.review_threshold = review_threshold
         self.rules = rules
 
-        chronological = sorted(transactions, key=lambda t: (t.timestamp, t.transaction_id))
+        # Enrichment runs before scoring: bank-wide facts become fields on each transaction.
+        chronological = enrich_destinations(transactions)
         self._transactions = chronological
         self._transaction_by_id = {t.transaction_id: t for t in chronological}
         # Newest first: that is the order a reviewer wants a list in.
@@ -205,7 +207,8 @@ class InMemoryRepository:
         scored_at = self.now()
         for txn in chronological:
             assessment = self._assessment_by_id[txn.transaction_id]
-            self.append_audit(audit_record(assessment, self.registry_version, review_threshold, scored_at))
+            self.append_audit(audit_record(assessment, self.registry_version, review_threshold, scored_at,
+                                           destination_first_seen=txn.destination_first_seen))
 
     @classmethod
     def from_generated(cls, **kwargs) -> "InMemoryRepository":

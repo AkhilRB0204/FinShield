@@ -213,6 +213,10 @@ def replay(record: AuditRecord, repo, rules: Registry = RULES, review_threshold:
     profile = repo.get_profile(txn.user_id) if txn is not None else None
     if txn is None or profile is None:
         raise KeyError(record.transaction_id)
+    # Bank-wide enrichment is taken from the record, not recomputed: the bank's
+    # state has moved on since, and the decision was made with this value.
+    if txn.destination_first_seen != record.destination_first_seen:
+        txn = txn.model_copy(update={"destination_first_seen": record.destination_first_seen})
     current = assess(txn, profile, repo.get_user_transactions(txn.user_id), rules)
     version = current_version(rules, threshold)
     old_snapshot = repo.get_registry_snapshot(record.registry_version)

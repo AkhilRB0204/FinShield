@@ -55,7 +55,7 @@ On the tuning set, 4,468 of 4,473 labelled-fraud transfers and cash-outs (99.9%)
 
 ### An experiment: a bank-wide new-payee signal
 
-`python -m experiments.new_payee_signal` measures a different kind of signal on the tuning set only: a transfer to an account that no one has sent money to in any earlier hour. It needs a memory of every account in the bank, not one customer's history. It is not in the rule registry or the scoring engine, and it changes no score.
+`python -m experiments.new_payee_signal` measures a different kind of signal on the tuning set only: a transfer to an account that no one has sent money to in any earlier hour. It needs a memory of every account in the bank, not one customer's history. It is not in the rule registry or the scoring engine, and it changes no score. It has since been built as a shadow-only design, measured on both sets: see "Shadow rule: payee no one has paid before" below.
 
 | Variant | Recall, all fraud | Recall, fraud transfers | Precision | False-positive rate, all | False-positive rate, transfers | Legitimate flagged per fraud caught |
 |---|---:|---:|---:|---:|---:|---:|

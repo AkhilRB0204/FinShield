@@ -1,0 +1,5 @@
+{
+  "about": "Shadow registry for the bank-wide new-payee signal: the live rules plus two shadow-only rules, at their registry weights. Use with SHADOW_REGISTRY=evaluation/shadow_new_payee.json. Never affects a decision.",
+  "weights": {},
+  "shadow_rules": ["new_customer_large_transfer", "first_time_payee"]
+}
