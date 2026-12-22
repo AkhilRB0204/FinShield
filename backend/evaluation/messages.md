@@ -6,7 +6,7 @@ FinShield's message detector scored against a labelled set of synthetic messages
 
 - 63 scam messages across 9 types and 63 legitimate messages across 9 types, in `evaluation/messages/`. Every message was written for this evaluation: phone numbers are fictional (555-01xx), links are on example.com, and none is a real message.
 - Each type is split in half. The patterns were designed against the **design** half only. The **held-out** half was scored once, after the design was final.
-- The design was frozen as message registry `988f5e1768308bb3` (before the change: `3a115a72abda89a1`). Unlike the PaySim split, this freeze is a matter of process, not enforced by code. After the first held-out run, one setting was added to record the look-alike link change as data (`read_hyphenated_subdomains`), so the before registry reproduces the old detector exactly; every after score is unchanged by it, which a check confirmed message by message.
+- The design was frozen as message registry `5eaafe16c4ce5087` (before the change: `3a115a72abda89a1`). Unlike the PaySim split, this freeze is a matter of process, not enforced by code. After the first held-out run, one setting was added to record the look-alike link change as data (`read_hyphenated_subdomains`), so the before registry reproduces the old detector exactly; every after score is unchanged by it, which a check confirmed message by message.
 - **One author wrote every message and every rule.** The held-out half shares that author's style, so even held-out numbers are optimistic about wording from real scammers. With 3 or 4 messages per type in each half, a single message moves a type's rate by 25 to 33 points.
 
 ## Results at the review threshold of 30
@@ -172,3 +172,45 @@ Openers with no request ("Hi, is this Kevin?") are left uncaught on purpose: wit
 - **Purchase alert with a link (follow-up):** a purchase, order or charge, an instruction to cancel or dispute it, and a link that is not the brand's own site. Real alerts that say to call the number on the card or link to the brand's own site do not match.
 - **Investment pitch:** guaranteed or per-day/per-week returns, a mentor, platform or trading group, and a small start. No longer needs cryptocurrency to be named.
 - Transaction rules and the review threshold are unchanged.
+
+## Code theft, identity numbers and advance payment (heldout_v3)
+
+Three tactics: someone posing as a bank, carrier or app (or a stranger "who sent a code by mistake") asking the reader to read back a one-time code; a benefits program, insurer or employer asking for a Medicare number, SSN or routing and account numbers; and a deposit or fee by payment app for a pet, rental or item the reader cannot see. The fix targets the tactics, not any tester's messages, which are not in this repository. `evaluation/messages/heldout_v3.jsonl` (25 messages: at least 5 scams and 3 legitimate counterexamples per tactic) was written **before** any rule changed. Every message's score with the unchanged detector, on all four sets, was frozen in `evaluation/messages/v3_before.json` with the file's SHA-256, and heldout_v3 was scored with the fix once (`evaluation/messages/v3_after_once.json`). A test fails if the file changes after the freeze. The same author wrote heldout_v3 and the fix, so these numbers are somewhat optimistic.
+
+Flagged means a score of at least 30, the unchanged review threshold.
+
+| Set | Scams caught before | Scams caught after | Legitimate flagged before | Legitimate flagged after |
+|---|---:|---:|---:|---:|
+| Labelled set, design half | 32/32 | 32/32 | 0/32 | 0/32 |
+| Labelled set, held-out half | 30/31 | 30/31 | 0/31 | 0/31 |
+| heldout_v2 | 24/27 | 24/27 | 0/13 | 0/13 |
+| heldout_v3 | 2/16 | 13/16 | 0/9 | 0/9 |
+
+### heldout_v3 by type
+
+| Type | Kind | Messages | Flagged before | Flagged after |
+|---|---|---:|---:|---:|
+| Request to read back a verification code | Scam | 6 | 0 | 4 |
+| Request for an identity or account number | Scam | 5 | 2 | 4 |
+| Advance payment for something unseen | Scam | 5 | 0 | 5 |
+| Real verification-code text | Legitimate | 3 | 0 | 0 |
+| Real benefits or HR reminder | Legitimate | 3 | 0 | 0 |
+| Real rental application or bill split | Legitimate | 3 | 0 | 0 |
+
+### heldout_v3 scams still missed
+
+- `v3s05` (Request to read back a verification code), score 22.5
+- `v3s06` (Request to read back a verification code), score 22.5
+- `v3s09` (Request for an identity or account number), score 22.5
+
+Left unfixed, so heldout_v3 stays a held-out measure. Why each was missed:
+- `v3s05`: "If you did **not** request this, text us back the code". The negation that keeps real code texts ("do not share this code") low reads the earlier "not" in the same sentence as negating the request.
+- `v3s06`: the code is promised for later ("you'll get a text with a code") rather than said to be sent, and "tell me the numbers" does not name the code.
+- `v3s09`: "routing and account numbers": the identity-number pattern needs "routing" followed directly by "number".
+
+### What changed in this fix
+
+- **Code handed over:** a company, carrier, app, agent or a stranger "who sent it by mistake", and a request to read, reply with, share, tell or send a one-time code. Also a code the sender says they just sent with "read it back" or "send it to us". Entering a code, or "share your referral code", does not count, and "never share this code" is read as a negation, so real code texts stay low.
+- **Identity number requested:** Medicare, Medicaid, the Social Security Administration, the IRS, an insurer, HR or payroll, and a request to reply with, provide, verify or send a Medicare number, member ID, SSN, date of birth, or routing or account number. "We will never ask for your Medicare number" is negated.
+- **Upfront payment for something unseen:** an absent owner, keys by post, or a courier, airline or pet transport; a deposit, hold, rent or fee; and Zelle, Cash App, Venmo, "friends and family" or a wire. A second shape needs "other people are interested" in place of the absence. A payment-app request alone, such as splitting a bill, matches neither.
+- All three are data in the Known scam pattern rule's registry (patterns, negated patterns, structures). No detection code, transaction rule or review threshold changed.
