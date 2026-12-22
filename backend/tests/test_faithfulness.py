@@ -218,7 +218,7 @@ def test_call_budget_is_respected(tmp_path):
 
 def _cache_with(tmp_path, case, reply, model="m"):
     cache = fx.ReplyCache(tmp_path / "cache.jsonl")
-    cache.put(fx.prompt_key(model, *fx.case_prompts(case)), {"model": model, "case_id": case.case_id, "reply": reply})
+    cache.put(fx.prompt_key(model, *fx.case_prompts(case)), {"model": model, "served_model": model, "case_id": case.case_id, "reply": reply})
     return cache
 
 

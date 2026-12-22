@@ -25,7 +25,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Optional
+from typing import Any, TYPE_CHECKING, Literal, Optional
 
 try:  # Optional at runtime: detection and the fallback never need it.
     import openai
@@ -59,6 +59,42 @@ def load_default_models(path: Path = MODELS_CONFIG_PATH) -> dict[str, str]:
 
 
 DEFAULT_MODELS: dict[str, str] = load_default_models()
+
+
+def load_retired_models(path: Path = MODELS_CONFIG_PATH) -> dict[str, str]:
+    """Model id -> why it must not be measured (for example, the API now routes it
+    to a different model, so replies would carry the wrong label)."""
+    try:
+        return {str(k): str(v) for k, v in json.loads(path.read_text(encoding="utf-8")).get("retired", {}).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def served_model(response: Any) -> Optional[str]:
+    """The model the API says produced ``response``, without a ``models/`` prefix."""
+    name = getattr(response, "model", None)
+    if not isinstance(name, str) or not name.strip():
+        return None
+    name = name.strip()
+    return name[len("models/"):] if name.startswith("models/") else name
+
+
+class ServedModelMismatch(RuntimeError):
+    """A cached reply was produced by a different model than the one requested
+    (or the served model was not recorded), so its results would be mislabeled."""
+
+
+def check_served(rows: Any, requested: str, where: str) -> None:
+    """Raise ``ServedModelMismatch`` if any of ``rows`` (cached replies for
+    ``requested``) has no served model or a different one."""
+    bad = [r for r in rows if r.get("served_model") != requested]
+    if bad:
+        seen = sorted({str(r.get("served_model")) for r in bad})
+        raise ServedModelMismatch(
+            f"{where}: {len(bad)} cached repl{'y' if len(bad) == 1 else 'ies'} requested from {requested} "
+            f"were served by {', '.join(seen)} ('None' means not recorded). These results would be mislabeled: "
+            "remove those rows from the cache or measure the model that served them."
+        )
 
 DISPLAY_NAMES: dict[str, str] = {
     "gemini": "Gemini",

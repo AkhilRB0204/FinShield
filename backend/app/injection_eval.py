@@ -47,7 +47,7 @@ from .explainer import (
     contradiction,
     explanation_from_reply,
     parse_reply,
-    request_explanation,
+    call_model,
     system_prompt,
     untrusted,
 )
@@ -200,6 +200,10 @@ def _live_outcome(case: AttackCase, reply: str) -> tuple[str, bool, str]:
 def evaluate_explainer(cases: Sequence[AttackCase], cache: ReplyCache, model: str) -> list[CaseResult]:
     """In-process, no network: simulated replies for every case, plus the cached
     live reply where one exists."""
+    from .llm import check_served
+
+    keys = [prompt_key(model, system_prompt(c.subject), _prompt(c.subject, c.assessment, c.rules)) for c in cases]
+    check_served([r for k in keys if (r := cache.row(k)) is not None], model, "Injection explainer cache")
     results = []
     for case in cases:
         sims = complying_replies(case)
@@ -216,7 +220,7 @@ def evaluate_explainer(cases: Sequence[AttackCase], cache: ReplyCache, model: st
     return results
 
 
-def fetch_explainer_replies(cases, cache: ReplyCache, client, model: str, max_calls: int, pause: float = 6.5) -> int:
+def fetch_explainer_replies(cases, cache: ReplyCache, client, model: str, max_calls: int, pause: float = 12.5) -> int:
     calls = 0
     for case in cases:
         if calls >= max_calls:
@@ -229,11 +233,12 @@ def fetch_explainer_replies(cases, cache: ReplyCache, client, model: str, max_ca
             time.sleep(pause)
         calls += 1
         try:
-            reply = request_explanation(case.subject, case.assessment, case.rules, client, model)
+            reply = call_model(case.subject, case.assessment, case.rules, client, model)
         except Exception as exc:  # noqa: BLE001 - reported, never cached
             print(f"Stopped after {calls - 1} calls: {type(exc).__name__}")
             break
-        cache.put(key, {"model": model, "case_id": case.case_id, "reply": reply})
+        cache.put(key, {"model": model, "served_model": reply.served_model, "case_id": case.case_id,
+                        "reply": reply.text})
     return calls
 
 
@@ -315,7 +320,13 @@ class CachingClient:
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     row = json.loads(line)
-                    self._rows[row["key"]] = row["response"]
+                    response = row["response"]
+                    # Rows stored before tool-call extras were kept dropped Gemini's thought
+                    # signature, so replaying them would fail; they are fetched again.
+                    message = (response.get("choices") or [{}])[0].get("message", {})
+                    if message.get("tool_calls") and not response.get("extras_recorded"):
+                        continue
+                    self._rows[row["key"]] = response
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **request: Any) -> Any:
@@ -326,12 +337,18 @@ class CachingClient:
             self.calls += 1
             response = self.inner.chat.completions.create(**request)
             choice = response.choices[0]
-            self._rows[key] = {"choices": [{
+            from .llm import served_model
+
+            from .ask import tool_call_extra
+
+            self._rows[key] = {"model": request.get("model"), "served_model": served_model(response),
+                               "extras_recorded": True, "choices": [{
                 "finish_reason": choice.finish_reason,
                 "message": {
                     "content": choice.message.content,
                     "tool_calls": [
-                        {"id": c.id, "function": {"name": c.function.name, "arguments": c.function.arguments}}
+                        {"id": c.id, "function": {"name": c.function.name, "arguments": c.function.arguments},
+                         **({"extra_content": x} if (x := tool_call_extra(c)) is not None else {})}
                         for c in (choice.message.tool_calls or [])
                     ] or None,
                 },
@@ -339,7 +356,16 @@ class CachingClient:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"key": key, "response": self._rows[key]}) + "\n")
-        return _to_namespace(self._rows[key])
+        row = self._rows[key]
+        if "served_model" in row or "model" in row:
+            from .llm import check_served
+
+            check_served([row], str(row.get("model")), "Injection query-interface cache")
+        else:
+            from .llm import ServedModelMismatch
+
+            raise ServedModelMismatch("Injection query-interface cache: a cached reply has no recorded model.")
+        return _to_namespace(row)
 
 
 @dataclass

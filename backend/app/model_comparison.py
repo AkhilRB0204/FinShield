@@ -476,7 +476,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Compare explanation options on quality, speed and cost.")
     parser.add_argument("--calls", type=int, default=0, help="new model calls allowed per model this run (default 0: cache only)")
     parser.add_argument("--cases", type=int, default=DEFAULT_CASES, help="cases per option")
-    parser.add_argument("--pause", type=float, default=6.5, help="seconds between model calls")
+    parser.add_argument("--pause", type=float, default=12.5, help="seconds between model calls")
     parser.add_argument("--models", default="", help="comma-separated model ids (default: every model in the price table)")
     parser.add_argument("--today", default="", help="price date, YYYY-MM-DD (default: today)")
     args = parser.parse_args(argv)
@@ -484,7 +484,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     from . import llm
 
     prices = load_prices()
-    models = [m.strip() for m in args.models.split(",") if m.strip()] or list(prices.models)
+    configured = llm.model_name() or llm.DEFAULT_MODELS.get("gemini", "")
+    models = [m.strip() for m in args.models.split(",") if m.strip()] or list(
+        dict.fromkeys([m for m in (configured, *prices.models) if m])
+    )
     cases = comparison_cases(build_sample(), args.cases)
     cache = ReplyCache()
     if args.calls:

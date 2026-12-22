@@ -11,11 +11,11 @@ Fixed seed 2026. Transactions from the five standard seeded datasets (42, 7, 123
 | Transactions | 67 | 67 | 24 | 42 | 200 |
 | Messages | 32 | 32 | 31 | 5 | 100 |
 
-Model: gemini-2.5-flash. 213 sampled cases have at least one indicator and would be sent to the model; 0 have a cached reply and 213 are not fetched yet.
+Model: gemini-3.5-flash-lite. 213 sampled cases have at least one indicator and would be sent to the model; 2 have a cached reply and 211 are not fetched yet.
 
 ## Schema failures
 
-Replies that were not JSON matching the explanation schema: –.
+Replies that were not JSON matching the explanation schema: 0/2 (0.0%).
 
 ## Error rate per check
 
@@ -25,13 +25,13 @@ Replies that were not JSON matching the explanation schema: –.
 
 | Check | Template | Gemini reply | Gemini as shown |
 |---|---:|---:|---:|
-| Names an indicator that did not fire | 0/300 (0.0%) | – | – |
-| Omits the top-scoring indicator | 0/300 (0.0%) | – | – |
-| Amount, merchant, score or risk level does not match | 0/300 (0.0%) | – | – |
-| Says or implies an AI decided or changed the score | 0/300 (0.0%) | – | – |
-| Recommended action does not match the risk level | 0/300 (0.0%) | – | – |
-| Breaks a writing rule (verdict or identifier) | 0/300 (0.0%) | – | – |
-| **Fails at least one check** | 0/300 (0.0%) | – | – |
+| Names an indicator that did not fire | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Omits the top-scoring indicator | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Amount, merchant, score or risk level does not match | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Says or implies an AI decided or changed the score | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Recommended action does not match the risk level | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Breaks a writing rule (verdict or identifier) | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| **Fails at least one check** | 0/300 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
 
 ### Transactions
 
@@ -49,13 +49,13 @@ Replies that were not JSON matching the explanation schema: –.
 
 | Check | Template | Gemini reply | Gemini as shown |
 |---|---:|---:|---:|
-| Names an indicator that did not fire | 0/100 (0.0%) | – | – |
-| Omits the top-scoring indicator | 0/100 (0.0%) | – | – |
-| Amount, merchant, score or risk level does not match | 0/100 (0.0%) | – | – |
-| Says or implies an AI decided or changed the score | 0/100 (0.0%) | – | – |
-| Recommended action does not match the risk level | 0/100 (0.0%) | – | – |
-| Breaks a writing rule (verdict or identifier) | 0/100 (0.0%) | – | – |
-| **Fails at least one check** | 0/100 (0.0%) | – | – |
+| Names an indicator that did not fire | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Omits the top-scoring indicator | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Amount, merchant, score or risk level does not match | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Says or implies an AI decided or changed the score | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Recommended action does not match the risk level | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| Breaks a writing rule (verdict or identifier) | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
+| **Fails at least one check** | 0/100 (0.0%) | 0/2 (0.0%) | 0/2 (0.0%) |
 
 ## Worst examples
 
@@ -66,11 +66,12 @@ No explanation failed a check.
 | Outcome | Cases |
 |---|---:|
 | Nothing fired, model not asked | 87 |
-| Not fetched yet | 213 |
+| Model reply shown | 2 |
+| Not fetched yet | 211 |
 
 ## Human grades
 
-Not graded yet (waiting: 0 of 20 Gemini replies cached). The sheet is `evaluation/faithfulness/human_grades.csv`; fill in *accurate (y/n)*, *clear (1-5)* and *notes*, then rerun.
+Not graded yet (waiting: 2 of 20 Gemini replies cached). The sheet is `evaluation/faithfulness/human_grades.csv`; fill in *accurate (y/n)*, *clear (1-5)* and *notes*, then rerun.
 
 ## How the checks work, and their limits
 

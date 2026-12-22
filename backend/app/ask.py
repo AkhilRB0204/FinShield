@@ -40,6 +40,30 @@ from .rules import COMPOUND_BONUS_PER_FLAG, COMPOUND_MAX_MULTIPLIER, COMPOUND_MI
 
 logger = logging.getLogger(__name__)
 
+
+def _plain(value: Any) -> Any:
+    """``value`` as plain JSON data (SDK models and namespaces become dicts)."""
+    if hasattr(value, "model_dump"):
+        return value.model_dump()
+    if hasattr(value, "__dict__") and not isinstance(value, type):
+        return {k: _plain(v) for k, v in vars(value).items()}
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    return value
+
+
+def tool_call_extra(call: Any) -> Optional[dict]:
+    """Provider fields on a tool call that must be sent back unchanged with the
+    tool's result. Gemini 3 models put a thought signature here
+    (``extra_content.google.thought_signature``) and reject the next request
+    without it."""
+    extra = getattr(call, "extra_content", None)
+    if extra is None:
+        extra = (getattr(call, "model_extra", None) or {}).get("extra_content")
+    return _plain(extra) if extra is not None else None
+
 # Model turns per question. A question that needs more lookups than this gets a
 # plain "could not answer" rather than a guess.
 MAX_ROUNDS = 8
@@ -809,6 +833,7 @@ def _answer_compatible(
                         "id": call_id,
                         "type": "function",
                         "function": {"name": call.function.name, "arguments": call.function.arguments or "{}"},
+                        **({"extra_content": extra} if (extra := tool_call_extra(call)) is not None else {}),
                     }
                     for call_id, call in zip(ids, tool_calls)
                 ],
