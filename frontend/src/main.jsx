@@ -6,6 +6,10 @@ import { BrowserRouter } from "react-router";
 import "./styles/tokens.css";
 import "./styles/controls.css";
 import App from "./App.jsx";
+import { initMonitoring } from "./monitoring.js";
+
+// Error tracking, only when VITE_SENTRY_DSN is set; it never blocks the first render.
+initMonitoring();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

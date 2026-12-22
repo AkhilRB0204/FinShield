@@ -1,0 +1,38 @@
+{
+  "live_version": "3ac516cf0952fe35",
+  "shadow_version": "96b0b336bcbcb346",
+  "shadow_rules": {
+    "new_customer_large_transfer": {
+      "weight": 20.0,
+      "params": {
+        "max_history": 10,
+        "peer_baseline": {
+          "source": "PaySim steps 1-400, transfers by customers with fewer than 10 earlier transactions; labels not read",
+          "percentile": 95,
+          "amount": 2695518.75
+        }
+      }
+    },
+    "first_time_payee": {
+      "weight": 15.0,
+      "params": {
+        "max_history": 10,
+        "peer_baseline": {
+          "source": "PaySim steps 1-400, transfers by customers with fewer than 10 earlier transactions; labels not read",
+          "percentile": 95,
+          "amount": 2695518.75
+        }
+      }
+    }
+  },
+  "fp_limit": 0.001,
+  "frozen_on": "2026-12-22",
+  "held_out_run_on": "2026-12-22",
+  "refused_attempts": [
+    {
+      "on": "2026-12-22",
+      "reason": "The harness's held-out gate was given the v1.1 PaySim freeze (a4d318e74a7a8a38) instead of this freeze's live version (3ac516cf0952fe35) and refused before reading any row.",
+      "held_out_rows_read": 0
+    }
+  ]
+}

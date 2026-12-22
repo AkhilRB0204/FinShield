@@ -148,3 +148,62 @@ No legitimate transaction reached the threshold.
 ## What this does and does not show
 
 PaySim tests the rules on data they were not designed around, which is its value. It is also synthetic, with a fraud pattern and a customer history shape unlike the card spending FinShield's rules model, so poor numbers here describe that mismatch, not performance on real fraud. Account drain was designed on the tuning set (steps 1 to 400); no rule, weight or threshold was changed after the held-out results were seen.
+
+<!-- shadow-new-payee:start -->
+
+## Shadow rule: payee no one has paid before (bank-wide)
+
+Built as a **shadow-only** design: two rules in `SHADOW_RULES` (`app/rules.py`), never in the live registry. Live decisions are unchanged: in every run below, the live and shadow scores differ only on rows where a shadow rule fired (0 rows otherwise on the held-out set).
+
+- **Enrichment, not rule logic.** Before scoring, `app/enrichment.py` sets `destination_first_seen` on each transaction: true when no row in an earlier step sent money to that destination. Rules read that field and never see bank-wide state. Stores save it on the transaction and in each audit record, and replay uses the recorded value instead of recomputing it.
+- **Large transfer for a new customer** (20 points, cannot flag alone): a transfer from a customer with fewer than 10 earlier transactions, at or above the peer baseline.
+- **Payee no one has paid before** (15 points, never fires alone): a transfer that is large for the customer (Amount anomaly's test with 10 or more earlier transactions, the peer baseline with fewer) to a destination seen for the first time. Together the two reach 35, above the review threshold of 30.
+
+### Peer baseline
+
+"Similar customers" are customers with fewer than 10 earlier transactions at the time, the only similarity PaySim allows (it has no customer attributes). The baseline is the nearest-rank percentile of their 481,440 transfer amounts on **tuning steps 1 to 400 only**, computed without reading fraud labels and frozen in `evaluation/paysim_peer_baseline.json` before any shadow rule was measured. The 95th percentile is the design; the 90th and 99th are reported on the tuning set only, for sensitivity, and were not chosen between using held-out data.
+
+| Percentile | Amount |
+|---:|---:|
+| 90th | 1,802,151.79 |
+| 95th | 2,695,518.75 |
+| 99th | 10,000,000.00 |
+
+The 99th percentile is exactly 10,000,000.00 because PaySim caps a single transfer at that amount, so that baseline only catches transfers at the cap.
+
+### Tuning set (steps 1 to 400)
+
+| Registry | Fraud caught (recall) | Precision | Legitimate flagged, all (rate) | Legitimate transfers flagged (rate) |
+|---|---:|---:|---:|---:|
+| Live rules (without the signal) | 0 of 4,477 (0.00%) | 0.00% | 0 of 4,511,186 (0.000%) | 0 of 479,211 (0.000%) |
+| With the signal, 90th percentile baseline (sensitivity) | 492 of 4,477 (10.99%) | 5.27% | 8,844 of 4,511,186 (0.196%) | 8,844 of 479,211 (1.846%) |
+| With the signal, 95th percentile baseline (design) | 340 of 4,477 (7.59%) | 5.79% | 5,536 of 4,511,186 (0.123%) | 5,536 of 479,211 (1.155%) |
+| With the signal, 99th percentile baseline (sensitivity) | 57 of 4,477 (1.27%) | 1.88% | 2,973 of 4,511,186 (0.066%) | 2,973 of 479,211 (0.620%) |
+
+### Held-out set (steps 401 onward), scored once
+
+The shadow design was frozen in `evaluation/paysim_shadow_freeze.json` on 2026-12-22 (shadow registry `96b0b336bcbcb346`, live `3ac516cf0952fe35`) and scored on the held-out set once, on 2026-12-22.
+
+| Registry | Fraud caught (recall) | Precision | Legitimate flagged, all (rate) | Legitimate transfers flagged (rate) |
+|---|---:|---:|---:|---:|
+| Live rules (without the signal) | 0 of 3,736 (0.00%) | 0.00% | 0 of 443,937 (0.000%) | 0 of 49,601 (0.000%) |
+| With the signal (95th percentile) | 311 of 3,736 (8.32%) | 59.46% | 212 of 443,937 (0.048%) | 212 of 49,601 (0.427%) |
+
+### Acceptance criteria (fixed before measuring)
+
+- Held-out recall improves on the live rules: **yes** (311 caught against 0).
+- False-positive rate over all legitimate held-out transactions at most 0.1%: **yes**, 212 of 443,937 (0.048%). Among legitimate transfers: 212 of 49,601 (0.427%).
+- **Verdict: meets both criteria.** Either way it stays in shadow mode: meeting them makes it a candidate, not a live rule.
+
+### Read this before trusting the verdict
+
+- **The same design fails the limit on the tuning set:** 5,536 of 4,511,186 legitimate tuning transactions flagged (0.123%, above 0.1%). The held-out pass comes partly from the held-out period itself: it has far fewer legitimate transfers (49,601 against 479,211 on tuning) and a much higher share of fraud, so precision is 59.46% on held-out against 5.79% on tuning. One held-out period is not evidence that the rate would stay under the limit at a bank.
+- **Without the signal** means the live registry at the time of the freeze (`3ac516cf0952fe35`), scored in the same pass. It is newer than the v1.1 registry in the tables above, and on the held-out set it also catches nothing.
+- **A refused attempt on 2026-12-22:** The harness's held-out gate was given the v1.1 PaySim freeze (a4d318e74a7a8a38) instead of this freeze's live version (3ac516cf0952fe35) and refused before reading any row. It read 0 held-out rows; the freeze file keeps the record.
+
+
+### Why some of the gain may be a simulator artifact
+
+PaySim generates a fresh destination for every fraud: 1,868 of 1,868 fraud transfers on the held-out set went to a destination never seen before, against 5,677 of 49,601 legitimate transfers. Real mule accounts are often older or reused, so a bank should expect this signal to separate fraud far less well than it does here.
+
+<!-- shadow-new-payee:end -->

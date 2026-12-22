@@ -206,3 +206,18 @@ def test_the_held_out_run_is_refused_twice_and_after_a_rule_change(tmp_path, mon
         ps.run_held_out(_rows(), freeze_path=path)
     with pytest.raises(ps.ShadowFreezeError, match="already"):
         ps.freeze_shadow_design(path)
+
+
+def test_the_held_out_gate_is_given_this_freezes_live_version(tmp_path, monkeypatch):
+    path = tmp_path / "freeze.json"
+    record = ps.freeze_shadow_design(path)
+    seen = {}
+
+    def fake_evaluate(source, **kwargs):
+        seen.update(kwargs)
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(ps, "evaluate", fake_evaluate)
+    with pytest.raises(RuntimeError):
+        ps.run_held_out(_rows(), freeze_path=path)
+    assert seen["frozen_version"] == record["live_version"] and seen["split"] == "held-out"

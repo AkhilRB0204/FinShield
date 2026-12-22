@@ -29,13 +29,11 @@ from typing import Any, Mapping, Optional, Sequence
 from .external_eval import (
     BACKEND_DIR,
     DEFAULT_PATH,
-    FREEZE_PATH,
     PEER_BASELINE_PATH,
     REPORT_PATH,
     Metrics,
     Source,
     evaluate,
-    read_freeze,
 )
 from .registry_version import current_version
 from .rules import PEER_TRANSFER_BASELINE, REVIEW_THRESHOLD, RULES, SHADOW_RULES, RuleConfig
@@ -168,12 +166,15 @@ def run_held_out(source: Source = DEFAULT_PATH, freeze_path: Path = SHADOW_FREEZ
     registry = shadow_registry()
     if current_version(registry).version_id != freeze["shadow_version"] or current_version(RULES).version_id != freeze["live_version"]:
         raise ShadowFreezeError("The rules changed after the shadow design was frozen.")
-    live_freeze = read_freeze(FREEZE_PATH)
     freeze["held_out_run_on"] = (today or date.today()).isoformat()
     freeze_path.write_text(json.dumps(freeze, indent=2) + "\n", encoding="utf-8")
+    # The harness's held-out gate needs the live design to have been frozen first.
+    # This freeze recorded the live version (checked equal above) together with the
+    # shadow rules, so it is the freeze that authorises this run; the older PaySim
+    # freeze (FREEZE_PATH) belongs to the v1.1 Account drain design.
     result = evaluate(
         source, split="held-out", rules=registry, baseline_rules=RULES,
-        frozen_version=live_freeze["version_id"] if live_freeze else None,
+        frozen_version=freeze["live_version"],
     )
     summary = _summary(result)
     return {"summary": summary, "acceptance": acceptance(summary), "freeze": freeze}
@@ -259,6 +260,23 @@ def markdown(saved: Mapping[str, Any]) -> str:
             f"({_pct(a['transfer_false_positive_rate'], 3)}).\n"
             f"- **Verdict: {'meets both criteria' if a['meets_criteria'] else 'does not meet the criteria'}.** "
             "Either way it stays in shadow mode: meeting them makes it a candidate, not a live rule.",
+            "### Read this before trusting the verdict",
+            f"- **The same design fails the limit on the tuning set:** {p95['with_signal']['false_positives']:,} of "
+            f"{p95['with_signal']['legitimate']:,} legitimate tuning transactions flagged "
+            f"({_pct(p95['with_signal']['false_positive_rate'], 3)}, above {_pct(a['fp_limit'], 1)}). The held-out "
+            "pass comes partly from the held-out period itself: it has far fewer legitimate transfers "
+            f"({s['legitimate_transfers']:,} against {p95['legitimate_transfers']:,} on tuning) and a much higher "
+            f"share of fraud, so precision is {_pct(s['with_signal']['precision'])} on held-out against "
+            f"{_pct(p95['with_signal']['precision'])} on tuning. One held-out period is not evidence that the rate "
+            "would stay under the limit at a bank.\n"
+            "- **Without the signal** means the live registry at the time of the freeze "
+            f"(`{held['freeze']['live_version']}`), scored in the same pass. It is newer than the v1.1 registry in "
+            "the tables above, and on the held-out set it also catches nothing.\n"
+            + "".join(
+                f"- **A refused attempt on {r['on']}:** {r['reason']} It read {r['held_out_rows_read']} held-out rows; "
+                "the freeze file keeps the record.\n"
+                for r in held["freeze"].get("refused_attempts", [])
+            ),
         ]
     t = held["summary"] if held else p95
     out += [

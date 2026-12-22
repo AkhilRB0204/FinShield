@@ -14,6 +14,8 @@
  * not a failure and is not wrapped.
  */
 
+import { noteRequestId } from "./monitoring.js";
+
 const DEV_FALLBACK_URL = "http://localhost:8000";
 
 function resolveBaseUrl() {
@@ -170,6 +172,8 @@ async function exchange(url, method, body, signal, auth) {
     if (signal.aborted) throw err; // A timeout or the caller's abort; `send` tells them apart.
     throw new ApiError("network", `Could not reach ${url.origin}.`, { cause: err });
   }
+
+  noteRequestId(response.headers?.get?.("X-Request-ID"));
 
   let payload = null;
   let unreadable = null;

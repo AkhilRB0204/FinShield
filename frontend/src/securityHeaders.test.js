@@ -22,8 +22,13 @@ describe("the site's security headers", () => {
     expect(csp["base-uri"]).toEqual(["'none'"]);
   });
 
-  it("lets the page talk to the FinShield API and nothing else", () => {
-    expect(csp["connect-src"]).toEqual(["'self'", "https://finshield-api-av4h.onrender.com"]);
+  it("lets the page talk to the FinShield API and, at most, one exact error-reporting host", () => {
+    // Error tracking (src/monitoring.js) needs the Sentry ingest host from the project's DSN,
+    // named exactly: never a wildcard.
+    const [self, api, ...rest] = csp["connect-src"];
+    expect([self, api]).toEqual(["'self'", "https://finshield-api-av4h.onrender.com"]);
+    expect(rest.length).toBeLessThanOrEqual(1);
+    for (const host of rest) expect(host).toMatch(/^https:\/\/o\d+\.ingest\.(?:[a-z]{2}\.)?sentry\.io$/);
     for (const source of Object.values(csp).flat()) expect(source).not.toContain("*");
   });
 
