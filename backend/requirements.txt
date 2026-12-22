@@ -6,3 +6,4 @@ uvicorn[standard]==0.34.0
 pydantic==2.10.4
 openai==3.57.0
 python-dotenv==1.2.4
+sentry-sdk==3.1.0

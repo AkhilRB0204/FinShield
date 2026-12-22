@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 from .audit import audit_record, utc_now
+from .enrichment import enrich_destinations
 from .detection import assess_all
 from .generator import generate_dataset
 from .registry_version import UNRELEASED, RegistryVersion, current_version, label_for
@@ -86,7 +87,8 @@ CREATE TABLE transactions (
     longitude      REAL NOT NULL,
     is_fraud       INTEGER NOT NULL, -- evaluation ground truth; never displayed
     kind           TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment', 'transfer', 'cash_out')),
-    counterparty   TEXT              -- the account paid, when known
+    counterparty   TEXT,             -- the account paid, when known
+    destination_first_seen INTEGER   -- set by enrichment before scoring; NULL when not computed
 );
 CREATE INDEX transactions_by_time ON transactions (timestamp, transaction_id);
 CREATE INDEX transactions_by_customer ON transactions (user_id, timestamp, transaction_id);
@@ -126,7 +128,8 @@ CREATE TABLE audit_records (
     risk_score         REAL NOT NULL,
     risk_level         TEXT NOT NULL,
     flags              TEXT NOT NULL,  -- JSON list of {rule, severity, weight, points, detail}, in order
-    explanation_source TEXT CHECK (explanation_source IN ('model', 'template'))
+    explanation_source TEXT CHECK (explanation_source IN ('model', 'template')),
+    destination_first_seen INTEGER  -- the enrichment input the decision was made with
 );
 CREATE INDEX audit_by_transaction ON audit_records (transaction_id, sequence);
 
@@ -206,6 +209,12 @@ def _migrate(db: sqlite3.Connection) -> None:
             "COMMIT;"
         )
     db.executescript(_CASES_SCHEMA)
+    # Enrichment fields, added after the first stores: older rows keep NULL (not computed).
+    for table in ("transactions", "audit_records"):
+        columns = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        if columns and "destination_first_seen" not in columns:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN destination_first_seen INTEGER")
+            db.commit()
     case_columns = {r[1] for r in db.execute("PRAGMA table_info(cases)")}
     if "escalated_at" not in case_columns:
         db.execute("ALTER TABLE cases ADD COLUMN escalated_at TEXT")
@@ -213,7 +222,7 @@ def _migrate(db: sqlite3.Connection) -> None:
 
 _TRANSACTION_COLUMNS = (
     "t.transaction_id, t.user_id, t.amount, t.merchant, t.category, t.timestamp, "
-    "t.city, t.state, t.latitude, t.longitude, t.is_fraud, t.kind, t.counterparty"
+    "t.city, t.state, t.latitude, t.longitude, t.is_fraud, t.kind, t.counterparty, t.destination_first_seen"
 )
 
 
@@ -265,7 +274,8 @@ class SqliteRepository:
         self.registry_version = current_version(rules, review_threshold)
 
         profiles = list(profiles)
-        chronological = sorted(transactions, key=lambda t: (t.timestamp, t.transaction_id))
+        # Enrichment runs before scoring: bank-wide facts become fields on each transaction.
+        chronological = enrich_destinations(transactions)
         assessments = assess_all(chronological, profiles, rules)
         scored_at = self.now()
         try:
@@ -313,12 +323,12 @@ class SqliteRepository:
                 ],
             )
             self._db.executemany(
-                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         t.transaction_id, t.user_id, t.amount, t.merchant, t.category.value,
                         t.timestamp.isoformat(timespec="microseconds"), t.city, t.state, t.latitude, t.longitude, int(t.is_fraud),
-                        t.kind.value, t.counterparty,
+                        t.kind.value, t.counterparty, _bool_or_none(t.destination_first_seen),
                     )
                     for t in chronological
                 ],
@@ -340,10 +350,11 @@ class SqliteRepository:
                 (self.registry_version.version_id, json.dumps(self.registry_version.snapshot, sort_keys=True)),
             )
             self._db.executemany(
-                f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
-                    _audit_row(audit_record(a, self.registry_version, self.review_threshold, scored_at))
-                    for a in assessments
+                    _audit_row(audit_record(a, self.registry_version, self.review_threshold, scored_at,
+                                            destination_first_seen=t.destination_first_seen))
+                    for a, t in zip(assessments, chronological)
                 ],
             )
             self._db.commit()
@@ -638,7 +649,7 @@ class SqliteRepository:
         try:
             with self._lock, self._db:
                 cursor = self._db.execute(
-                    f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     _audit_row(record),
                 )
                 sequence = cursor.lastrowid
@@ -667,8 +678,12 @@ class SqliteRepository:
 
 _AUDIT_INSERT_COLUMNS = (
     "transaction_id, recorded_at, registry_version, registry_label, review_threshold, "
-    "risk_score, risk_level, flags, explanation_source"
+    "risk_score, risk_level, flags, explanation_source, destination_first_seen"
 )
+
+
+def _bool_or_none(value: Optional[bool]) -> Optional[int]:
+    return None if value is None else int(value)
 
 
 def _audit_row(record: AuditRecord) -> tuple:
@@ -683,6 +698,7 @@ def _audit_row(record: AuditRecord) -> tuple:
         # JSON writes floats with repr, which reads back to the identical double.
         json.dumps([f.model_dump() for f in record.flags]),
         record.explanation_source,
+        _bool_or_none(record.destination_first_seen),
     )
 
 
@@ -698,6 +714,7 @@ def _audit(row: tuple) -> AuditRecord:
         risk_level=RiskLevel(row[7]),
         flags=tuple(AuditFlag(**f) for f in json.loads(row[8])),
         explanation_source=row[9],
+        destination_first_seen=None if row[10] is None else bool(row[10]),
     )
 
 
@@ -809,4 +826,5 @@ def _transaction(row: tuple) -> Transaction:
         is_fraud=bool(row[10]),
         kind=TransactionKind(row[11]),
         counterparty=row[12],
+        destination_first_seen=None if row[13] is None else bool(row[13]),
     )

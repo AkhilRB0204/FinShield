@@ -188,6 +188,71 @@ The proposal never decides anything. Shadow scores live in their own store, neve
 
 ---
 
+## Monitoring
+
+Everything here runs on free tiers or on nothing at all: Sentry's free plan for errors, the
+host's log viewer for logs, and an external uptime checker of your choice for `/health`.
+
+### What is monitored
+
+| What | How | Where |
+|---|---|---|
+| Backend errors | Every unhandled error is reported to Sentry when `SENTRY_DSN` is set | `backend/app/monitoring.py` |
+| Frontend errors | Uncaught browser errors are reported to Sentry when `VITE_SENTRY_DSN` is set at build time | `frontend/src/monitoring.js` |
+| Logs | One JSON object per line, each with the request id | stdout, read by the host's log viewer |
+| Requests | Every response carries `X-Request-ID`; the same id is on its log lines and error reports | both |
+| Uptime | `GET /health` answers 200 when the store responds and 503 when it does not, and reports the app version, deployed commit, the live rule version, the rule version the store's decisions were made with, and the message rules' id | for an external uptime monitor |
+| Score drift | `python -m app.drift` compares the last 7 days of stored risk scores and indicator firing rates with a baseline week | run by hand or on a schedule |
+
+**What an error report contains:** the error's type, its stack frames (file, function, line),
+the endpoint's route template (such as `/transactions/{transaction_id}`, never the filled-in
+path) and the request id. Nothing else. Sentry's automatic integrations are off, so nothing
+collects request bodies, headers, cookies, local variables or model prompts. Each event is also
+rebuilt from scratch before sending (`scrub_event`), dropping the exception's message, which
+can repeat the input that caused it. Message text, names, amounts, merchants and keys never
+leave the server or the browser. The browser sends no breadcrumbs, sessions, replays or traces.
+
+**What a log line contains:** time, level, logger, message, request id and, for an exception,
+its type and frames, never its message. The values of `API_KEYS`, `DEMO_API_KEYS`,
+`GEMINI_API_KEY`, `CONFIRMATION_SECRET` and `SENTRY_DSN` are replaced with `[redacted]` if they
+ever appear. Explanation rejections log their reason, not the model's reply. Uvicorn's access
+log is off, because it repeats full URLs. `LOG_FORMAT=plain` restores plain-text logs for local
+development.
+
+**The drift report.** It reads stored decisions only (no model, no writes) and needs at least
+50 transactions in each window. For risk scores it reports the population stability index over
+ten fixed score bins, where below 0.10 is stable, 0.10 to 0.25 is worth watching, and 0.25 or
+more counts as shifted. It flags any indicator whose firing rate moved by more than 5 percentage
+points (`--max-rate-change`). The current window ends at the latest stored transaction (or
+`--end`), and the baseline is the week before it (or `--baseline-start`).
+`--fail-on-drift` exits with status 1 when something is flagged, for a scheduled job. The
+settings are data in `DRIFT_SETTINGS` (`backend/app/drift.py`).
+
+### What is not monitored
+
+- **The message engine's drift.** Screened messages are not stored, by design, so the drift
+  report covers transactions only.
+- **Whether the system is right.** Drift says the inputs or scores changed, not whether
+  detection got better or worse. That needs labels: analyst reviews and customer confirmations
+  (`backend/app/reviews.py`).
+- **Performance and latency.** Sentry's tracing is off, and nothing measures response times in
+  production.
+- **Language model quality.** Explanations failing their checks fall back to the template and
+  are counted by the evaluation harnesses, not watched live.
+- **Logged-in users.** There are none: reports carry no user identity.
+- **Alerts.** Nothing pages anyone. Sentry's own email alerts and your uptime monitor's are the
+  only notifications.
+
+### Setting it up
+
+1. Create a Sentry project for each side (free plan). Set `SENTRY_DSN` on the backend host and
+   `VITE_SENTRY_DSN` in the frontend's build environment.
+2. Add your frontend DSN's ingest host, exactly, to `connect-src` in `frontend/vercel.json`,
+   for example `https://o123456.ingest.us.sentry.io`. Until then the browser's content security
+   policy blocks reports, which fails safe. A test allows one exact Sentry host there and no
+   wildcards.
+3. Point an uptime monitor at `GET https://<your-api>/health`. It needs no key.
+
 ## Red-team results
 
 `python -m app.redteam` tries to evade both detectors with synthetic attacks and reports what got through. The reports are in `backend/evaluation/` (offline mode). Seed 42 is used to find problems; seed 7 is held out and opened only once fixes are final. The full before-and-after report is `backend/evaluation/redteam_before_after.md`.
@@ -405,6 +470,9 @@ Put them in `backend/.env`. Never commit real keys. Without `API_KEYS` or `DEMO_
 | `DEMO_API_KEYS` | Comma-separated demo keys, such as the one the frontend ships. Held to `DEMO_PER_MINUTE` (default 30, per visitor) and `DEMO_PER_DAY` (default 2000, in total). |
 | `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS, exactly. Unset, only the Vite dev server (`http://localhost:5173`) is allowed; `*` is refused. |
 | `ALLOWED_ORIGIN_REGEX` | A pattern for further origins, such as Vercel preview addresses, matched against the whole origin. |
+| `SENTRY_DSN` | Sentry project DSN for backend error reports. Off when unset. |
+| `SENTRY_ENVIRONMENT` | Environment name on error reports (default `production`). |
+| `LOG_FORMAT` | `json` (the default) or `plain` for local development. |
 
 ```bash
 # backend/.env (example — not real keys)

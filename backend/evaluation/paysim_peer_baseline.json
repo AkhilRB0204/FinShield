@@ -1,0 +1,18 @@
+{
+  "steps": [
+    1,
+    400
+  ],
+  "max_history": 10,
+  "transfers": 481440,
+  "method": "nearest rank",
+  "labels_read": false,
+  "percentiles": {
+    "90": 1802151.79,
+    "95": 2695518.75,
+    "99": 10000000.0
+  },
+  "chosen_percentile": 95,
+  "frozen_on": "2026-12-22",
+  "note": "Frozen before any shadow rule was measured. The 95th percentile is the baseline; 90th and 99th are reported on the tuning set only, for sensitivity. Fraud labels were not read."
+}

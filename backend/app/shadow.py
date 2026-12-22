@@ -38,7 +38,7 @@ from .explainer import indicator_label
 from .models import RiskAssessment, RiskLevel, Transaction, UserProfile
 from .registry_version import RegistryVersion, current_version
 from .replay import version_text
-from .rules import REVIEW_THRESHOLD, RULES, RuleConfig, with_weights
+from .rules import REVIEW_THRESHOLD, RULES, SHADOW_RULES, RuleConfig, with_weights
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,9 @@ def load_shadow_registry(
     - ``{rule: weight}``.
 
     Only weights change, within the tuning agent's range. A proposal cannot
-    change the review threshold; the plain formats may.
+    change the review threshold; the plain formats may. The ``weights`` format
+    may also name ``"shadow_rules"``: rules from ``SHADOW_RULES``, which are never
+    live, added to the shadowed registry (and weightable like any other).
     """
     p = _resolve(path)
     try:
@@ -116,6 +118,7 @@ def load_shadow_registry(
         raise ShadowRegistryError(f"{p} must hold a JSON object.")
 
     accepted: Optional[bool] = None
+    added: tuple[str, ...] = ()
     base: Mapping[str, Any] = {}
     threshold = live_threshold
     if "changes" in data:
@@ -126,6 +129,14 @@ def load_shadow_registry(
             raise ShadowRegistryError("The proposal's verdict must be true or false.")
     elif "weights" in data:
         weights = data["weights"]
+        names = data.get("shadow_rules", [])
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise ShadowRegistryError("The shadow rules must be a list of rule names.")
+        unknown_shadow = [n for n in names if n not in SHADOW_RULES]
+        if unknown_shadow:
+            raise ShadowRegistryError(f"{len(unknown_shadow)} of the named shadow rules do not exist.")
+        live_rules = {**live_rules, **{n: SHADOW_RULES[n] for n in names}}
+        added = tuple(names)
         if "threshold" in data:
             threshold = _number(data["threshold"], "The review threshold")
             if not 0 < threshold <= 100:
@@ -152,6 +163,9 @@ def load_shadow_registry(
         proposed[name] = weight
 
     changes = {n: (live_rules[n].weight, w) for n, w in proposed.items() if w != live_rules[n].weight}
+    # A rule that is not live counts as a change from 0 points.
+    for n in added:
+        changes[n] = (0.0, proposed.get(n, live_rules[n].weight))
     if not changes and threshold == live_threshold:
         raise ShadowRegistryError(f"{p} proposes nothing different from the live rules, so there is nothing to shadow.")
     stale = tuple(sorted(

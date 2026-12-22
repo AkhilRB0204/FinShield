@@ -1,0 +1,246 @@
+{
+  "tuning": {
+    "baseline": {
+      "steps": [
+        1,
+        400
+      ],
+      "max_history": 10,
+      "transfers": 481440,
+      "method": "nearest rank",
+      "labels_read": false,
+      "percentiles": {
+        "90": 1802151.79,
+        "95": 2695518.75,
+        "99": 10000000.0
+      },
+      "chosen_percentile": 95,
+      "frozen_on": "2026-12-22",
+      "note": "Frozen before any shadow rule was measured. The 95th percentile is the baseline; 90th and 99th are reported on the tuning set only, for sensitivity. Fraud labels were not read."
+    },
+    "runs": {
+      "90": {
+        "peer_amount": 1802151.79,
+        "split": "tuning",
+        "steps": [
+          1,
+          400
+        ],
+        "registry_version": "93e3ff3252a30db9",
+        "baseline_registry_version": "3ac516cf0952fe35",
+        "differs_without_shadow_rule": 0,
+        "with_signal": {
+          "caught": 492,
+          "fraud": 4477,
+          "recall": 0.10989501898592807,
+          "false_positives": 8844,
+          "legitimate": 4511186,
+          "false_positive_rate": 0.0019604600652688674,
+          "precision": 0.05269922879177378,
+          "transfers_caught": 492,
+          "transfer_false_positives": 8844
+        },
+        "without_signal": {
+          "caught": 0,
+          "fraud": 4477,
+          "recall": 0.0,
+          "false_positives": 0,
+          "legitimate": 4511186,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "transfers_caught": 0,
+          "transfer_false_positives": 0
+        },
+        "fraud_transfers": 2229,
+        "legitimate_transfers": 479211,
+        "fraud_transfers_first_seen": 2225,
+        "legitimate_transfers_first_seen": 60669,
+        "shadow_rules_fired": {
+          "new_customer_large_transfer:legitimate": 47652,
+          "first_time_payee:legitimate": 6778,
+          "new_customer_large_transfer:fraud": 493,
+          "first_time_payee:fraud": 492
+        }
+      },
+      "95": {
+        "peer_amount": 2695518.75,
+        "split": "tuning",
+        "steps": [
+          1,
+          400
+        ],
+        "registry_version": "96b0b336bcbcb346",
+        "baseline_registry_version": "3ac516cf0952fe35",
+        "differs_without_shadow_rule": 0,
+        "with_signal": {
+          "caught": 340,
+          "fraud": 4477,
+          "recall": 0.07594371230734867,
+          "false_positives": 5536,
+          "legitimate": 4511186,
+          "false_positive_rate": 0.0012271717459665817,
+          "precision": 0.057862491490810075,
+          "transfers_caught": 340,
+          "transfer_false_positives": 5536
+        },
+        "without_signal": {
+          "caught": 0,
+          "fraud": 4477,
+          "recall": 0.0,
+          "false_positives": 0,
+          "legitimate": 4511186,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "transfers_caught": 0,
+          "transfer_false_positives": 0
+        },
+        "fraud_transfers": 2229,
+        "legitimate_transfers": 479211,
+        "fraud_transfers_first_seen": 2225,
+        "legitimate_transfers_first_seen": 60669,
+        "shadow_rules_fired": {
+          "new_customer_large_transfer:legitimate": 23733,
+          "first_time_payee:legitimate": 3470,
+          "new_customer_large_transfer:fraud": 340,
+          "first_time_payee:fraud": 340
+        }
+      },
+      "99": {
+        "peer_amount": 10000000.0,
+        "split": "tuning",
+        "steps": [
+          1,
+          400
+        ],
+        "registry_version": "bb3a6e2b44085b1f",
+        "baseline_registry_version": "3ac516cf0952fe35",
+        "differs_without_shadow_rule": 0,
+        "with_signal": {
+          "caught": 57,
+          "fraud": 4477,
+          "recall": 0.012731740004467277,
+          "false_positives": 2973,
+          "legitimate": 4511186,
+          "false_positive_rate": 0.0006590284683451314,
+          "precision": 0.01881188118811881,
+          "transfers_caught": 57,
+          "transfer_false_positives": 2973
+        },
+        "without_signal": {
+          "caught": 0,
+          "fraud": 4477,
+          "recall": 0.0,
+          "false_positives": 0,
+          "legitimate": 4511186,
+          "false_positive_rate": 0.0,
+          "precision": 0.0,
+          "transfers_caught": 0,
+          "transfer_false_positives": 0
+        },
+        "fraud_transfers": 2229,
+        "legitimate_transfers": 479211,
+        "fraud_transfers_first_seen": 2225,
+        "legitimate_transfers_first_seen": 60669,
+        "shadow_rules_fired": {
+          "new_customer_large_transfer:fraud": 57,
+          "first_time_payee:fraud": 57,
+          "new_customer_large_transfer:legitimate": 5321,
+          "first_time_payee:legitimate": 907
+        }
+      }
+    }
+  },
+  "held_out": {
+    "summary": {
+      "split": "held-out",
+      "steps": [
+        401,
+        null
+      ],
+      "registry_version": "96b0b336bcbcb346",
+      "baseline_registry_version": "3ac516cf0952fe35",
+      "differs_without_shadow_rule": 0,
+      "with_signal": {
+        "caught": 311,
+        "fraud": 3736,
+        "recall": 0.0832441113490364,
+        "false_positives": 212,
+        "legitimate": 443937,
+        "false_positive_rate": 0.0004775452372746583,
+        "precision": 0.5946462715105163,
+        "transfers_caught": 311,
+        "transfer_false_positives": 212
+      },
+      "without_signal": {
+        "caught": 0,
+        "fraud": 3736,
+        "recall": 0.0,
+        "false_positives": 0,
+        "legitimate": 443937,
+        "false_positive_rate": 0.0,
+        "precision": 0.0,
+        "transfers_caught": 0,
+        "transfer_false_positives": 0
+      },
+      "fraud_transfers": 1868,
+      "legitimate_transfers": 49601,
+      "fraud_transfers_first_seen": 1868,
+      "legitimate_transfers_first_seen": 5677,
+      "shadow_rules_fired": {
+        "new_customer_large_transfer:legitimate": 1885,
+        "new_customer_large_transfer:fraud": 311,
+        "first_time_payee:fraud": 311,
+        "first_time_payee:legitimate": 199
+      }
+    },
+    "acceptance": {
+      "fp_limit": 0.001,
+      "recall_improves": true,
+      "false_positive_rate": 0.0004775452372746583,
+      "false_positives": 212,
+      "legitimate": 443937,
+      "within_fp_limit": true,
+      "transfer_false_positive_rate": 0.004274107376867402,
+      "live_unchanged": true,
+      "meets_criteria": true
+    },
+    "freeze": {
+      "live_version": "3ac516cf0952fe35",
+      "shadow_version": "96b0b336bcbcb346",
+      "shadow_rules": {
+        "new_customer_large_transfer": {
+          "weight": 20.0,
+          "params": {
+            "max_history": 10,
+            "peer_baseline": {
+              "source": "PaySim steps 1-400, transfers by customers with fewer than 10 earlier transactions; labels not read",
+              "percentile": 95,
+              "amount": 2695518.75
+            }
+          }
+        },
+        "first_time_payee": {
+          "weight": 15.0,
+          "params": {
+            "max_history": 10,
+            "peer_baseline": {
+              "source": "PaySim steps 1-400, transfers by customers with fewer than 10 earlier transactions; labels not read",
+              "percentile": 95,
+              "amount": 2695518.75
+            }
+          }
+        }
+      },
+      "fp_limit": 0.001,
+      "frozen_on": "2026-12-22",
+      "held_out_run_on": "2026-12-22",
+      "refused_attempts": [
+        {
+          "on": "2026-12-22",
+          "reason": "The harness's held-out gate was given the v1.1 PaySim freeze (a4d318e74a7a8a38) instead of this freeze's live version (3ac516cf0952fe35) and refused before reading any row.",
+          "held_out_rows_read": 0
+        }
+      ]
+    }
+  }
+}

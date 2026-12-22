@@ -569,7 +569,7 @@ def explanation_from_reply(
     problem = reply_problem(reply, assessment)
     if problem is not None:
         reason, detail = problem
-        logger.warning("Explanation for %s rejected (%s: %s); using fallback", assessment.transaction_id, reason, detail)
+        logger.warning("Explanation for %s rejected (%s); using fallback", assessment.transaction_id, reason)
         return _fallback(subject, assessment, rules, reason, detail)
     caveats = usable_caveats(reply, assessment)
     mentioned = list(dict.fromkeys(reply.indicators_mentioned))

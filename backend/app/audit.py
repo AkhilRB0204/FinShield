@@ -36,6 +36,7 @@ def audit_record(
     review_threshold: float,
     recorded_at: datetime,
     explanation_source: Optional[ExplanationKind] = None,
+    destination_first_seen: Optional[bool] = None,
 ) -> AuditRecord:
     """A record of ``assessment`` exactly as scored: the same flags, in the same
     order, with the points the engine computed."""
@@ -52,11 +53,13 @@ def audit_record(
             for f in assessment.flags
         ),
         explanation_source=explanation_source,
+        destination_first_seen=destination_first_seen,
     )
 
 
 def _decision(record: AuditRecord) -> tuple:
-    return (record.registry_version, record.review_threshold, record.risk_score, record.risk_level, record.flags)
+    return (record.registry_version, record.review_threshold, record.risk_score, record.risk_level, record.flags,
+            record.destination_first_seen)
 
 
 _RECORDING = threading.Lock()
@@ -66,7 +69,9 @@ def record_explanation(repo, assessment: RiskAssessment, source: ExplanationKind
     """Append a record for an explanation shown with ``assessment``, unless the
     latest record already shows the same decision with the same source.
     Returns the new record, or ``None`` when nothing was appended."""
-    candidate = audit_record(assessment, repo.registry_version, repo.review_threshold, repo.now(), source)
+    txn = repo.get_transaction(assessment.transaction_id)
+    candidate = audit_record(assessment, repo.registry_version, repo.review_threshold, repo.now(), source,
+                             txn.destination_first_seen if txn is not None else None)
     with _RECORDING:  # two readers of one transaction must not both append
         trail = repo.list_audit(assessment.transaction_id)
         latest = trail[-1] if trail else None

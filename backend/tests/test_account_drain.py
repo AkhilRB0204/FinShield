@@ -149,7 +149,9 @@ def test_both_stores_keep_kind_and_payee(tmp_path):
     first = transactions[0].model_copy(update={"kind": TransactionKind.TRANSFER, "counterparty": "acct_1"})
     data = (profiles, [first, *transactions[1:]])
     sql, memory = SqliteRepository(*data), InMemoryRepository(*data)
-    assert sql.get_transaction(first.transaction_id) == memory.get_transaction(first.transaction_id) == first
+    # Stores enrich before scoring: the first payment to acct_1 is to a payee no one has paid before.
+    expected = first.model_copy(update={"destination_first_seen": True})
+    assert sql.get_transaction(first.transaction_id) == memory.get_transaction(first.transaction_id) == expected
 
 
 def test_a_store_without_the_new_columns_is_refused(tmp_path):

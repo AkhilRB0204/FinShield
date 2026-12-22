@@ -292,6 +292,66 @@ RULES: dict[str, RuleConfig] = {
 }
 
 
+# --- Shadow-only rules ---------------------------------------------------------------
+
+# Rules that are never live. ``RULES`` above makes every decision; these exist only
+# for shadow mode (``app.shadow``) and the PaySim shadow evaluation, which score
+# with ``RULES`` plus these and report what would change. Keeping them out of
+# ``RULES`` keeps the live registry, its version id and every live decision as
+# they are. A rule moves into ``RULES`` only after it meets its acceptance
+# criteria (see ``evaluation/paysim.md``) and with a changelog entry.
+
+# A customer with fewer earlier transactions than this is a "new customer": too
+# little history to say what is large for them, so the peer baseline below says it
+# instead. The same cutoff as Amount anomaly's ``min_history``.
+NEW_CUSTOMER_MAX_HISTORY = 10
+
+# What new customers typically transfer: the 95th percentile (nearest rank) of
+# transfer amounts by customers with fewer than NEW_CUSTOMER_MAX_HISTORY earlier
+# transactions, on PaySim's tuning steps 1 to 400 only, without reading fraud
+# labels. Frozen in ``evaluation/paysim_peer_baseline.json`` (a test keeps the two
+# equal); the 90th and 99th percentiles there are for sensitivity only.
+PEER_TRANSFER_BASELINE = {
+    "source": "PaySim steps 1-400, transfers by customers with fewer than 10 earlier transactions; labels not read",
+    "percentile": 95,
+    "amount": 2695518.75,
+}
+
+SHADOW_RULES: dict[str, RuleConfig] = {
+    "new_customer_large_transfer": RuleConfig(
+        # 20 points: below the review threshold alone. It needs a corroborating
+        # signal, such as a payee no one has paid before, to be flagged.
+        weight=20.0,
+        label="Large transfer for a new customer",
+        corroborates=False,
+        description=(
+            "A transfer at or above what customers with little history usually send, from a customer with fewer "
+            "than 10 earlier transactions."
+        ),
+        params={
+            "max_history": NEW_CUSTOMER_MAX_HISTORY,
+            "peer_baseline": dict(PEER_TRANSFER_BASELINE),
+        },
+    ),
+    "first_time_payee": RuleConfig(
+        # A supporting signal: it fires only on a transfer that is large for the
+        # customer, so it never fires alone, and its 15 points are below the
+        # review threshold. Large means Amount anomaly's test for a customer with
+        # enough history, and the peer baseline for a new customer.
+        weight=15.0,
+        label="Payee no one has paid before",
+        description=(
+            "A transfer that is large for this customer, to an account that no one has sent money to before. "
+            "Whether anyone has is worked out before scoring, across every account."
+        ),
+        params={
+            "max_history": NEW_CUSTOMER_MAX_HISTORY,
+            "peer_baseline": dict(PEER_TRANSFER_BASELINE),
+        },
+    ),
+}
+
+
 def with_weights(weights: Mapping[str, float], registry: Mapping[str, RuleConfig] = RULES) -> dict[str, RuleConfig]:
     """Return a copy of ``registry`` with the given rule weights replaced.
 

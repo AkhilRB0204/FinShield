@@ -37,6 +37,7 @@ from .generator import CITIES, haversine_miles
 from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
+from . import monitoring
 from .audit import record_explanation
 from .models import (
     Case,
@@ -97,6 +98,10 @@ _origin_regex = os.environ.get("ALLOWED_ORIGIN_REGEX") or None
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if os.environ.get("LOG_FORMAT", "json").strip().lower() != "plain":
+        monitoring.configure_logging()
+    if monitoring.init_sentry():
+        logger.info("Error tracking is on: errors are reported with their type, endpoint and request id only.")
     # Logged at startup so a CORS failure can be checked against what the server
     # actually parsed, not what the dashboard was believed to say.
     logger.info("CORS allowed origins: %s", _origins)
@@ -309,7 +314,12 @@ app.add_middleware(
     allow_headers=["Content-Type", auth.HEADER],
     # Browsers may cache a preflight for ten minutes.
     max_age=600,
+    # The frontend reads the request id to attach it to its own error reports.
+    expose_headers=[monitoring.REQUEST_ID_HEADER],
 )
+# Outermost of all: every response, refusals and CORS preflights included, carries
+# a request id, and every log line written while handling it has the same id.
+app.add_middleware(monitoring.RequestIdMiddleware)
 
 
 @lru_cache(maxsize=1)
@@ -333,8 +343,17 @@ async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """Any error no route handled: logged in full on the server, and answered
     with a fixed sentence. No stack trace, exception text, path or setting ever
     reaches the client."""
-    logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
-    return JSONResponse(status_code=500, content={"detail": "Something went wrong on the server. The error has been logged."})
+    route = request.scope.get("route")
+    request_id = request.scope.get(monitoring.SCOPE_KEY)
+    monitoring.bind_request_id(request_id)
+    monitoring.set_endpoint(getattr(route, "path", None) or "unknown")
+    logger.error("Unhandled error on %s %s", request.method, getattr(route, "path", "unknown"), exc_info=exc)
+    monitoring.capture_exception(exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Something went wrong on the server. The error has been logged."},
+        headers={monitoring.REQUEST_ID_HEADER: request_id} if request_id else None,
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -1058,8 +1077,38 @@ def root() -> dict[str, str]:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health(request: Request) -> JSONResponse:
+    """For an external uptime monitor: checks that the store answers and reports
+    what is deployed. 200 when healthy, 503 when the store fails. Reads nothing
+    personal, calls no model and needs no key."""
+    from .message_eval import registry_hash
+    from .registry_version import current_version
+
+    store_ok, decisions_made_with = True, None
+    try:
+        factory = request.app.dependency_overrides.get(get_repository, get_repository)
+        repo = factory()
+        repo.list_transactions(limit=1)
+        decisions_made_with = repo.registry_version.version_id
+    except Exception as exc:  # noqa: BLE001 - reported as a failed check, logged without its message
+        store_ok = False
+        logger.error("Health check: the store did not answer", exc_info=exc)
+    live = current_version()
+    commit = os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or None
+    body = {
+        "status": "ok" if store_ok else "degraded",
+        "checks": {"store": "ok" if store_ok else "failed"},
+        "version": {
+            "app": app.version,
+            "commit": commit[:12] if commit else None,
+            "transaction_rules": live.version_id,
+            "transaction_rules_label": live.label,
+            "store_decisions_made_with": decisions_made_with,
+            "message_rules": registry_hash(MESSAGE_RULES),
+        },
+        "error_tracking": "on" if monitoring.error_tracking_active() else "off",
+    }
+    return JSONResponse(status_code=200 if store_ok else 503, content=body)
 
 
 @app.post("/analyze", response_model=AnalyzeResponse)

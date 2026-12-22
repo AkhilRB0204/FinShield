@@ -54,6 +54,11 @@ class Transaction(BaseModel):
     # The account the money goes to, when known (a transfer's payee). Known when
     # the transaction is made, so a rule may read it.
     counterparty: Optional[str] = None
+    # Set by the enrichment step (``app.enrichment``), never by a rule: True when
+    # no earlier transaction anywhere in the bank sent money to ``counterparty``,
+    # False when one did, None when not computed or there is no counterparty.
+    # Rules read this field instead of bank-wide state.
+    destination_first_seen: Optional[bool] = None
     # Ground truth for evaluation only. Never surfaced to users.
     is_fraud: bool = False
 
@@ -166,6 +171,9 @@ class AuditRecord(BaseModel):
     risk_level: RiskLevel
     flags: tuple[AuditFlag, ...] = ()
     explanation_source: Optional[Literal["model", "template"]] = None
+    # The enrichment input the decision was made with, so replay can reproduce it
+    # without recomputing bank-wide state (which moves on as transactions arrive).
+    destination_first_seen: Optional[bool] = None
 
     @property
     def flagged_for_review(self) -> bool:

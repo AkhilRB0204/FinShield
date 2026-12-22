@@ -461,6 +461,64 @@ def rule_account_drain(
     )
 
 
+# --- Shadow-only rules (``SHADOW_RULES``): never in the live registry ---------------
+
+
+def _peer_large(txn: Transaction, prior: list[Transaction], p: Mapping) -> bool:
+    """A transfer from a new customer at or above the peer baseline."""
+    return (
+        txn.kind == TransactionKind.TRANSFER
+        and len(prior) < p["max_history"]
+        and txn.amount >= p["peer_baseline"]["amount"]
+    )
+
+
+def rule_new_customer_large_transfer(
+    txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
+) -> Optional[FraudFlag]:
+    cfg = rules["new_customer_large_transfer"]
+    p = cfg.params
+    if not _peer_large(txn, prior, p):
+        return None
+    base = p["peer_baseline"]
+    return _flag(
+        "new_customer_large_transfer", cfg, 1.0,
+        f"The transfer of {_money(txn.amount)} comes from a customer with {len(prior)} earlier "
+        f"transaction{'' if len(prior) == 1 else 's'}, fewer than {p['max_history']}, and is at or above "
+        f"{_money(base['amount'])}, what such customers usually transfer at most "
+        f"(the {base['percentile']}th percentile).",
+    )
+
+
+def rule_first_time_payee(
+    txn: Transaction, profile: UserProfile, prior: list[Transaction], rules: Registry = RULES
+) -> Optional[FraudFlag]:
+    """Reads ``destination_first_seen``, set by the enrichment step; never
+    bank-wide state. Fires only on a transfer that is large for the customer."""
+    cfg = rules["first_time_payee"]
+    p = cfg.params
+    if txn.kind != TransactionKind.TRANSFER or txn.destination_first_seen is not True:
+        return None
+    if len(prior) < p["max_history"]:
+        if not _peer_large(txn, prior, p):
+            return None
+        why = (
+            f"a large transfer for a customer with {len(prior)} earlier "
+            f"transaction{'' if len(prior) == 1 else 's'}"
+        )
+    else:
+        # Large for an established customer means what Amount anomaly calls large.
+        amount_cfg = rules.get("amount_anomaly") or RULES["amount_anomaly"]
+        if rule_amount_anomaly(txn, profile, prior, {"amount_anomaly": amount_cfg}) is None:
+            return None
+        why = "well above what this customer usually spends"
+    return _flag(
+        "first_time_payee", cfg, 1.0,
+        f"The transfer of {_money(txn.amount)} is {why}, and it goes to an account that no one has sent money "
+        "to before.",
+    )
+
+
 RULE_FUNCTIONS: dict[str, Rule] = {
     "amount_anomaly": rule_amount_anomaly,
     "micro_amount": rule_micro_amount,
@@ -473,6 +531,9 @@ RULE_FUNCTIONS: dict[str, Rule] = {
     "multi_day_spend": rule_multi_day_spend,
     "new_category_burst": rule_new_category_burst,
     "account_drain": rule_account_drain,
+    # Shadow-only: they run only when a registry names them, which RULES never does.
+    "new_customer_large_transfer": rule_new_customer_large_transfer,
+    "first_time_payee": rule_first_time_payee,
 }
 
 
