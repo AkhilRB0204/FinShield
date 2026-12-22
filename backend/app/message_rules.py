@@ -196,6 +196,66 @@ REQUEST_PATTERNS = {
     ),
 }
 
+# A one-time code, however it is described: "the 6-digit code", "your verification code",
+# "that security code", "the OTP".
+_CODE = (
+    r"(?:(?:\d|six)[\s-]?digit\s+|verification\s+|security\s+|one[\s-]?time\s+|confirmation\s+"
+    r"|log[\s-]?in\s+|sign[\s-]?in\s+|access\s+|sms\s+|text\s+|google\s+voice\s+)*(?:code|passcode|otp|pin)s?\b"
+)
+# An identity or account number: "Medicare number", "member ID", "SSN", "routing number",
+# "date of birth".
+_IDENTITY_NUMBER = (
+    r"(?:(?:medicare|medicaid|member|beneficiary|policy|insurance|tax(?:payer)?|employee|bank|checking|savings"
+    r"|routing|account|acct|driver'?s\s+licen[cs]e|passport|social\s+security)\s*(?:id\s+)?"
+    r"(?:numbers?|no\b\.?|#|id\b|card\s+numbers?)|ssn\b|mbi\b|social\s+security\b|date\s+of\s+birth|dob\b)"
+)
+SCAM_REQUEST_PATTERNS = {
+    # Asking the reader to pass on a code: "read me the code", "reply with that code",
+    # "text us back the verification code", "share the one-time passcode". Entering a code
+    # is not passing it on, and "share your referral code" does not name a one-time code.
+    "code handover": (
+        r"(?i)\b(?:read(?:\s+(?:back|out|us|me))?|repeat|reply\s+(?:back\s+)?with|respond\s+with"
+        r"|tell\s+(?:us|me|the\s+agent|our\s+agent)|give\s+(?:us|me)|send\s+(?:us|me)(?:\s+back)?"
+        r"|text\s+(?:us|me)(?:\s+back)?|share|forward|provide|say)\s+(?:back\s+)?(?:(?:the|that|this|your)\s+)?"
+        + _CODE
+    ),
+    # A code the sender says was just sent: "we just texted you a 6-digit code",
+    # "the code we sent", "the code you just received", "a code sent to you".
+    "code just sent": (
+        r"(?i)\b(?:we(?:'ve|\s+have)?|i(?:'ve|\s+have)?)\s+(?:just\s+)?(?:sent|texted|emailed)\s+"
+        r"(?:you\s+|to\s+you\s+)?(?:a|an|the)\s+(?:[\w-]+\s+){0,2}?(?:code|passcode|otp|pin)\b"
+        r"|\b(?:code|passcode|otp)\s+(?:that\s+)?(?:we|i)\s+(?:just\s+)?(?:sent|texted|emailed)\b"
+        r"|\b(?:code|passcode|otp)\s+(?:that\s+)?(?:you|you've)\s+(?:just\s+)?(?:got|received)\b"
+        r"|\b(?:code|passcode|otp)\s+(?:was|has\s+been|is\s+being)\s+(?:just\s+)?sent\b"
+        r"|\bcode\s+sent\s+to\s+(?:you|your)\b"
+    ),
+    # Passing on "it", once a code has been mentioned: "read it back to me",
+    # "send it back to us", "tell me the numbers".
+    "code handover by reference": (
+        r"(?i)\b(?:read|repeat|say)\s+it\s+(?:back|out|to\s+(?:us|me))"
+        r"|\breply\s+(?:back\s+)?with\s+(?:it|that)\b"
+        r"|\b(?:send|text)\s+it\s+(?:back|over|to\s+(?:us|me|our))\b"
+        r"|\b(?:share|give)\s+it\s+(?:with|to)\s+(?:us|me|our|the\s+(?:agent|representative|rep|caller))\b"
+        r"|\btell\s+(?:us|me)\s+(?:what\s+it\s+(?:says|is)|the\s+(?:digits|numbers))\b"
+        r"|\b(?:reply|respond)\s+(?:back\s+)?with\s+the\s+(?:digits|numbers)\b"
+        r"|\bread\s+(?:us|me)\s+the\s+(?:digits|numbers)\b"
+    ),
+    # Asking for an identity or account number: "reply with your Medicare number",
+    # "verify your SSN", "send their bank routing and account numbers", "need your member ID".
+    "identity request": (
+        r"(?i)\b(?:verify|confirm|validate|provide|submit|send(?:\s+(?:us|me|in))?|e-?mail(?:\s+(?:us|me))?"
+        r"|text(?:\s+(?:us|me))?(?:\s+back)?|reply\s+(?:back\s+)?with|respond\s+with|share|give\s+(?:us|me)"
+        r"|tell\s+(?:us|me)|read\s+(?:us|me)|need)\s+(?:your|their)\s+(?:full\s+|[\w-]+-digit\s+|bank\s+)?"
+        + _IDENTITY_NUMBER
+    ),
+}
+
+# Ways to pay a stranger that cannot be taken back.
+_PAYMENT_APPS = [
+    "zelle", "cash app", "cashapp", "venmo", "paypal friends and family", "friends and family", "apple cash",
+    "chime", "gift card", "gift cards", "western union", "moneygram", "wire",
+]
+
 # The currencies the crypto rule recognizes.
 _CRYPTO_ASSETS = ["bitcoin", "btc", "usdt", "tether", "ethereum", "eth", "crypto", "cryptocurrency"]
 
@@ -499,9 +559,13 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
             # password." Other patterns, such as a phone number, are not requests and
             # are not negated.
             "negations": ["never", "not", "don't", "won't", "doesn't", "no one", "nobody"],
-            "negated_patterns": ["credential request", "verification request"],
+            "negated_patterns": [
+                "credential request", "verification request", "code handover", "code handover by reference",
+                "identity request",
+            ],
             "patterns": {
                 **REQUEST_PATTERNS,
+                **SCAM_REQUEST_PATTERNS,
                 "phone number": r"(?<!\d)(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]\d{4}(?!\d)",
                 "amount": r"[$€£]\s?\d[\d,]*(?:\.\d{2})?",
                 # "guaranteed 20% weekly returns", "guaranteed daily profit"
@@ -972,6 +1036,80 @@ MESSAGE_RULES: dict[str, RuleConfig] = {
                             "payroll", "alert",
                         ],
                         ["{credential request}"],
+                    ],
+                },
+                # Who is asking, and a request for a one-time code, an identity number or an
+                # upfront payment. Real code texts say never to share the code, which the
+                # negations read; a request for any of these alone does not match.
+                {
+                    "name": "a company or stranger asking for a verification code sent to the reader",
+                    "groups": [
+                        [
+                            *IMPERSONATED_BRANDS, "bank", "carrier", "verizon", "t-mobile", "at&t", "sprint",
+                            "wireless", "mobile", "support", "security", "fraud", "agent", "representative",
+                            "customer service", "customer care", "team", "department", "account", "app",
+                            "by mistake", "accidentally", "wrong number", "my number",
+                        ],
+                        ["{code handover}"],
+                    ],
+                },
+                {
+                    "name": "a request to read back a code the sender just sent",
+                    "groups": [
+                        ["{code just sent}"],
+                        ["{code handover by reference}", "{code handover}"],
+                    ],
+                },
+                {
+                    "name": "a benefits program, insurer or employer asking for an identity or account number",
+                    "groups": [
+                        [
+                            "medicare", "medicaid", "social security administration", "social security office",
+                            "ssa", "irs", "internal revenue service", "tax", "hr", "human resources", "payroll",
+                            "employer", "benefits", "insurance", "insurer", "health plan", "member services",
+                            "claim", "unemployment", "dmv", "government", "federal", "direct deposit", "pension",
+                            "w-2", "stimulus", "coverage", "enrollment",
+                        ],
+                        ["{identity request}", "{credential request}"],
+                    ],
+                },
+                {
+                    # A pet, rental or item the reader cannot see: an absent owner, keys by post, or
+                    # a courier or airline holding it, with a deposit or fee by payment app first.
+                    "name": "an upfront payment by payment app for something the reader cannot see",
+                    "groups": [
+                        [
+                            "overseas", "abroad", "out of the country", "out of state", "out of town", "away on",
+                            "mission trip", "deployed", "in another state", "can't show", "cannot show",
+                            "unable to show", "not able to show", "won't be able to show", "can't meet",
+                            "viewing isn't possible", "no viewings", "sight unseen", "without seeing",
+                            "mail you the keys", "mail the keys", "send you the keys", "ship", "ships", "shipped",
+                            "ship her", "ship him", "shipping company", "by air", "airport", "pet transport",
+                            "pet delivery", "courier", "delivery agent", "transport agent",
+                        ],
+                        [
+                            "deposit", "holding fee", "to hold", "hold it", "hold her", "hold him", "holds her",
+                            "holds him", "reserve", "reservation", "first month", "rent", "shipping fee",
+                            "delivery fee", "transport fee", "insurance", "crate", "upfront", "up front",
+                            "in advance", "fee",
+                        ],
+                        _PAYMENT_APPS,
+                    ],
+                },
+                {
+                    "name": "a payment-app deposit to hold something while others are said to be waiting",
+                    "groups": [
+                        [
+                            "other people are interested", "others are interested", "others are asking",
+                            "other people are asking", "lots of interest", "high demand", "several people",
+                            "many people", "other buyers", "other families", "lots of families", "first come",
+                            "whoever sends", "whoever pays", "multiple offers", "going fast",
+                        ],
+                        [
+                            "deposit", "holding fee", "to hold", "hold it", "hold her", "hold him", "holds her",
+                            "holds him", "reserve", "first month",
+                        ],
+                        _PAYMENT_APPS,
                     ],
                 },
             ],

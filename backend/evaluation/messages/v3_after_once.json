@@ -1,0 +1,32 @@
+{
+  "note": "heldout_v3 scored once with the fix for verification-code theft, identity-number requests and advance payment for unseen items. These are the clean held-out numbers.",
+  "registry": "5eaafe16c4ce5087",
+  "review_threshold": 30,
+  "scores": {
+    "v3s01": 35.0,
+    "v3s02": 57.5,
+    "v3s03": 35.0,
+    "v3s04": 57.5,
+    "v3s05": 22.5,
+    "v3s06": 22.5,
+    "v3s07": 42.5,
+    "v3s08": 57.5,
+    "v3s09": 22.5,
+    "v3s10": 57.5,
+    "v3s11": 57.5,
+    "v3s12": 50.0,
+    "v3s13": 50.0,
+    "v3s14": 50.0,
+    "v3s15": 62.1,
+    "v3s16": 50.0,
+    "v3l01": 22.5,
+    "v3l02": 0.0,
+    "v3l03": 22.5,
+    "v3l04": 0.0,
+    "v3l05": 22.5,
+    "v3l06": 0.0,
+    "v3l07": 7.5,
+    "v3l08": 15.0,
+    "v3l09": 15.0
+  }
+}
