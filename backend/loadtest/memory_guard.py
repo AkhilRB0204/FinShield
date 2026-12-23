@@ -28,6 +28,7 @@ import shlex
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -125,7 +126,14 @@ def main() -> int:
         f"{k}={'<dummy>' if k in DUMMY else ('<unset>' if service['env'][k] is None else service['env'][k])}"
         for k in service["env"] if k != "PYTHON_VERSION"
     ))
-    server = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    # The server's own log goes to a file, never an unread pipe (a full pipe would block it).
+    server_log = tempfile.TemporaryFile(mode="w+", encoding="utf-8")
+    server = subprocess.Popen(argv, cwd=cwd, env=env, stdout=server_log, stderr=subprocess.STDOUT, text=True)
+
+    def server_lines() -> list[str]:
+        server_log.flush()
+        server_log.seek(0)
+        return server_log.read().splitlines()
     peak_seen_kb = 0
     failures: list[str] = []
 
@@ -140,7 +148,7 @@ def main() -> int:
         started = time.monotonic()
         while True:
             if server.poll() is not None:
-                print(server.stderr.read()[-4000:])
+                print("\n".join(server_lines()[-40:]))
                 raise SystemExit(f"The server exited during startup with status {server.returncode}.")
             try:
                 if request(base, "GET", "/health")[0] == 200:
@@ -193,6 +201,17 @@ def main() -> int:
             server.wait(timeout=10)
         except subprocess.TimeoutExpired:
             server.kill()
+
+    # The server's SQLite version line, and with MEM_DEBUG=1 its per-step memory lines.
+    wanted = [line for line in server_lines() if "SQLite " in line or "mem_debug" in line]
+    if wanted:
+        print("\nFrom the server's log:")
+        for line in wanted:
+            try:
+                print("  " + json.loads(line)["message"])
+            except (ValueError, KeyError, TypeError):
+                print("  " + line)
+    server_log.close()
 
     peak_mb = peak_seen_kb / 1024
     verdict = "within" if peak_mb <= limit_mb else "OVER"
