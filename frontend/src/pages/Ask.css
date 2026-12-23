@@ -1,150 +1,230 @@
-/* --- Questions -------------------------------------------------------------- */
+/*
+ * The analyst chat. Quiet like everything else: the only motion is the avatar's
+ * visor (owned by the SVG) and the trail's 180ms expand. Answers sit on white;
+ * questions sit on fog, right-aligned, so the two voices are easy to tell apart.
+ */
 
-.ask {
+.chat {
   display: grid;
   gap: var(--space-5);
+  max-width: calc(var(--measure) + 8rem);
 }
 
-.ask-form {
-  display: grid;
-  gap: var(--space-3);
-  max-width: calc(var(--measure) + 2 * var(--space-6));
-  padding: var(--space-5) var(--space-6);
-}
-
-.ask-form .control-label {
-  margin: 0;
-}
-
-.ask-question {
-  display: block;
-  min-height: 7rem;
-}
-
-.ask-submit {
+.chat-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
+  gap: var(--space-4);
 }
 
-.ask-hint {
-  font-size: var(--text-small);
+.chat-name {
+  font-size: var(--text-heading);
+}
+
+.chat-tagline {
+  margin-top: var(--space-1);
   color: var(--graphite);
 }
 
-.ask-starters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.chat-clear {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chat-context {
+  color: var(--graphite);
+}
+
+.chat-empty {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.chat-starters {
+  display: grid;
   gap: var(--space-2);
-  max-width: calc(var(--measure) + 2 * var(--space-6));
+  justify-items: start;
 }
 
-.ask-starters .example-row-label {
-  flex-basis: 100%;
-}
-
-/* Starters are whole questions, so they may wrap. */
-.ask-starters .button-secondary {
+.chat-starters .button-secondary {
   justify-content: flex-start;
   text-align: left;
   padding-block: var(--space-2);
 }
 
-.ask-starter-note {
-  display: block;
-  font-size: var(--text-small);
-  font-weight: var(--weight-regular);
-  color: var(--graphite);
-}
+/* --- Thread ---------------------------------------------------------------------- */
 
-/* --- Answer ----------------------------------------------------------------- */
-
-.ask-answer {
+.chat-thread {
   display: grid;
   gap: var(--space-4);
-  justify-items: start;
-  padding: var(--space-5) var(--space-6);
-}
-
-.ask-answer.explanation-skeleton {
-  background: var(--white);
-  border: var(--hairline);
-  border-radius: var(--radius-surface);
-  max-width: calc(var(--measure) + 2 * var(--space-6));
-}
-
-.ask-answer .explanation-prose,
-.ask-answer .explanation-source {
-  max-width: var(--measure);
-}
-
-.ask-answer .explanation-source {
-  font-size: var(--text-small);
-  color: var(--graphite);
-}
-
-.ask-subheading {
-  font-size: var(--text-body);
-}
-
-.ask-answer .case-strip {
-  width: 100%;
-}
-
-.ask-checked {
-  width: 100%;
-  border-top: var(--hairline);
-  padding-top: var(--space-2);
-}
-
-/* Each lookup is a numbered step with its labelled arguments. */
-.ask-calls {
   margin: 0;
-  padding: var(--space-2) 0 0 var(--space-5);
-  font-size: var(--text-small);
-  color: var(--graphite);
+  padding: 0;
+  list-style: none;
 }
 
-.ask-calls li + li {
-  margin-top: var(--space-3);
+.chat-turn-user {
+  justify-self: end;
+  max-width: min(36rem, 85%);
 }
 
-.ask-calls .case-fields,
-.ask-calls p {
-  margin: var(--space-1) 0 0;
-}
-
-.ask-call-tool {
-  color: var(--ink);
-  font-weight: var(--weight-semibold);
-}
-
-/* A pasted message, shown whole and as written. */
-.ask-call-long {
-  flex-basis: 100%;
-}
-
-.ask-call-long dd {
-  max-width: var(--measure);
-  max-height: 14rem;
-  overflow: auto;
-  margin-top: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--rule);
-  color: var(--ink);
+.chat-question {
+  padding: var(--space-3) var(--space-4);
+  background: var(--ledger-tint);
+  border-radius: var(--radius-surface);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+.chat-turn-assistant {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.chat-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+}
+
+.chat-answer-text {
+  max-width: var(--measure);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-ref {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.chat-ref-plain {
+  font-weight: var(--weight-medium);
+}
+
+.chat-working {
+  color: var(--graphite);
+}
+
+.chat-source {
+  justify-self: start;
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid var(--graphite);
+  color: var(--graphite);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+}
+
+.chat-unavailable {
+  max-width: var(--measure);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--ledger);
+}
+
+.chat-trail .disclosure {
+  font-size: var(--text-small);
+}
+
+.chat-steps {
+  margin: 0;
+  padding: var(--space-1) 0 0 var(--space-5);
+  color: var(--graphite);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.chat-steps li + li {
+  margin-top: var(--space-1);
+}
+
+.chat-step-failed {
+  font-style: italic;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Suggested follow-ups: quiet secondary buttons, 44px tall. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  background: var(--white);
+  color: var(--ledger);
+  border: var(--control-border);
+  border-radius: var(--radius-control);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--press-duration) ease-out, border-color var(--press-duration) ease-out;
+}
+
+.chip:hover,
+.chip:active {
+  background: var(--ledger-tint);
+  border-color: var(--ledger);
+}
+
+.chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* --- Composer ---------------------------------------------------------------------- */
+
+.chat-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-3);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+}
+
+.chat-input {
+  min-height: var(--tap);
+  resize: vertical;
+}
+
+.chat-hint {
+  margin-top: calc(-1 * var(--space-3));
+  color: var(--graphite);
+  font-size: var(--text-small);
+}
+
 @media (max-width: 720px) {
-  .ask-form,
-  .ask-answer {
+  .chat-header {
+    flex-wrap: wrap;
+  }
+
+  .chat-clear {
+    margin-left: 0;
+  }
+
+  .chat-body {
     padding: var(--space-4);
   }
 
-  .ask-starters .button-secondary {
-    flex: 1 1 100%;
+  .chat-turn-user {
+    max-width: 92%;
+  }
+
+  .chat-composer {
+    grid-template-columns: 1fr;
+  }
+
+  .chip,
+  .chat-starters .button-secondary {
+    width: 100%;
   }
 }

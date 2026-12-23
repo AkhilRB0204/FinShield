@@ -58,9 +58,14 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
             </Link>
           </p>
         )}
-        <Title id={titleId} className={headingLevel === 1 ? undefined : "txn-title-small"}>
-          Transaction at {txn.merchant}
-        </Title>
+        <div className="title-row">
+          <Title id={titleId} className={headingLevel === 1 ? undefined : "txn-title-small"}>
+            Transaction at {txn.merchant}
+          </Title>
+          <Link to={`/ask?about=${encodeURIComponent(txn.transaction_id)}`} className="button-secondary">
+            Ask about this
+          </Link>
+        </div>
         {caption && <p className="lede">{caption}</p>}
         <dl className="txn-fields surface">
           <Field label="Amount">{formatMoney(txn.amount)}</Field>

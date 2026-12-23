@@ -12,9 +12,12 @@ and a future Postgres store can swap it.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import platform
+import queue
+import re
 import sqlite3
 import threading
 from contextlib import asynccontextmanager
@@ -26,10 +29,10 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import cases, confirmations
+from . import agent, cases, confirmations
 from .ask import AskUnavailable
 from .ask import answer as answer_question
 from .detection import assess, category_label, compound_multiplier, transaction_subject
@@ -1824,6 +1827,164 @@ def ask(
             )
             for call in result.calls
         ],
+    )
+
+
+# --- The analyst chat -----------------------------------------------------------------
+
+
+class ChatTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "assistant"]
+    text: Text = Field(max_length=agent.MAX_TURN_CHARS)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: Text = Field(min_length=1, max_length=4_000)
+    # Earlier turns, oldest first. Context for the model, never evidence: only
+    # ids a tool returns for this question can be cited.
+    history: list[ChatTurn] = Field(default_factory=list, max_length=2 * agent.MAX_TURNS)
+    # The transaction or case the page was opened about ("Ask about this").
+    context: Optional[str] = Field(None, pattern=r"^(?:txn_\d{1,12}|case-\d{1,12})$")
+    # Which starter question this is, so it can be answered from the rules
+    # engine when the model is unavailable.
+    starter: Optional[Literal["top_flagged", "open_cases", "below_review", "dashboard"]] = None
+
+
+_CHAT_UNAVAILABLE = {
+    "no_api_key": (
+        "The AI analyst isn't set up on this server, so it can't answer free-form questions. "
+        "The starter questions are answered from the rules engine instead."
+    ),
+    "budget": (
+        "Demo limit reached for today. The AI analyst will be back tomorrow; the starter questions are "
+        "answered from the rules engine until then."
+    ),
+    "visitor": "You've asked several questions in the last minute. Wait a moment and ask again.",
+    "model_unavailable": (
+        "The AI analyst couldn't be reached just now. Try again in a minute; the starter questions are "
+        "answered from the rules engine meanwhile."
+    ),
+    "model_rejected": (
+        "The answer was withheld because it didn't meet FinShield's rules, for example by citing something "
+        "the lookups didn't return. Try asking another way."
+    ),
+}
+# Reasons the model cannot answer at all, where a starter gets its template.
+_CHAT_FALLBACK_REASONS = {"no_api_key", "budget", "model_unavailable"}
+
+
+def _sse(event: str, data: Any) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+def _answer_events(reply: "agent.Reply", cached: bool = False):
+    """The answer after it has passed every check, streamed in short pieces."""
+    yield _sse("state", {"state": "answering"})
+    for segment in reply.segments:
+        if segment["type"] == "text":
+            words = re.split(r"(?<=\s)", segment["text"])
+            for i in range(0, len(words), 4):
+                yield _sse("answer", {"type": "text", "text": "".join(words[i : i + 4])})
+        else:
+            yield _sse("answer", segment)
+    yield _sse("suggestions", {"suggestions": reply.suggestions})
+    yield _sse("done", {
+        "source": reply.source,
+        "incomplete": reply.incomplete,
+        "review_link": reply.review_link,
+        "cited": reply.cited,
+        "cached": cached,
+    })
+
+
+def _template_events(starter: Optional[str], repo: TransactionRepository, reason: str):
+    yield _sse("unavailable", {"reason": reason, "message": _CHAT_UNAVAILABLE[reason]})
+    if starter and reason in _CHAT_FALLBACK_REASONS:
+        reply = agent.template_answer(starter, repo)
+        if reply is not None:
+            for step in reply.steps:
+                yield _sse("step", {"label": step.label, "ok": step.ok})
+            yield from _answer_events(reply)
+            return
+    yield _sse("done", {"source": None, "incomplete": False, "review_link": None, "cited": [], "cached": False})
+
+
+@app.post("/ask/chat")
+def ask_chat(
+    request: ChatRequest,
+    http_request: Request,
+    repo: TransactionRepository = Depends(get_repository),
+) -> StreamingResponse:
+    """The analyst chat, as server-sent events: ``state``, one ``step`` per tool
+    call as it runs, then the ``answer`` in pieces (only after it has passed
+    every check), ``suggestions`` and ``done``; or ``unavailable`` with a
+    reason, followed by a rules-engine answer for a starter question.
+
+    The model reads through read-only tools and never decides anything.
+    """
+    cases.ensure_cases(repo)  # Cases are built here, never by a tool.
+    history = [agent.Turn(t.role, t.text) for t in request.history]
+
+    def events():
+        if agent.is_request_to_act(request.question):
+            reply = agent.chat(request.question, history, repo, context=request.context)
+            yield from _answer_events(reply)
+            return
+        if not llm.is_configured():
+            yield from _template_events(request.starter, repo, "no_api_key")
+            return
+        key = agent.AnswerCache.key(request.question, history, request.context, repo, llm.model_name())
+        cached = agent.CACHE.get(key)
+        if cached is not None:
+            for step in cached.steps:
+                yield _sse("step", {"label": step.label, "ok": step.ok})
+            yield from _answer_events(cached, cached=True)
+            return
+        budget = limits.ASK_CHAT_ANSWERS if getattr(http_request.state, "api_key_tier", None) == "demo" else limits.QUESTIONS
+        denied = budget.take(limits.visitor(http_request))
+        if denied is not None:
+            yield from _template_events(request.starter, repo, "budget" if denied == "daily" else "visitor")
+            return
+
+        yield _sse("state", {"state": "thinking"})
+        updates: "queue.Queue[tuple[str, Any]]" = queue.Queue()
+
+        def work() -> None:
+            try:
+                reply = agent.chat(
+                    request.question, history, repo, context=request.context,
+                    on_step=lambda step: updates.put(("step", step)),
+                    spend_call=lambda: limits.ASK_CHAT_MODEL_CALLS.take("all") is None,
+                )
+                updates.put(("reply", reply))
+            except agent.AgentUnavailable as err:
+                updates.put(("unavailable", str(err)))
+            except Exception:  # Never a 500 mid-stream: the client gets a plain reason.
+                logger.warning("Analyst chat failed", exc_info=True)
+                updates.put(("unavailable", "model_unavailable"))
+
+        threading.Thread(target=work, daemon=True).start()
+        while True:
+            kind, value = updates.get()
+            if kind == "step":
+                yield _sse("step", {"label": value.label, "ok": value.ok})
+            elif kind == "reply":
+                if value.source == "model" and not value.incomplete:
+                    agent.CACHE.put(key, value)
+                yield from _answer_events(value)
+                return
+            else:
+                if value == "no_api_key":
+                    logger.warning("Analyst chat refused: no language model is configured. Set GEMINI_API_KEY.")
+                yield from _template_events(request.starter, repo, value)
+                return
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
 
 

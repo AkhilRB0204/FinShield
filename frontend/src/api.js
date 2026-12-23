@@ -314,6 +314,81 @@ export function getReviewStats({ signal } = {}) {
 const ASK_TIMEOUT_MS = 150_000;
 
 /** Answer a question about the dataset from lookups only. */
+/**
+ * The analyst chat (`POST /ask/chat`), as server-sent events. Calls
+ * `onEvent(name, data)` for each event as it arrives (`state`, `step`,
+ * `answer`, `suggestions`, `done`, `unavailable`) and resolves when the stream
+ * ends. A refused request (no key, bad input) rejects with an `ApiError` like
+ * any other call. Streams never retry: a question may already have spent budget.
+ *
+ * `body` is `{ question, history, context?, starter? }`.
+ */
+export async function streamChat(body, { signal, onEvent }) {
+  if (!API_URL) throw new ApiError("network", "No API address is configured: VITE_API_URL is unset.");
+  const url = new URL(API_URL + "/ask/chat");
+  const timeout = AbortSignal.timeout(ASK_TIMEOUT_MS);
+  const combined = signal ? eitherSignal(signal, timeout) : timeout;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      signal: combined,
+      headers: { ...requestHeaders(body, true), Accept: "text/event-stream" },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    if (combined.aborted) {
+      if (timeout.aborted && !signal?.aborted) {
+        throw new ApiError("timeout", `No response from ${url.origin} within ${ASK_TIMEOUT_MS / 1000} seconds.`, {
+          timeoutSeconds: ASK_TIMEOUT_MS / 1000,
+          cause: err,
+        });
+      }
+      throw err;
+    }
+    throw new ApiError("network", `Could not reach ${url.origin}.`, { cause: err });
+  }
+  noteRequestId(response.headers?.get?.("X-Request-ID"));
+
+  if (!response.ok) {
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      // A refusal without a JSON body is reported by its status alone.
+    }
+    const detail = detailToString(payload?.detail, `Request failed with status ${response.status}.`);
+    const code = typeof payload?.code === "string" ? payload.code : null;
+    throw new ApiError("http", `${response.status}: ${detail}`, {
+      status: response.status,
+      detail,
+      code,
+      keySent: Boolean(API_KEY),
+    });
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let end;
+    while ((end = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let name = "message";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event: ")) name = line.slice(7);
+        else if (line.startsWith("data: ")) data += line.slice(6);
+      }
+      if (data) onEvent(name, JSON.parse(data));
+    }
+  }
+}
+
 export function askQuestion(question, { signal } = {}) {
   return request("/ask", {
     method: "POST",
