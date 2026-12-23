@@ -72,13 +72,15 @@
   font-weight: var(--weight-semibold);
   line-height: 1;
   letter-spacing: -0.02em;
-  animation: score-arrive var(--label-fade) ease-out both;
-  animation-delay: var(--build-duration);
+  animation: score-arrive 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(var(--build-duration) - 120ms);
 }
 
+/* The number settles into place as the last segment locks on. Never counts up. */
 @keyframes score-arrive {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
 }
 

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { closeCase, getCase, saveCaseSummary } from "../api.js";
 import AccountGraph from "./AccountGraph.jsx";
 import Band from "./Band.jsx";
+import OrbitView from "./OrbitView.jsx";
 import ErrorNotice from "./ErrorNotice.jsx";
 import Skeleton from "./Skeleton.jsx";
 import {
@@ -71,6 +72,12 @@ export default function CaseDetail({ caseId }) {
             </Band>
             <Band aria-label="Timeline">
               <Timeline data={data} />
+            </Band>
+            <Band aria-label="Customer orbit">
+              <OrbitView
+                userId={data.user_id}
+                focal={data.timeline.filter((t) => t.in_case).map((t) => t.transaction_id)}
+              />
             </Band>
             <Band aria-label="Accounts around a flagged transaction">
               <AccountGraph timeline={data.timeline} />

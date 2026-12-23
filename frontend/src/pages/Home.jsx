@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { listCases, listTransactions } from "../api.js";
 import Band from "../components/Band.jsx";
 import CaseStrip, { CaseStripSkeleton } from "../components/CaseStrip.jsx";
+import OrbitView from "../components/OrbitView.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import EvaluationSummary from "../components/EvaluationSummary.jsx";
 import Skeleton from "../components/Skeleton.jsx";
@@ -123,6 +124,9 @@ function Demonstration({ flagged }) {
         headingLevel={2}
         caption="The highest risk score in the demo dataset."
       />
+      <Band aria-label="Customer orbit">
+        <OrbitView userId={hero.user_id} focal={[hero.transaction_id]} />
+      </Band>
       <TryBand />
       {others.length > 0 && <Cases cases={others} />}
     </>

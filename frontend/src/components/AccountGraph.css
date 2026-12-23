@@ -24,24 +24,48 @@
   font-size: 12px;
 }
 
-.graph-node rect {
-  fill: var(--white);
-  stroke: var(--graphite);
-  stroke-width: 1;
+/* Star chart: accounts are points, the customer under investigation a ringed,
+   ledger-blue star; the payee a ringed ink star. */
+.graph-star-point {
+  fill: var(--graphite);
 }
 
-.graph-node text {
+.graph-star-focal .graph-star-point {
+  fill: var(--ledger);
+}
+
+.graph-star-payee .graph-star-point {
   fill: var(--ink);
 }
 
-.graph-node-focal rect {
+.graph-star-ring {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.graph-star-focal .graph-star-ring {
   stroke: var(--ledger);
-  stroke-width: 2;
+  stroke-width: 1.5;
+}
+
+.graph-star-name {
+  fill: var(--ink);
+  font-size: 13px;
+}
+
+.graph-star-focal .graph-star-name {
+  font-weight: 600;
+}
+
+.graph-star-figures {
+  fill: var(--graphite);
+  font-size: 11px;
 }
 
 .graph-edge {
-  stroke: var(--graphite);
-  stroke-width: 1;
+  stroke: var(--line-strong);
+  stroke-width: 0.75;
 }
 
 .graph-edge-focal {

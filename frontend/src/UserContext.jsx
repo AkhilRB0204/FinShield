@@ -29,6 +29,12 @@ export function UserProvider({ children }) {
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 }
 
+/** The customer list when a provider is present, or null: for components that
+ * only enrich a page with it (the orbit view's legend). */
+export function useOptionalUser() {
+  return useContext(UserContext);
+}
+
 export function useUser() {
   const context = useContext(UserContext);
   if (context === null) throw new Error("useUser must be used inside a UserProvider.");

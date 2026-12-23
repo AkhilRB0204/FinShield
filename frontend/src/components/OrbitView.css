@@ -1,0 +1,264 @@
+/*
+ * The orbit view: the one navy panel besides the header band. Every mark
+ * carries data: the dashed ring is usual behaviour, the solid ring the review
+ * threshold, the arc on the ring the usual hours, each point a transaction.
+ * The points settle outward once on load (700ms); then nothing moves.
+ */
+
+.orbit {
+  --focus-ring: 2px solid var(--navy-text);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: var(--navy);
+  color: var(--navy-text);
+  border: 1px solid var(--navy-grid);
+  border-radius: var(--radius-panel);
+  box-shadow: inset 0 0 0 3px var(--navy), inset 0 0 0 4px var(--navy-grid);
+}
+
+.orbit-title {
+  font-size: var(--text-heading);
+}
+
+.orbit-lede {
+  max-width: var(--measure);
+  color: var(--navy-secondary);
+}
+
+.orbit-body {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+  align-items: center;
+}
+
+.orbit-figure {
+  position: relative;
+}
+
+.orbit-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font);
+}
+
+.orbit-spoke {
+  stroke: var(--navy-grid);
+  stroke-width: 1;
+}
+
+/* In viewBox units: about 12px on desktop and 10px at 375px wide. */
+.orbit-hour {
+  fill: var(--navy-secondary);
+  font-size: 15px;
+}
+
+.orbit-edge {
+  fill: none;
+  stroke: var(--navy-grid);
+  stroke-width: 1;
+}
+
+.orbit-threshold {
+  fill: none;
+  stroke: var(--navy-secondary);
+  stroke-width: 1;
+}
+
+.orbit-ring {
+  fill: none;
+  stroke: var(--navy-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.orbit-active {
+  fill: none;
+  stroke: var(--navy-secondary);
+  stroke-width: 4;
+  stroke-linecap: butt;
+  opacity: 0.55;
+}
+
+/* --- Points: placed in polar terms, so they can settle along their radius --- */
+
+.orbit-point {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: rotate(var(--a)) translateY(calc(-1px * var(--r)));
+  animation: orbit-settle 700ms cubic-bezier(0.2, 0, 0, 1) both;
+  cursor: pointer;
+}
+
+@keyframes orbit-settle {
+  from {
+    transform: rotate(var(--a)) translateY(calc(-1px * var(--r0)));
+  }
+}
+
+.orbit-dot {
+  fill: var(--normal-on-navy);
+}
+
+.orbit-point:not([data-unusual]) .orbit-dot {
+  opacity: 0.8;
+}
+
+.orbit-hit {
+  fill: transparent;
+}
+
+.orbit-focal {
+  fill: none;
+  stroke: var(--navy-text);
+  stroke-width: 2;
+}
+
+.orbit-point:focus {
+  outline: none;
+}
+
+.orbit-point:focus-visible .orbit-hit,
+.orbit-point:hover .orbit-hit {
+  fill: none;
+  stroke: var(--navy-text);
+  stroke-width: 1.5;
+}
+
+/* What a hovered or focused point is. */
+.orbit-readout {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 1px;
+  padding: var(--space-2) var(--space-3);
+  margin: 0 var(--space-3);
+  background: var(--white);
+  color: var(--ink);
+  border: var(--hairline);
+  border-radius: var(--radius-control);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.orbit-readout[data-side="left"] {
+  transform: translate(calc(-100% - 2 * var(--space-3)), -50%);
+}
+
+.orbit-readout-id {
+  font-weight: var(--weight-semibold);
+}
+
+/* --- Legend: what each mark means, with this customer's figures ----------- */
+
+.orbit-legend {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.orbit-legend dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.orbit-legend dd {
+  margin: var(--space-1) 0 0 calc(1.5rem + var(--space-2));
+  color: var(--navy-secondary);
+}
+
+.orbit-key {
+  display: inline-block;
+  flex: none;
+  width: 1.5rem;
+}
+
+.orbit-key-ring {
+  border-top: 1.5px dashed var(--navy-secondary);
+}
+
+.orbit-key-threshold {
+  border-top: 1px solid var(--navy-secondary);
+}
+
+.orbit-key-normal {
+  width: 0.375rem;
+  height: 0.375rem;
+  margin: 0 0.5625rem;
+  border-radius: 50%;
+  background: var(--normal-on-navy);
+}
+
+.orbit-side {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+
+.orbit-ranked-title {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-small);
+}
+
+.orbit-ranked ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each row is a 44px target: the way to reach a point by touch. */
+.orbit-ranked li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--tap);
+  border-top: 1px solid var(--navy-grid);
+  font-size: var(--text-small);
+}
+
+.orbit-ranked li span {
+  color: var(--navy-secondary);
+  text-align: right;
+}
+
+.orbit-ranked a {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--navy-text);
+  font-weight: var(--weight-medium);
+}
+
+.orbit-ranked-none {
+  color: var(--navy-secondary);
+  font-size: var(--text-small);
+}
+
+@media (max-width: 720px) {
+  .orbit {
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-surface);
+  }
+
+  .orbit-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-point {
+    animation: none;
+  }
+}

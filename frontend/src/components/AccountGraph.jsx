@@ -6,14 +6,14 @@ import { useApi } from "../useApi.js";
 import Skeleton from "./Skeleton.jsx";
 import "./AccountGraph.css";
 
-// Layout, in SVG user units. The payee sits in the middle; everyone who paid it in the
-// window is on the left, the case's customer first.
+// A star chart, in SVG user units. Accounts are points; payments are thin lines from
+// each sender to the payee. Senders sit in a column with their names and figures to
+// the left of their point, so no line crosses a label; the payee's name is to its right.
 const ROW = 44;
-const NODE_W = 150;
 const NODE_H = 28;
-const LEFT_X = 0;
-const PAYEE_X = 300;
-const WIDTH = PAYEE_X + NODE_W;
+const SENDER_X = 196; // sender points
+const PAYEE_X = 330; // the payee's point
+const WIDTH = PAYEE_X + 150;
 
 const KIND_WORDS = { account: "account", merchant: "merchant", customer: "customer" };
 
@@ -92,30 +92,30 @@ function Drawing({ data }) {
         {senders.map((n, i) => {
           const edge = intoPayee.find((e) => e.source === n.id);
           if (!edge) return null;
-          const y1 = y(i) + NODE_H / 2;
-          const y2 = payeeY + NODE_H / 2;
           return (
-            <g key={`edge-${n.id}`}>
-              <line
-                x1={LEFT_X + NODE_W}
-                y1={y1}
-                x2={PAYEE_X}
-                y2={y2}
-                className={["graph-edge", edge.focal && "graph-edge-focal", edge.flagged > 0 && "graph-edge-flagged"]
-                  .filter(Boolean)
-                  .join(" ")}
-              />
-              <text x={LEFT_X + NODE_W + 8} y={y1 - 4} className="graph-edge-label">
-                {edge.payments === 1 ? formatMoney(edge.total) : `${edge.payments} payments, ${formatMoney(edge.total)}`}
-                {edge.flagged > 0 ? `, ${edge.flagged} flagged` : ""}
-              </text>
-            </g>
+            <line
+              key={`edge-${n.id}`}
+              x1={SENDER_X}
+              y1={y(i) + NODE_H / 2}
+              x2={PAYEE_X}
+              y2={payeeY + NODE_H / 2}
+              className={["graph-edge", edge.focal && "graph-edge-focal", edge.flagged > 0 && "graph-edge-flagged"]
+                .filter(Boolean)
+                .join(" ")}
+            />
           );
         })}
-        {senders.map((n, i) => (
-          <Node key={n.id} node={n} x={LEFT_X} y={y(i)} focal={n.role === "customer"} />
-        ))}
-        <Node node={payee} x={PAYEE_X} y={payeeY} focal />
+        {senders.map((n, i) => {
+          const edge = intoPayee.find((e) => e.source === n.id);
+          const figures = edge
+            ? (edge.payments === 1 ? formatMoney(edge.total) : `${edge.payments} payments, ${formatMoney(edge.total)}`) +
+              (edge.flagged > 0 ? `, ${edge.flagged} flagged` : "")
+            : "";
+          return (
+            <Star key={n.id} node={n} x={SENDER_X} y={y(i) + NODE_H / 2} focal={n.role === "customer"} figures={figures} />
+          );
+        })}
+        <Star node={payee} x={PAYEE_X} y={payeeY + NODE_H / 2} payee />
       </svg>
       <figcaption className="case-note">
         Only transactions before this one are used. Lines in the accent color are this case's payments; dashed lines
@@ -137,13 +137,28 @@ function Drawing({ data }) {
   );
 }
 
-function Node({ node, x, y, focal }) {
+/** One account: a point, its name, and (for a sender) what it paid the payee. */
+function Star({ node, x, y, focal = false, payee = false, figures = "" }) {
+  const name = node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label;
+  const className = ["graph-star", focal && "graph-star-focal", payee && "graph-star-payee"].filter(Boolean).join(" ");
   return (
-    <g className={focal ? "graph-node graph-node-focal" : "graph-node"}>
-      <rect x={x} y={y} width={NODE_W} height={NODE_H} />
-      <text x={x + 8} y={y + NODE_H / 2} dominantBaseline="central">
-        {node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label}
-      </text>
+    <g className={className}>
+      {(focal || payee) && <circle cx={x} cy={y} r={9} className="graph-star-ring" />}
+      <circle cx={x} cy={y} r={focal ? 5.5 : payee ? 5 : 3.5} className="graph-star-point" />
+      {payee ? (
+        <text x={x + 16} y={y} dominantBaseline="central" className="graph-star-name">
+          {name}
+        </text>
+      ) : (
+        <>
+          <text x={x - 14} y={y - 6} textAnchor="end" className="graph-star-name">
+            {name}
+          </text>
+          <text x={x - 14} y={y + 9} textAnchor="end" className="graph-star-figures">
+            {figures}
+          </text>
+        </>
+      )}
     </g>
   );
 }
