@@ -79,7 +79,7 @@ jobs:
 
   memory:
     name: Production memory
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       # The most resident memory the API process may reach, in MB. Render's free plan

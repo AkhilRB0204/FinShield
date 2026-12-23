@@ -26,9 +26,14 @@ export function parseActiveHours(text) {
 
 const pad = (n) => String(n).padStart(2, "0");
 
-/** "YYYY-MM-DDTHH:MM" for a day (local) at an hour: the datetime-local format. */
+/**
+ * "YYYY-MM-DDTHH:MM" for today's UTC date at an hour: the datetime-local format. The UTC
+ * date, not the local one: the demo data ends yesterday in UTC, and west of UTC late in the
+ * day the local date is still that last day, which would put an example among the
+ * customer's own transactions from that day.
+ */
 function atHour(day, hour) {
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T${pad(hour)}:00`;
+  return `${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}T${pad(hour)}:00`;
 }
 
 /** "YYYY-MM-DDTHH:MM:SS" (naive, as the API stores it) plus minutes, to the minute. */

@@ -190,6 +190,28 @@ The proposal never decides anything. Shadow scores live in their own store, neve
 
 ---
 
+## Accounts around a transaction
+
+A case page shows the accounts around its flagged transactions: who else paid the same payee, and who else the
+customer paid, in the 7 days before. Only earlier transactions are used, so the picture is what was known when the
+transaction was scored (`GET /transactions/{id}/neighborhood`, `backend/app/graph.py`). It is context for an analyst:
+no rule reads it and it changes no score.
+
+- **The payee** is the receiving account when the transaction names one, and the merchant otherwise. The default demo
+  data has card payments only, so the view shows shared merchants.
+- **`DEMO_TRANSFERS=1`** adds account-to-account transfers to the generated data: monthly rent to landlord accounts
+  that several customers share, occasional transfers to friends, and two mule episodes in which three customers each
+  send a large transfer at night to the same new account. They come from a separate random stream, so the default
+  dataset, its scores and the evaluation baseline are unchanged (a test compares them).
+- **Keep it off on the hosted demo for now.** With transfers on, the live rules flag 101 of 214 legitimate transfers
+  (47%): rent looks like an amount anomaly and a category mismatch against the customer's card spending, because the
+  rules have no separate baseline for transfers. All 6 mule transfers are flagged, but they would be in any case: they
+  are large and at night. The mule pattern is one we designed, so the view showing it proves the view works, not that
+  FinShield detects mule accounts.
+- **No graph rule.** On PaySim, fan-in points the wrong way and onward transfers never appear, so there was nothing to
+  build a rule on; see `backend/evaluation/paysim.md`. In the generated data, landlords legitimately receive from up to
+  9 customers against a mule's 3, so fan-in alone would not separate them there either.
+
 ## Monitoring
 
 Everything here runs on free tiers or on nothing at all: Sentry's free plan for errors, the
@@ -472,6 +494,7 @@ Put them in `backend/.env`. Never commit real keys. Without `API_KEYS` or `DEMO_
 | `DEMO_API_KEYS` | Comma-separated demo keys, such as the one the frontend ships. Held to `DEMO_PER_MINUTE` (default 30, per visitor) and `DEMO_PER_DAY` (default 2000, in total). |
 | `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS, exactly. Unset, only the Vite dev server (`http://localhost:5173`) is allowed; `*` is refused. |
 | `ALLOWED_ORIGIN_REGEX` | A pattern for further origins, such as Vercel preview addresses, matched against the whole origin. |
+| `DEMO_TRANSFERS` | `1` adds account-to-account transfers and mule episodes to the generated demo data (off by default; see "Accounts around a transaction"). |
 | `SENTRY_DSN` | Sentry project DSN for backend error reports. Off when unset. |
 | `SENTRY_ENVIRONMENT` | Environment name on error reports (default `production`). |
 | `LOG_FORMAT` | `json` (the default) or `plain` for local development. |

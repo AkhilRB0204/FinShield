@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -33,7 +33,7 @@ const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
 const { today, customers, cities, categories } = JSON.parse(Buffer.concat(chunks).toString());
 const [y, m, d] = today.split("-").map(Number);
-const now = new Date(y, m - 1, d, 12, 0, 0);
+const now = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
 const out = {};
 for (const c of customers) {
   out[c.user.user_id] = buildExamples({ user: c.user, recent: c.recent, cities, categories }, now)
@@ -68,7 +68,8 @@ def scored():
         {"user": u, "recent": client.get("/transactions", params={"user_id": u["user_id"], "limit": 1000}).json()}
         for u in users
     ]
-    payload = {"today": date.today().isoformat(), "customers": customers, **reference}
+    # The UTC date, as the page uses: the generated data ends yesterday in UTC.
+    payload = {"today": datetime.now(timezone.utc).date().isoformat(), "customers": customers, **reference}
     run = subprocess.run(
         [NODE, "--input-type=module", "-e", SCRIPT % json.dumps(MODULE.as_uri())],
         input=json.dumps(payload), capture_output=True, text=True, timeout=120, check=True,

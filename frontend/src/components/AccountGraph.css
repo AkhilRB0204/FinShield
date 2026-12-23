@@ -1,0 +1,56 @@
+/* Accounts around a transaction. Flat token colors, square nodes (radius is for
+   controls only), hairline edges. The accent marks this case's own payments. */
+
+.graph {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.graph-choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.graph-svg {
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.graph-node rect {
+  fill: var(--paper);
+  stroke: var(--slate);
+  stroke-width: 1;
+}
+
+.graph-node text {
+  fill: var(--ink);
+}
+
+.graph-node-focal rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.graph-edge {
+  stroke: var(--slate);
+  stroke-width: 1;
+}
+
+.graph-edge-focal {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.graph-edge-flagged {
+  stroke-dasharray: 5 3;
+}
+
+.graph-edge-label {
+  fill: var(--slate);
+  font-size: 11px;
+}

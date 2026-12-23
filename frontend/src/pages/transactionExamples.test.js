@@ -27,7 +27,7 @@ const RECENT = [
   { timestamp: "2026-12-20T12:10:00", city: "Atlanta", state: "GA", category: "Retail", merchant: "Target" },
   { timestamp: "2026-12-20T11:55:00", city: "Atlanta", state: "GA", category: "Retail", merchant: "Corner Store" },
 ];
-const NOW = new Date(2026, 11, 23, 12, 0, 0);
+const NOW = new Date(Date.UTC(2026, 11, 23, 12, 0, 0));
 const input = { user: USER, cities: CITIES, categories: CATEGORIES, recent: RECENT };
 const byId = (examples) => Object.fromEntries(examples.map((e) => [e.id, e.built]));
 

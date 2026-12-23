@@ -207,3 +207,30 @@ The shadow design was frozen in `evaluation/paysim_shadow_freeze.json` on 2026-1
 PaySim generates a fresh destination for every fraud: 1,868 of 1,868 fraud transfers on the held-out set went to a destination never seen before, against 5,677 of 49,601 legitimate transfers. Real mule accounts are often older or reused, so a bank should expect this signal to separate fraud far less well than it does here.
 
 <!-- shadow-new-payee:end -->
+
+## Graph signals on PaySim: not built, and why
+
+Measured on the **tuning steps only** (1 to 400), before any rule was designed. The held-out set was not read.
+Fan-in is the number of distinct accounts that sent money to the destination in the 24 steps before.
+
+| Feature | Fraud | Legitimate |
+|---|---:|---:|
+| Transfer to a destination with 2 or more senders in the prior 24 hours | 3 of 2,229 (0.1%) | 174,114 of 479,211 (36.3%) |
+| Cash-out to a destination with 2 or more senders in the prior 24 hours | 490 of 2,248 (21.8%) | 663,130 of 2,045,848 (32.4%) |
+| Sender itself received money in the prior 24 hours (receive, then send on) | 0 of 4,477 | 169 of 2,524,059 |
+| Transfer to a destination no one had paid before | 2,225 of 2,229 | 60,669 of 479,211 |
+
+A transfer's destination sent money onward in the same or the next step 12 times out of 469,441 transfers, fraud
+and legitimate together.
+
+- **Fan-in points the wrong way.** Mule accounts are supposed to collect money from many senders; PaySim's fraud
+  transfers go to accounts with no other senders, while a third of legitimate transfers go to busy accounts.
+- **There are no onward chains.** PaySim does not link a fraud transfer to the cash-out that follows it: the cash-out
+  comes from a different, also fresh account. "The recipient sends the money on" is never visible, and it would not be
+  usable anyway when the transfer is scored, since it depends on later transactions.
+- **Newness is the only signal**, and it is already measured as the shadow rule *Payee no one has paid before* above.
+
+So no graph rule was built: tuning one would re-measure the new-payee signal under another name, and spend the
+held-out set doing it. A dataset with real mule structure (many victims paying shared accounts that then pay out)
+is needed to test graph detection.
+
