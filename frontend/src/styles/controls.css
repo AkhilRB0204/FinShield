@@ -1,57 +1,112 @@
 /*
- * Shared controls. Radius is for controls only (--radius-control); borders are
- * --slate because --rule is too faint to bound a control. No shadows, and no
- * transitions: hover and focus changes are immediate.
+ * Shared controls. Every control is at least 44px tall (--tap). Borders are
+ * --line-strong (3:1 or better); --rule is too faint to bound a control. The
+ * only motion is a 120ms color change on hover and press.
  */
 
 .button-primary,
-.button-secondary {
+.button-secondary,
+.button-text {
   display: inline-flex;
   align-items: center;
-  min-height: 2.5rem;
-  padding: 0 var(--space-4);
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-5);
   border-radius: var(--radius-control);
   font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--press-duration) ease-out,
+    border-color var(--press-duration) ease-out,
+    color var(--press-duration) ease-out;
 }
 
 .button-primary {
-  background: var(--accent);
-  color: var(--paper);
-  border: var(--hairline-width) solid var(--accent);
+  background: var(--ledger);
+  color: var(--white);
+  border: 1px solid var(--ledger);
 }
 
-.button-primary:hover {
-  text-decoration: underline;
-}
-
-.button-primary:disabled {
-  cursor: default;
-  text-decoration: none;
+.button-primary:hover,
+.button-primary:active {
+  background: var(--ledger-strong);
+  border-color: var(--ledger-strong);
+  color: var(--white);
 }
 
 .button-secondary {
-  background: var(--paper);
-  color: var(--accent);
-  border: var(--hairline-width) solid var(--accent);
-}
-
-.button-secondary:hover {
-  text-decoration: underline;
-}
-
-.control-input,
-.control-select {
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0 var(--space-3);
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--white);
+  color: var(--ledger);
   border: var(--control-border);
 }
 
-/* Date and time inputs move keyboard focus into their own month, day and time
-   segments, and the input itself then never matches :focus-visible. */
+.button-secondary:hover,
+.button-secondary:active {
+  background: var(--ledger-tint);
+  border-color: var(--ledger);
+  color: var(--ledger-strong);
+}
+
+.button-secondary[aria-pressed="true"] {
+  background: var(--ledger-tint);
+  border-color: var(--ledger);
+}
+
+/* A button that reads as a link: used for "Try again" and quiet actions. */
+.button-text {
+  padding: 0 var(--space-2);
+  background: transparent;
+  color: var(--ledger);
+  border: 1px solid transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.button-text:hover {
+  color: var(--ledger-strong);
+}
+
+.button-primary:disabled,
+.button-secondary:disabled,
+.button-text:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.control-input,
+.control-select,
+.control-textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  background: var(--white);
+  color: var(--ink);
+  border: var(--control-border);
+  transition: border-color var(--press-duration) ease-out;
+}
+
+.control-textarea {
+  padding: var(--space-3);
+  line-height: var(--leading-body);
+  resize: vertical;
+}
+
+.control-input:hover,
+.control-select:hover,
+.control-textarea:hover {
+  border-color: var(--graphite);
+}
+
+.control-input[aria-invalid="true"],
+.control-textarea[aria-invalid="true"] {
+  border-color: var(--risk-critical);
+}
+
+/* Date and time inputs move keyboard focus into their own segments, and the
+   input itself then never matches :focus-visible. */
 .control-input[type="datetime-local"]:focus,
 .control-input[type="datetime-local"]:focus-within {
   outline: var(--focus-ring);
@@ -61,15 +116,22 @@
 .control-label {
   display: block;
   margin-bottom: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+
+.control-help {
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .control-check {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.5rem;
+  min-height: var(--tap);
   cursor: pointer;
 }
 
@@ -77,5 +139,59 @@
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ledger);
+}
+
+/* A disclosure toggle: "Location coordinates (optional)", "Audit trail". */
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ledger);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.disclosure::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--expand-duration) var(--build-easing);
+}
+
+.disclosure[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+/* A row of example buttons. Stacks full width on narrow screens. */
+.example-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.example-row-label {
+  margin-right: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+@media (max-width: 720px) {
+  .example-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.disclosure-heading .disclosure {
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--ink);
 }

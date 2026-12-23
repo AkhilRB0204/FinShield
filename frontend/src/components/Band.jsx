@@ -1,6 +1,6 @@
 import "./Band.css";
 
-/** A full-width section of main content, divided from the next by a hairline. */
+/** A section of a page, separated from the next by space. */
 export default function Band({ children, as: Tag = "section", ...props }) {
   return (
     <Tag className="band" {...props}>

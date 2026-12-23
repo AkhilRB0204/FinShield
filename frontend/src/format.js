@@ -43,22 +43,34 @@ export function formatDateTime(iso) {
   return dateTime.format(new Date(iso));
 }
 
-// Fixed lookup, so no CSS value is ever built from API text. Low risk has no
-// color: its marks are slate.
+// Fixed lookups, so no CSS value is ever built from API text. Fills sit on
+// white; text colors pass 4.5:1 on white and fog (see DESIGN.md).
 const RISK_FILLS = {
   critical: "var(--risk-critical)",
   high: "var(--risk-high)",
   medium: "var(--risk-medium)",
-  low: "var(--score-bar-low)",
+  low: "var(--risk-low)",
+};
+
+const RISK_TEXT = {
+  critical: "var(--risk-critical-text)",
+  high: "var(--risk-high-text)",
+  medium: "var(--risk-medium-text)",
+  low: "var(--risk-low-text)",
 };
 
 export function riskFill(level) {
-  return RISK_FILLS[level] ?? RISK_FILLS.low;
+  return RISK_FILLS[level] ?? "var(--graphite)";
 }
 
-/** A severity mark beside ordinary content: none at all for low risk. */
+/** The swatch beside a level name. Every level has one; the name is always written out. */
 export function riskMark(level) {
-  return level === "low" ? "transparent" : riskFill(level);
+  return riskFill(level);
+}
+
+/** The color for a level name set in color text. */
+export function riskText(level) {
+  return RISK_TEXT[level] ?? "var(--ink)";
 }
 
 export function formatCount(count) {

@@ -1,28 +1,67 @@
-/* Tables: square, hairline-divided, 40px rows, left-aligned throughout (numbers
-   too: tabular figures keep them aligned). */
+/*
+ * Tables: hairline rows, no stripes, a quiet header, numbers right-aligned so
+ * their digits line up. Wrap a table in `.table-wrap` so it scrolls inside its
+ * own box on narrow screens; the first column stays put while it does.
+ */
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 
 .data-table th,
 .data-table td {
-  height: 2.5rem;
-  padding: 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
+  vertical-align: middle;
+  border-top: var(--hairline);
   white-space: nowrap;
-  border-bottom: var(--hairline);
 }
 
-.data-table th {
-  font-weight: var(--weight-regular);
-  color: var(--slate);
-  background: var(--paper);
+.data-table thead th {
+  border-top: 0;
+  color: var(--graphite);
+  font-weight: var(--weight-medium);
 }
 
-.data-table th:first-child,
-.data-table td:first-child {
-  padding-left: 0;
+.data-table .num {
+  text-align: right;
+}
+
+.data-table tbody tr {
+  transition: background-color var(--press-duration) ease-out;
+}
+
+.data-table tbody tr:hover {
+  background: var(--fog);
+}
+
+/* Rows that are links: the whole first cell is a 44px target. */
+.data-table td a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: calc(-1 * var(--space-3)) 0;
+}
+
+@media (max-width: 720px) {
+  .data-table th:first-child,
+  .data-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--white);
+    box-shadow: 1px 0 0 var(--rule);
+  }
+
+  .data-table tbody tr:hover td:first-child {
+    background: var(--fog);
+  }
 }

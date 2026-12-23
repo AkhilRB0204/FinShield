@@ -11,8 +11,8 @@
 }
 
 .review-stats-fields dt {
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .review-stats-fields dd {
@@ -20,8 +20,8 @@
 }
 
 .review-stats-detail {
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .review-stats-table {
@@ -30,7 +30,26 @@
 
 .review-stats-table caption {
   text-align: left;
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
   padding-bottom: var(--space-2);
+}
+
+.review-stats-fields {
+  padding: var(--space-5) var(--space-6);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+}
+
+.review-stats-fields dd {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+@media (max-width: 720px) {
+  .review-stats-fields {
+    padding: var(--space-4);
+  }
 }

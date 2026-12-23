@@ -10,7 +10,7 @@ import "./BarLabels.css";
  */
 
 // px. ROW is the pitch of one label line (--text-xs at --leading-data, plus air).
-const ROW = 22;
+const ROW = 24;
 const FIT_PADDING = 6;
 const LEADER_GAP = 4;
 
@@ -97,24 +97,24 @@ export function useBarLabels(items, minPx = 0) {
 }
 
 /** Renders the labels laid out by `useBarLabels`. Place directly after the track. */
-export function BarLabels({ items, labels, renderLabel, hover = () => ({}) }) {
+export function BarLabels({ items, labels, renderLabel, hover = () => ({}), labelStyle = () => ({}) }) {
   const { layout, measureRefs } = labels;
   return (
     <>
       {layout && (
         <div className="bar-labels" style={{ height: layout.height }}>
           {layout.inline.map(({ index, left }) => (
-            <span key={index} className="bar-label" style={{ left, top: 0 }} {...hover(index)}>
+            <span key={index} className="bar-label" style={{ left, top: 0, ...labelStyle(items[index]) }} {...hover(index)}>
               {renderLabel(items[index])}
             </span>
           ))}
           {layout.rows.map(({ index, x, start, top, coversLeader }) => (
-            <span key={index}>
+            <span key={index} style={labelStyle(items[index])}>
               <span
                 className="bar-leader"
                 style={{ left: x, height: `calc(var(--space-2) + ${top + (coversLeader ? 1 : ROW / 2 - 2)}px)` }}
               />
-              <span className="bar-label" style={{ left: start, top }} {...hover(index)}>
+              <span className="bar-label" style={{ left: start, top, ...labelStyle(items[index]) }} {...hover(index)}>
                 {renderLabel(items[index])}
               </span>
             </span>

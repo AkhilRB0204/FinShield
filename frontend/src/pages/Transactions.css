@@ -1,16 +1,15 @@
-/* --- Filters ---------------------------------------------------------------- */
-
 .table-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-6);
+  padding: var(--space-2) var(--space-5);
 }
 
 .table-filter-limit {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .table-filter-limit .control-select {
@@ -18,57 +17,22 @@
 }
 
 .table-count {
-  min-height: calc(var(--text-sm) * var(--leading-data));
-  font-size: var(--text-sm);
-  color: var(--slate);
+  color: var(--graphite);
+  font-size: var(--text-small);
 }
 
-.empty-state {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
+.txn-table .col-merchant {
+  font-weight: var(--weight-medium);
 }
 
-.empty-state > p {
-  margin: 0;
-}
-
-/* --- Table ------------------------------------------------------------------ */
-
-/* Sticky against the page scroll; the table has no scrolling ancestor. */
-.txn-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  border-bottom: var(--hairline);
-}
-
-/* The row is the positioning context for the stretched link. */
+/* The merchant link covers the whole row: one tab stop, one click target, and
+   the focus ring drawn around the row. */
 .txn-row {
   position: relative;
 }
 
-/* A 3px severity mark at the row's left edge. Low risk has none. */
-.txn-row td:first-child {
-  padding-left: var(--space-3);
-  border-left: 3px solid var(--row-mark, transparent);
-}
-
-.txn-table thead th:first-child {
-  padding-left: calc(var(--space-3) + 3px);
-}
-
-.txn-row:hover {
-  cursor: pointer;
-}
-
-.txn-row:hover .row-link {
-  text-decoration: underline;
-}
-
 .row-link {
   color: var(--ink);
-  font-weight: var(--weight-semibold);
   text-decoration: none;
 }
 
@@ -78,7 +42,11 @@
   inset: 0;
 }
 
-/* The ring goes around the whole row rather than the link text. */
+.row-link:hover {
+  color: var(--ledger);
+  text-decoration: underline;
+}
+
 .row-link:focus-visible {
   outline: none;
 }
@@ -88,93 +56,39 @@
   outline-offset: -2px;
 }
 
-.col-merchant {
-  max-width: 14rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.level-mark {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-mark);
+  vertical-align: 0.05em;
 }
 
-.txn-list {
-  container-type: inline-size;
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  padding: var(--space-5) var(--space-6);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
 }
 
-/* Customer and location are the first to go as the table narrows. */
-@container (max-width: 960px) {
-  .txn-table .col-customer,
-  .txn-table .col-location {
-    display: none;
-  }
-}
-
-/* --- Two-line rows when the table is under 720px wide ----------------------- */
-
-@container (max-width: 720px) {
-  .txn-table,
-  .txn-table tbody {
-    display: block;
+@media (max-width: 720px) {
+  .table-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: var(--space-2) var(--space-4);
   }
 
-  .txn-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .table-filter-limit .control-select {
+    flex: 1;
   }
 
-  /* Fixed column widths, so amounts and scores line up from row to row. */
-  .txn-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 6rem 4.5rem;
-    grid-template-areas:
-      "merchant amount score"
-      "time category level";
-    column-gap: var(--space-2);
-    row-gap: var(--space-1);
-    padding: var(--space-2) 0 var(--space-2) var(--space-3);
-    border-bottom: var(--hairline);
-    border-left: 3px solid var(--row-mark, transparent);
-  }
-
-  .txn-table .txn-row td {
-    display: block;
-    height: auto;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* As specific as the rule above, and after it, so these stay hidden. */
-  .txn-table .txn-row td.col-customer,
-  .txn-table .txn-row td.col-location {
-    display: none;
-  }
-
-  .txn-row .col-merchant {
-    grid-area: merchant;
-    max-width: none;
-  }
-
-  .txn-row .col-amount {
-    grid-area: amount;
-  }
-
-  .txn-row .col-score {
-    grid-area: score;
-  }
-
-  .txn-row .col-time {
-    grid-area: time;
-    color: var(--slate);
-  }
-
-  .txn-row .col-category {
-    grid-area: category;
-    color: var(--slate);
-  }
-
-  .txn-row .col-level {
-    grid-area: level;
+  .empty-state {
+    padding: var(--space-4);
   }
 }

@@ -30,27 +30,29 @@ export default function ReviewStats({ headingLevel = 2 }) {
 function BySource({ rows }) {
   if (!rows.some((row) => row.labelled > 0)) return null;
   return (
-    <table className="data-table review-stats-table">
-      <caption>Precision by who gave the label</caption>
-      <thead>
-        <tr>
-          <th scope="col">From</th>
-          <th scope="col">Labels</th>
-          <th scope="col">Flag confirmed</th>
-          <th scope="col">Precision</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.source}>
-            <td>{labelSourceLabel(row.source)}</td>
-            <td>{formatCount(row.labelled)}</td>
-            <td>{formatCount(row.confirmed)}</td>
-            <td>{row.precision === null ? "None yet" : formatRate(row.precision)}</td>
+    <div className="table-wrap surface">
+      <table className="data-table review-stats-table">
+        <caption>Precision by who gave the label</caption>
+        <thead>
+          <tr>
+            <th scope="col">From</th>
+            <th scope="col">Labels</th>
+            <th scope="col">Flag confirmed</th>
+            <th scope="col">Precision</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.source}>
+              <td>{labelSourceLabel(row.source)}</td>
+              <td>{formatCount(row.labelled)}</td>
+              <td>{formatCount(row.confirmed)}</td>
+              <td>{row.precision === null ? "None yet" : formatRate(row.precision)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -101,23 +103,25 @@ function Body({ result }) {
       {stats.false_positives === 0 ? (
         <p>No reviewed flags have been marked as false positives.</p>
       ) : (
-        <table className="data-table review-stats-table">
-          <caption>False positives by the indicators that fired</caption>
-          <thead>
-            <tr>
-              <th scope="col">Indicators that fired</th>
-              <th scope="col">False positives</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.false_positives_by_indicators.map((group) => (
-              <tr key={group.indicators.join("\n")}>
-                <td>{group.indicators.length ? formatList(group.indicators) : "None"}</td>
-                <td>{formatCount(group.count)}</td>
+        <div className="table-wrap surface">
+          <table className="data-table review-stats-table">
+            <caption>False positives by the indicators that fired</caption>
+            <thead>
+              <tr>
+                <th scope="col">Indicators that fired</th>
+                <th scope="col">False positives</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {stats.false_positives_by_indicators.map((group) => (
+                <tr key={group.indicators.join("\n")}>
+                  <td>{group.indicators.length ? formatList(group.indicators) : "None"}</td>
+                  <td>{formatCount(group.count)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

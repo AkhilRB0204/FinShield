@@ -1,7 +1,10 @@
-/* A band like any other, divided by a hairline. Static: nothing here moves. */
+/* A calm notice at the top of the content: ledger rule, no motion. */
 .waking-notice {
-  margin: 0;
-  padding: var(--space-3) var(--band-padding-inline);
-  border-bottom: var(--hairline);
-  font-size: var(--text-sm);
+  margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  max-width: var(--measure);
+  background: var(--white);
+  border: var(--hairline);
+  border-left: 3px solid var(--ledger);
+  border-radius: var(--radius-surface);
 }

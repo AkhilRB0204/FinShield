@@ -1,41 +1,67 @@
-.txn-caption {
-  font-size: var(--text-sm);
-  color: var(--slate);
+.txn-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
 }
 
-.txn-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-4) var(--space-7);
+.txn-title-small {
+  font-size: var(--text-heading);
 }
 
-/* Each value is its own labelled field; the row wraps on narrow screens. */
+/* Each value is its own labelled field. */
 .txn-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-4) var(--space-6);
   margin: 0;
-  padding-bottom: var(--space-1);
+  padding: var(--space-5) var(--space-6);
 }
 
 .txn-fields dt {
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .txn-fields dd {
   margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.txn-confirmation {
+  display: grid;
+  gap: var(--space-3);
+  max-width: calc(var(--measure) + 2 * var(--space-6));
+  padding: var(--space-5) var(--space-6);
+}
+
+.txn-message {
+  max-width: var(--measure);
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--rule);
+}
+
+.txn-confirmation-status {
+  font-weight: var(--weight-medium);
 }
 
 /* Which rules made the decision: quiet, like other secondary text. */
 .txn-rules-version {
-  margin-top: var(--space-3);
+  padding-top: var(--space-2);
   max-width: var(--measure);
-  font-size: var(--text-sm);
-  color: var(--slate);
+  color: var(--graphite);
 }
 
 .txn-rules-version p + p {
   margin-top: var(--space-1);
+}
+
+@media (max-width: 720px) {
+  .txn-fields {
+    grid-template-columns: 1fr 1fr;
+    padding: var(--space-4);
+  }
+
+  .txn-confirmation {
+    padding: var(--space-4);
+  }
 }

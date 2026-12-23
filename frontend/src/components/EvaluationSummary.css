@@ -1,0 +1,43 @@
+.evaluation {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.evaluation-list {
+  margin: 0;
+  padding: var(--space-2) var(--space-6);
+}
+
+.evaluation-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, var(--measure));
+  gap: var(--space-5);
+  align-items: baseline;
+  padding: var(--space-4) 0;
+  border-top: var(--hairline);
+}
+
+.evaluation-row:first-child {
+  border-top: 0;
+}
+
+.evaluation-figure {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.evaluation-line {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .evaluation-list {
+    padding: var(--space-1) var(--space-4);
+  }
+
+  .evaluation-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}

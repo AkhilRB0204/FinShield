@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 
 import { askQuestion, listTransactions } from "../api.js";
 import CaseStrip from "../components/CaseStrip.jsx";
+import Disclosure from "../components/Disclosure.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import { formatPoints, transactionNumber } from "../format.js";
@@ -54,7 +55,7 @@ export default function AskPanel() {
   return (
     <section className="ask" aria-label="Ask a question">
       <form
-        className="ask-form"
+        className="ask-form surface"
         onSubmit={(event) => {
           event.preventDefault();
           ask(draft);
@@ -65,7 +66,7 @@ export default function AskPanel() {
         </label>
         <textarea
           id={`${id}-question`}
-          className="control-input ask-question"
+          className="control-textarea ask-question"
           value={draft}
           maxLength={MAX_LENGTH}
           aria-describedby={`${id}-hint`}
@@ -89,8 +90,8 @@ export default function AskPanel() {
       </form>
 
       <div className="ask-starters" role="group" aria-labelledby={`${id}-starters`}>
-        <p id={`${id}-starters`} className="control-label">
-          For example
+        <p id={`${id}-starters`} className="example-row-label">
+          Or try one of these
         </p>
         {starters.map((starter) => (
           <button
@@ -131,14 +132,14 @@ function AskAnswer({ question }) {
     return (
       <div className="ask-answer">
         <ErrorNotice error={result.error} subject="The answer" verb="written" onRetry={result.retry} />
-        <p className="txn-quiet">The transactions and their scores are unaffected.</p>
+        <p className="quiet">The transactions and their scores are unaffected.</p>
       </div>
     );
   }
 
   const { answer, transactions, checked } = result.data;
   return (
-    <div className="ask-answer">
+    <div className="ask-answer surface">
       {/* Model output: rendered as text only, never as HTML or Markdown. */}
       {answer
         .split(/\n\s*\n/)
@@ -150,7 +151,7 @@ function AskAnswer({ question }) {
         ))}
       {transactions.length > 0 && (
         <>
-          <h2 className="quiet-heading">Transactions cited</h2>
+          <h2 className="ask-subheading">Transactions cited</h2>
           <CaseStrip cases={transactions} />
         </>
       )}
@@ -167,16 +168,14 @@ function Checked({ calls }) {
   if (calls.length === 0) {
     return <p className="ask-checked">Checked: nothing. No lookups were made, so this answer rests on no data.</p>;
   }
-  const tools = [...new Set(calls.map((call) => call.tool))].join(", ");
   return (
-    <details className="ask-checked">
-      <summary>Checked: {tools}</summary>
+    <Disclosure className="ask-checked" summary={`Lookups behind this answer (${calls.length})`}>
       <ol className="ask-calls">
         {calls.map((call, i) => (
           <li key={i}>
             <span className="ask-call-tool">{call.tool}</span>
             {call.arguments.length === 0 ? (
-              <p className="txn-quiet">No arguments</p>
+              <p className="quiet">No arguments</p>
             ) : (
               <dl className="case-fields">
                 {call.arguments.map((argument, j) => {
@@ -194,6 +193,6 @@ function Checked({ calls }) {
           </li>
         ))}
       </ol>
-    </details>
+    </Disclosure>
   );
 }

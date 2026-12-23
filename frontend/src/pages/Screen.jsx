@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { analyzeMessage } from "../api.js";
 import AnalysisResult from "../components/AnalysisResult.jsx";
@@ -32,13 +33,22 @@ export default function Screen() {
     screen(example.text);
   };
 
+  // "?example=suspension" (from the home page's guided paths) loads and screens
+  // that example once. Only a known id does anything.
+  const [params] = useSearchParams();
+  const requested = params.get("example");
+  useEffect(() => {
+    const example = SCREEN_EXAMPLES.find((e) => e.id === requested);
+    if (example) loadExample(example);
+  }, [requested]);
+
   return (
     <>
       <Band>
         <h1>Screen a message</h1>
-        <p className="screen-intro">
-          Paste an email or text message to score it for signs of phishing and payment scams. Include its From,
-          Reply-To and Subject lines if you have them; the sender checks read those.
+        <p className="lede">
+          Paste an email or text to see which warning signs it shares with phishing and payment scams. Include
+          its From, Reply-To and Subject lines if you have them; the sender checks read those.
         </p>
       </Band>
 
@@ -50,8 +60,8 @@ export default function Screen() {
             screen(text);
           }}
         >
-          <div className="screen-examples" role="group" aria-labelledby={`${id}-examples`}>
-            <p id={`${id}-examples`} className="control-label">
+          <div className="example-row" role="group" aria-labelledby={`${id}-examples`}>
+            <p id={`${id}-examples`} className="example-row-label">
               Try an example
             </p>
             {SCREEN_EXAMPLES.map((example) => (
@@ -60,22 +70,28 @@ export default function Screen() {
               </button>
             ))}
           </div>
-          <div>
+          <div className="screen-surface surface">
             <label className="control-label" htmlFor={`${id}-message`}>
               Message
             </label>
             <textarea
               id={`${id}-message`}
-              className="control-input screen-textarea"
+              className="control-textarea screen-textarea"
+              aria-describedby={`${id}-count`}
               value={text}
               maxLength={MAX_LENGTH}
               spellCheck={false}
               onChange={(event) => setText(event.target.value)}
             />
+            <div className="screen-actions">
+              <p id={`${id}-count`} className="quiet">
+                {text.length.toLocaleString("en-US")} of {MAX_LENGTH.toLocaleString("en-US")} characters
+              </p>
+              <button type="submit" className="button-primary" disabled={!text.trim()}>
+                Screen message
+              </button>
+            </div>
           </div>
-          <button type="submit" className="button-primary" disabled={!text.trim()}>
-            Screen message
-          </button>
         </form>
       </Band>
 
@@ -83,8 +99,9 @@ export default function Screen() {
         <h2 id={`${id}-result`}>Result</h2>
         <div ref={resultRef} aria-live="polite">
           {submission === null ? (
-            <p className="txn-quiet">
-              Screen a message to see its risk score, the indicators behind it, and an explanation.
+            <p className="quiet measure">
+              Paste a message or load an example, then choose Screen message. The score is built here from the
+              warning signs it matches.
             </p>
           ) : (
             <AnalysisResult key={submission.key} analyze={analyzeMessage} input={submission.text} />

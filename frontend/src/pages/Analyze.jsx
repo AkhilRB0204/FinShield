@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { analyzeTransaction, getReference, listTransactions } from "../api.js";
 import AnalysisResult from "../components/AnalysisResult.jsx";
 import Band from "../components/Band.jsx";
+import Disclosure from "../components/Disclosure.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import { customerLabel } from "../format.js";
@@ -104,12 +105,12 @@ export default function Analyze() {
   return (
     <>
       <Band>
-        <h1>Analyze</h1>
-        <p className="analyze-intro">
-          Score a transaction against{" "}
+        <h1>Analyze a transaction</h1>
+        <p className="lede">
+          Score a purchase against{" "}
           {selectedUser ? <strong>{customerLabel(selectedUser.user_id)}</strong> : "the selected customer"}
-          {selectedUser && `, who lives in ${selectedUser.home_city}, ${selectedUser.home_state}`}. Change the
-          customer in the panel on the left.
+          {selectedUser && `, who lives in ${selectedUser.home_city}, ${selectedUser.home_state}`}: their usual
+          amounts, places, categories and hours. Change the customer at the top of the page.
         </p>
       </Band>
 
@@ -137,8 +138,9 @@ export default function Analyze() {
         <h2 id="result-heading">Result</h2>
         <div ref={resultRef} className="analyze-result" aria-live="polite">
           {submission === null ? (
-            <p className="txn-quiet">
-              Submit a transaction to see its risk score, the indicators behind it, and an explanation.
+            <p className="quiet analyze-empty">
+              Fill in the form or load an example, then choose Analyze transaction. The score is built here from
+              the indicators it triggers.
             </p>
           ) : (
             <AnalysisResult key={submission.key} analyze={analyzeTransaction} input={submission.body} />
@@ -155,10 +157,10 @@ function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, refe
   return (
     <form className="analyze-form" onSubmit={submit}>
       <div className="analyze-example" role="group" aria-labelledby={field("examples")}>
-        <p id={field("examples")} className="control-label analyze-example-heading">
-          Try an example
-        </p>
-        <div className="analyze-example-buttons">
+        <div className="example-row">
+          <p id={field("examples")} className="example-row-label">
+            Try an example
+          </p>
           {TRANSACTION_EXAMPLES.map((definition) => (
             <button
               key={definition.id}
@@ -172,13 +174,14 @@ function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, refe
             </button>
           ))}
         </div>
-        <p aria-live="polite">
+        <p className="analyze-example-note" aria-live="polite">
           {example?.description ??
             example?.problem ??
             "Each example is built from this customer's own profile: their home, average amount, usual categories, hours and recent purchases."}
         </p>
       </div>
 
+      <div className="analyze-surface surface">
       <div className="analyze-fields">
         <div>
           <label className="control-label" htmlFor={field("amount")}>Amount (USD)</label>
@@ -250,6 +253,9 @@ function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, refe
             ))}
           </select>
         </div>
+      </div>
+      <Disclosure summary="Edit coordinates" className="analyze-coords">
+        <div className="analyze-fields">
         <div>
           <label className="control-label" htmlFor={field("latitude")}>Latitude</label>
           <input
@@ -280,18 +286,22 @@ function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, refe
             aria-describedby={field("coords-hint")}
           />
         </div>
-        <p id={field("coords-hint")} className="analyze-hint analyze-field-wide">
+        <p id={field("coords-hint")} className="control-help analyze-field-full">
           Choosing a city fills in its coordinates. Edit them to place the transaction elsewhere.
         </p>
-      </div>
+        </div>
+      </Disclosure>
 
       <div className="analyze-actions">
         <button type="submit" className="button-primary" disabled={!canSubmit}>
           Analyze transaction
         </button>
         {customerMissing && (
-          <p className="txn-quiet">Customers could not be loaded, so there is no one to score against.</p>
+          <p className="quiet">
+            Customers could not be loaded, so there is no one to score against. Reload the page to try again.
+          </p>
         )}
+      </div>
       </div>
     </form>
   );
@@ -304,17 +314,17 @@ function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, refe
 function FormSkeleton() {
   return (
     <div className="analyze-form" aria-busy="true" aria-label="Loading form">
-      <Skeleton width="11rem" height="2.5rem" />
-      <div className="analyze-fields" aria-hidden="true">
+      <Skeleton width="11rem" height="var(--tap)" />
+      <div className="analyze-fields analyze-surface surface" aria-hidden="true">
         {Array.from({ length: 7 }, (_, i) => (
           <div key={i} className={i === 4 ? "analyze-field-wide" : undefined}>
-            <Skeleton width="6rem" height="var(--text-sm)" />
+            <Skeleton width="6rem" height="var(--text-small)" />
             <div style={{ height: "var(--space-1)" }} />
-            <Skeleton height="2.5rem" />
+            <Skeleton height="var(--tap)" />
           </div>
         ))}
       </div>
-      <Skeleton width="10rem" height="2.5rem" />
+      <Skeleton width="10rem" height="var(--tap)" />
     </div>
   );
 }
