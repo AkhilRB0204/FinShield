@@ -1,12 +1,13 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import { Link, useParams } from "react-router";
 
 import { getTransaction } from "../api.js";
-import { AssessmentColumns, ColumnsSkeleton, ScoreHeadline, ScoreSkeleton } from "../components/Assessment.jsx";
+import { EvidencePanel, EvidenceSkeleton } from "../components/Assessment.jsx";
 import Band from "../components/Band.jsx";
+import Disclosure from "../components/Disclosure.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import ReviewPanel from "../components/ReviewPanel.jsx";
-import ScoreBar, { scoreSegments } from "../components/ScoreBar.jsx";
+import { scoreSegments } from "../components/ScoreBuildUp.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import { confirmationStatusLabel, formatDateTime, formatMoney, formatPoints, riskLevelLabel } from "../format.js";
 import { useApi } from "../useApi.js";
@@ -18,7 +19,8 @@ export default function TransactionDetail() {
 }
 
 /**
- * One transaction's full assessment: score, bar, indicators and explanation.
+ * One transaction's full assessment: facts, the evidence panel, and (on its own
+ * page) the customer confirmation, analyst review and audit trail.
  * Also the hero of the home page, where it sits under the page's own h1, so
  * `headingLevel` sets its title's level and the columns' headings follow.
  * `caption` is a line shown above the score. `reviewable` adds the analyst
@@ -42,7 +44,6 @@ export function TransactionAssessment({ id, headingLevel = 1, caption, reviewabl
 }
 
 function Detail({ txn, explained, headingLevel, caption, reviewable }) {
-  const [highlighted, setHighlighted] = useState(null);
   const segments = useMemo(() => scoreSegments(txn.indicators, txn.breakdown), [txn]);
   const titleId = useId();
   const Title = `h${headingLevel}`;
@@ -50,33 +51,37 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
   return (
     <>
       <Band aria-labelledby={titleId}>
-        <Title id={titleId} className="visually-hidden">
+        {reviewable && (
+          <p>
+            <Link to="/transactions" className="txn-back">
+              All transactions
+            </Link>
+          </p>
+        )}
+        <Title id={titleId} className={headingLevel === 1 ? undefined : "txn-title-small"}>
           Transaction at {txn.merchant}
         </Title>
-        {caption && <p className="txn-caption">{caption}</p>}
-        <div className="txn-summary">
-          <ScoreHeadline score={txn.risk_score} level={txn.risk_level} flagged={txn.flagged_for_review} />
-          <dl className="txn-fields">
-            <Field label="Amount">{formatMoney(txn.amount)}</Field>
-            <Field label="Category">{txn.category}</Field>
-            <Field label="Merchant">{txn.merchant}</Field>
-            <Field label="Location">
-              {txn.city}, {txn.state}
-            </Field>
-            <Field label="Time">
-              <time dateTime={txn.timestamp}>{formatDateTime(txn.timestamp)}</time>
-            </Field>
-          </dl>
-        </div>
-        <ScoreBar segments={segments} breakdown={txn.breakdown} level={txn.risk_level} onHighlight={setHighlighted} />
-        {txn.rules_version && <RulesVersion version={txn.rules_version} txn={txn} />}
-      </Band>
-
-      <Band>
-        <AssessmentColumns
+        {caption && <p className="lede">{caption}</p>}
+        <dl className="txn-fields surface">
+          <Field label="Amount">{formatMoney(txn.amount)}</Field>
+          <Field label="Category">{txn.category}</Field>
+          <Field label="Merchant">{txn.merchant}</Field>
+          <Field label="Location">
+            {txn.city}, {txn.state}
+          </Field>
+          <Field label="Time">
+            <time dateTime={txn.timestamp}>{formatDateTime(txn.timestamp)}</time>
+          </Field>
+        </dl>
+        <EvidencePanel
+          assessment={{
+            score: txn.risk_score,
+            level: txn.risk_level,
+            flagged: txn.flagged_for_review,
+            breakdown: txn.breakdown,
+            notTriggered: txn.indicators_not_triggered,
+          }}
           segments={segments}
-          notTriggered={txn.indicators_not_triggered}
-          highlighted={highlighted}
           explanation={explained}
           headingLevel={headingLevel + 1}
         />
@@ -84,12 +89,12 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
 
       {txn.confirmation && (
         <Band>
-          <section>
-            <ConfirmationHeading level={headingLevel + 1} />
-            <p className="txn-quiet">A simulated message to the customer. Nothing is sent anywhere.</p>
-            <p>{txn.confirmation.message}</p>
-            <p>{confirmationStatusLabel(txn.confirmation.status)}</p>
-          </section>
+          <ConfirmationHeading level={headingLevel + 1} />
+          <div className="txn-confirmation surface">
+            <p className="quiet">A simulated message to the customer. Nothing is sent anywhere.</p>
+            <p className="txn-message">{txn.confirmation.message}</p>
+            <p className="txn-confirmation-status">{confirmationStatusLabel(txn.confirmation.status)}</p>
+          </div>
         </Band>
       )}
 
@@ -101,6 +106,14 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
             review={txn.review ?? null}
             headingLevel={headingLevel + 1}
           />
+        </Band>
+      )}
+
+      {txn.rules_version && (
+        <Band aria-label="Audit trail">
+          <Disclosure summary="Audit trail" headingLevel={headingLevel + 1}>
+            <RulesVersion version={txn.rules_version} txn={txn} />
+          </Disclosure>
         </Band>
       )}
     </>
@@ -152,25 +165,19 @@ function Field({ label, children }) {
 
 export function DetailSkeleton() {
   return (
-    <>
-      <Band aria-busy="true" aria-label="Loading transaction">
-        <div className="txn-summary">
-          <ScoreSkeleton />
-          <div className="txn-fields" aria-hidden="true">
-            {["4rem", "6rem", "7rem", "6rem", "9rem"].map((width, i) => (
-              <div key={i} className="explanation-skeleton">
-                <Skeleton width="3.5rem" height="var(--text-sm)" />
-                <Skeleton width={width} />
-              </div>
-            ))}
+    <Band aria-busy="true" aria-label="Loading transaction">
+      <Skeleton width="18rem" height="var(--text-title)" />
+      <div className="txn-fields surface" aria-hidden="true">
+        {["4rem", "6rem", "7rem", "6rem", "9rem"].map((width, i) => (
+          <div key={i}>
+            <Skeleton width="3.5rem" height="var(--text-small)" />
+            <div style={{ height: "var(--space-1)" }} />
+            <Skeleton width={width} />
           </div>
-        </div>
-        <Skeleton height="calc(var(--score-bar-height) + 3.5rem)" />
-      </Band>
-      <Band aria-hidden="true">
-        <ColumnsSkeleton />
-      </Band>
-    </>
+        ))}
+      </div>
+      <EvidenceSkeleton />
+    </Band>
   );
 }
 

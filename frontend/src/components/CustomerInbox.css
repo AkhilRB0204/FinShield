@@ -18,15 +18,15 @@
 
 .inbox-text {
   margin: 0 0 var(--space-2);
-  font-family: var(--font-serif);
-  font-size: var(--text-prose);
+  font-family: var(--font);
+  font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
 
 .inbox-meta {
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .inbox-actions {
@@ -35,4 +35,33 @@
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-3);
+}
+
+.inbox-list {
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+
+.inbox-message {
+  padding: var(--space-5) var(--space-6);
+}
+
+.inbox-message:last-child {
+  border-bottom: 0;
+}
+
+.inbox-text {
+  max-width: var(--measure);
+}
+
+@media (max-width: 720px) {
+  .inbox-message {
+    padding: var(--space-4);
+  }
+
+  .inbox-actions .button-secondary {
+    flex: 1 1 100%;
+  }
 }

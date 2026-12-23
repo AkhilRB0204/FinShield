@@ -1,49 +1,57 @@
 /*
- * FinShield design tokens. Read frontend/DESIGN.md before changing anything here.
- *
- * Warm is risk, cool is interface. Warm colors appear only to communicate
- * severity. Low risk has no color, so there is deliberately no --risk-low.
+ * FinShield design tokens: "an evidence trail". Read frontend/DESIGN.md before
+ * changing anything here. Every contrast figure below was checked against
+ * WCAG 2.2 AA (4.5:1 text, 3:1 large text and UI graphics).
  */
 
-/* Fonts load from Google Fonts via <link> tags in index.html, not from here;
- * see "Fonts" in DESIGN.md. */
+/* Public Sans loads from Google Fonts via <link> tags in index.html. */
 
 :root {
-  /* --- Color: interface (cool, neutral) ------------------------------------ */
-  --paper: #f7f7f5; /* page background */
-  --ink: #141a22; /* primary text; 16.3:1 on paper */
-  --slate: #5a6472; /* secondary text, axes, control borders; 5.6:1 on paper */
-  --rule: #dcddd8; /* hairlines and skeleton fills only; 1.3:1, never text */
-  --accent: #13585c; /* links, focus, selection, primary action; 7.6:1 on paper */
+  /* --- Surfaces and text ---------------------------------------------------- */
+  --fog: #eef1f3; /* page background */
+  --white: #ffffff; /* surfaces, inputs, the score bar track */
+  --ink: #14212b; /* primary text: 16.4:1 on white, 14.4:1 on fog */
+  --graphite: #5a6872; /* secondary text: 5.7:1 on white, 5.1:1 on fog */
+  --rule: #d5dce1; /* dividers only: never text, never a control's only edge */
+  --line-strong: #7a8791; /* control borders: 3.7:1 on white, 3.3:1 on fog */
 
-  /* --- Color: risk (warm). Fills and marks only, see DESIGN.md -------------- */
-  --risk-critical: #a62d16; /* 6.5:1 on paper: also safe for text */
-  --risk-high: #c2721a; /* 3.4:1: graphics only, never text */
-  --risk-medium: #9a8b2e; /* 3.2:1: graphics only, never text */
+  /* --- Interactive ---------------------------------------------------------- */
+  --ledger: #2b4c7e; /* links, primary actions, focus, selection: 8.6:1 on white */
+  --ledger-strong: #1f3a63; /* primary hover/pressed: white text 11.4:1 */
+  --ledger-tint: #e3e9f1; /* current nav item, selected row: ledger text 7.1:1 */
 
-  /* --- Type ---------------------------------------------------------------- */
-  /* Serif for language: score numeral, headings, generated explanation. */
-  --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
-  /* Sans for data: tables, labels, controls, chart axes. */
-  --font-sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  /* --- Risk: fills and marks only, on white --------------------------------- */
+  --risk-low: #2f7f79;
+  --risk-medium: #b9821c; /* 3.4:1 on white but 2.95:1 on fog: never on fog */
+  --risk-high: #c0532b;
+  --risk-critical: #9e1f3a;
 
-  --text-xs: 0.75rem; /* 12px: axis ticks */
-  --text-sm: 0.8125rem; /* 13px: labels, table cells */
-  --text-base: 0.9375rem; /* 15px: controls, body data */
-  --text-prose: 1.125rem; /* 18px: explanation (serif) */
-  --text-h2: 1.375rem; /* 22px */
-  --text-h1: 1.875rem; /* 30px */
-  --text-score: 4.5rem; /* 72px: the score numeral */
+  /* --- Risk: text, when a level name is set in color ------------------------ */
+  --risk-low-text: #2a716c; /* 5.7:1 white, 5.0:1 fog */
+  --risk-medium-text: #8a5f0f; /* 5.6:1 white, 5.0:1 fog */
+  --risk-high-text: #a8441f; /* 6.0:1 white, 5.3:1 fog */
+  --risk-critical-text: #9e1f3a; /* 7.8:1 white, 6.8:1 fog */
 
-  --leading-tight: 1.15;
-  --leading-data: 1.4;
-  --leading-prose: 1.55;
+  /* --- Type ----------------------------------------------------------------- */
+  --font: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --text-score: 3.5rem; /* 56: the final score numeral only */
+  --text-title: 2rem; /* 32: page title (h1) */
+  --text-heading: 1.375rem; /* 22: section heading (h2) */
+  --text-body: 1rem; /* 16: body, controls, explanations */
+  --text-small: 0.875rem; /* 14: labels, table cells, bar labels */
+
+  --leading-tight: 1.2;
+  --leading-body: 1.625;
+  --leading-small: 1.43;
 
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
 
-  /* --- Space (4px base) ---------------------------------------------------- */
+  --measure: 66ch; /* explanations and running text: about 70 characters */
+
+  /* --- Space ---------------------------------------------------------------- */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -51,78 +59,59 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --space-8: 4rem;
+  --space-8: 4.5rem;
 
-  /* --- Layout -------------------------------------------------------------- */
-  --rail-width: 220px;
-  --measure: 68ch; /* maximum line length for prose */
-  --band-padding-block: var(--space-6);
-  --band-padding-inline: var(--space-6);
+  /* --- Layout --------------------------------------------------------------- */
+  --content-max: 1120px;
+  --gutter: var(--space-6);
+  --tap: 44px; /* minimum tap target */
 
-  /* --- Lines and shape ----------------------------------------------------- */
-  --hairline-width: 1px;
-  --hairline: var(--hairline-width) solid var(--rule);
-  --control-border: var(--hairline-width) solid var(--slate);
-  --radius-control: 3px; /* interactive controls only; everything else is square */
-  --focus-ring: 2px solid var(--accent);
+  /* --- Shape and depth: radius by hierarchy ---------------------------------- */
+  --radius-panel: 14px; /* evidence panel, page-level surfaces */
+  --radius-surface: 8px; /* forms, tables, list groups */
+  --radius-control: 6px; /* buttons, inputs, selects */
+  --radius-mark: 2px; /* bar ends, swatches, point bars */
+
+  /* One raised element per view: the evidence panel. Nothing else. */
+  --shadow-raised: 0 1px 2px rgb(20 33 43 / 0.06), 0 8px 24px rgb(20 33 43 / 0.06);
+
+  --hairline: 1px solid var(--rule);
+  --control-border: 1px solid var(--line-strong);
+  --focus-ring: 2px solid var(--ledger);
   --focus-offset: 2px;
 
-  /* --- Score bar ----------------------------------------------------------- */
-  --score-bar-height: 1.25rem;
-  --score-bar-gap: 2px; /* paper gap between segments */
-  /* The track is paper with a hairline outline, not a --rule fill: high and
-     medium segments reach only 2.7:1 and 2.5:1 against --rule but 3.4:1 and
-     3.2:1 against paper, which meets the 3:1 minimum for graphics. */
-  --score-bar-track: var(--paper);
-  --score-bar-track-border: var(--hairline);
-  --score-bar-low: var(--slate); /* low risk has no color */
-  --score-bar-threshold-mark: var(--ink);
+  /* --- Score build-up --------------------------------------------------------- */
+  --build-height: 1.5rem;
+  --build-gap: 2px; /* white gap between segments */
+  --build-overflow-opacity: 0.25;
 
-  /* --- Motion: one moment in the whole app, the score bar growing in ------- */
-  --score-bar-duration: 400ms;
-  --score-bar-stagger: 60ms;
-  --score-bar-easing: cubic-bezier(0.2, 0, 0, 1);
+  /* --- Motion: only where it answers an action -------------------------------- */
+  --build-duration: 600ms;
+  --build-easing: cubic-bezier(0.2, 0, 0, 1);
+  --label-fade: 120ms;
+  --expand-duration: 180ms;
+  --press-duration: 120ms;
 }
 
-/* Narrow screens keep a 16px gutter so tables and the score bar have room. */
 @media (max-width: 720px) {
   :root {
-    --band-padding-block: var(--space-5);
-    --band-padding-inline: var(--space-4);
+    --gutter: var(--space-4);
+    --text-score: 2.75rem;
+    --text-title: 1.625rem;
+    --text-heading: 1.25rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --score-bar-duration: 0ms;
-    --score-bar-stagger: 0ms;
+    --build-duration: 0ms;
+    --label-fade: 0ms;
+    --expand-duration: 0ms;
+    --press-duration: 0ms;
   }
 }
 
-/* Segments grow from zero on mount. Set --segment-index (0, 1, 2…) inline on
-   each segment so they stagger. */
-@keyframes score-segment-grow {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-.score-segment {
-  transform-origin: left center;
-  animation: score-segment-grow var(--score-bar-duration) var(--score-bar-easing) both;
-  animation-delay: calc(var(--segment-index, 0) * var(--score-bar-stagger));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .score-segment {
-    animation: none;
-  }
-}
-
-/* --- Base -------------------------------------------------------------------- */
+/* --- Base ----------------------------------------------------------------------- */
 
 *,
 *::before,
@@ -131,40 +120,60 @@
 }
 
 html {
-  font-variant-numeric: tabular-nums; /* tabular figures everywhere */
+  font-variant-numeric: tabular-nums; /* every number is tabular */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--fog);
   color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
-  line-height: var(--leading-data);
+  font-family: var(--font);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   text-align: left;
 }
 
 h1,
 h2,
-h3 {
-  font-family: var(--font-serif);
-  font-weight: var(--weight-medium);
+h3,
+h4 {
+  font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
   margin: 0;
 }
 
 h1 {
-  font-size: var(--text-h1);
+  font-size: var(--text-title);
+  letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: var(--text-h2);
+  font-size: var(--text-heading);
+}
+
+h3,
+h4 {
+  font-size: var(--text-body);
+}
+
+p {
+  margin: 0;
+}
+
+/* A heading's own description sits close beneath it. */
+:is(h2, h3) + p {
+  margin-top: var(--space-2);
 }
 
 a {
-  color: var(--accent);
+  color: var(--ledger);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--ledger-strong);
 }
 
 :focus-visible {
@@ -191,4 +200,44 @@ select,
 textarea {
   font: inherit;
   border-radius: var(--radius-control);
+}
+
+/* A white surface on fog: the default container for something to read or use. */
+.surface {
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+}
+
+/* Running text never runs wider than about 70 characters. */
+.measure {
+  max-width: var(--measure);
+}
+
+.lede {
+  max-width: var(--measure);
+  color: var(--graphite);
+}
+
+.quiet {
+  color: var(--graphite);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+/* Expanding sections animate their height (180ms), nothing else. Wrap the
+   content in one child element. */
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--expand-duration) var(--build-easing);
+}
+
+.expand[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.expand > * {
+  overflow: hidden;
+  min-height: 0;
 }

@@ -1,21 +1,24 @@
+/* What happened, what to do, and a way to try again. White surface with a
+   ledger rule: an error is information, not an alarm, and never risk-colored. */
 .error-notice {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
   max-width: var(--measure);
+  padding: var(--space-4) var(--space-5);
+  background: var(--white);
+  border: var(--hairline);
+  border-left: 3px solid var(--ledger);
+  border-radius: var(--radius-surface);
 }
 
 .error-notice > * {
   margin: 0;
 }
 
-/* One line and a retry, for the rail. */
+/* One line and a retry, for the customer strip. */
 .error-notice-compact {
   gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.error-notice-compact .button-secondary {
-  min-height: 2rem;
-  padding: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-small);
 }

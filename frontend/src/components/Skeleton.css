@@ -1,4 +1,5 @@
 .skeleton {
   display: block;
   background: var(--rule);
+  border-radius: var(--radius-mark);
 }

@@ -100,6 +100,48 @@ function track(token, active) {
 // A free Render instance can take most of a minute to wake.
 const TIMEOUT_MS = 60_000;
 
+// Cold start: a sleeping instance answers with a network failure (Render's 502
+// carries no CORS headers), a 502/503/504, or nothing at all. Reads retry on
+// those after these delays, then every 10 seconds, for up to 90 seconds in all.
+// Writes never retry, so nothing is ever sent twice.
+export const WAKE_RETRY_DELAYS_MS = [3_000, 6_000, 10_000];
+const WAKE_RETRY_STEP_MS = 10_000;
+export const WAKE_BUDGET_MS = 90_000;
+
+function isWaking(err) {
+  return err?.kind === "network" || err?.kind === "timeout" || [502, 503, 504].includes(err?.status);
+}
+
+function pause(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      },
+      { once: true },
+    );
+  });
+}
+
+async function sendWithWakeRetry(path, options) {
+  const retries = (options.method ?? "GET") === "GET" && API_URL;
+  const started = Date.now();
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await send(path, options);
+    } catch (err) {
+      const delay = WAKE_RETRY_DELAYS_MS[attempt] ?? WAKE_RETRY_STEP_MS;
+      if (!retries || !isWaking(err) || options.signal?.aborted || Date.now() - started + delay > WAKE_BUDGET_MS) {
+        throw err;
+      }
+      await pause(delay, options.signal);
+    }
+  }
+}
+
 /**
  * `untracked` leaves a request out of the in-flight count: one that is slow
  * because of the work it asks for, not because the server is waking.
@@ -109,7 +151,7 @@ async function request(path, { untracked = false, ...options } = {}) {
   const token = {};
   track(token, true);
   try {
-    return await send(path, options);
+    return await sendWithWakeRetry(path, options);
   } finally {
     track(token, false);
   }

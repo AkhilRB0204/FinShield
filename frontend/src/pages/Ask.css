@@ -1,30 +1,24 @@
 /* --- Questions -------------------------------------------------------------- */
 
-.ask > * {
-  margin: 0;
-}
-
-.ask > * + * {
-  margin-top: var(--space-5);
+.ask {
+  display: grid;
+  gap: var(--space-5);
 }
 
 .ask-form {
   display: grid;
   gap: var(--space-3);
-  max-width: var(--measure);
+  max-width: calc(var(--measure) + 2 * var(--space-6));
+  padding: var(--space-5) var(--space-6);
 }
 
 .ask-form .control-label {
   margin: 0;
 }
 
-/* The control-input base is sized for one line; questions may carry a pasted message. */
 .ask-question {
   display: block;
   min-height: 7rem;
-  padding: var(--space-3);
-  line-height: var(--leading-data);
-  resize: vertical;
 }
 
 .ask-submit {
@@ -35,34 +29,34 @@
 }
 
 .ask-hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .ask-starters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  max-width: var(--measure);
+  max-width: calc(var(--measure) + 2 * var(--space-6));
 }
 
-.ask-starters .control-label {
+.ask-starters .example-row-label {
   flex-basis: 100%;
-  margin-bottom: 0;
 }
 
 /* Starters are whole questions, so they may wrap. */
 .ask-starters .button-secondary {
+  justify-content: flex-start;
   text-align: left;
   padding-block: var(--space-2);
 }
 
 .ask-starter-note {
   display: block;
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
   font-weight: var(--weight-regular);
-  color: var(--slate);
+  color: var(--graphite);
 }
 
 /* --- Answer ----------------------------------------------------------------- */
@@ -71,10 +65,28 @@
   display: grid;
   gap: var(--space-4);
   justify-items: start;
+  padding: var(--space-5) var(--space-6);
 }
 
-.ask-answer > * {
-  margin: 0;
+.ask-answer.explanation-skeleton {
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+  max-width: calc(var(--measure) + 2 * var(--space-6));
+}
+
+.ask-answer .explanation-prose,
+.ask-answer .explanation-source {
+  max-width: var(--measure);
+}
+
+.ask-answer .explanation-source {
+  font-size: var(--text-small);
+  color: var(--graphite);
+}
+
+.ask-subheading {
+  font-size: var(--text-body);
 }
 
 .ask-answer .case-strip {
@@ -82,17 +94,17 @@
 }
 
 .ask-checked {
-  font-size: var(--text-sm);
-  color: var(--slate);
+  width: 100%;
+  border-top: var(--hairline);
+  padding-top: var(--space-2);
 }
 
-.ask-checked summary {
-  cursor: pointer;
-}
-
+/* Each lookup is a numbered step with its labelled arguments. */
 .ask-calls {
-  margin: var(--space-3) 0 0;
-  padding-left: var(--space-5);
+  margin: 0;
+  padding: var(--space-2) 0 0 var(--space-5);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .ask-calls li + li {
@@ -120,8 +132,19 @@
   overflow: auto;
   margin-top: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border-left: var(--hairline-width) solid var(--slate);
+  border-left: 3px solid var(--rule);
   color: var(--ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .ask-form,
+  .ask-answer {
+    padding: var(--space-4);
+  }
+
+  .ask-starters .button-secondary {
+    flex: 1 1 100%;
+  }
 }

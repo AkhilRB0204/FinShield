@@ -172,7 +172,7 @@ function Summary({ data, onSaved }) {
           </label>
           <textarea
             id={textId}
-            className="control-input case-summary-text"
+            className="control-textarea case-summary-text"
             value={text}
             maxLength={MAX_SUMMARY}
             rows={8}
@@ -246,20 +246,22 @@ function Timeline({ data }) {
         The customer's transactions from {data.window_hours} hours before the case to {data.window_hours} hours after
         it, oldest first. Transactions in this case are marked and list the indicators that fired.
       </p>
-      <table className="data-table case-timeline">
-        <thead>
-          <tr>
-            {["Time", "Reference", "In this case", "Merchant", "Category", "Location", "Amount", "Risk score", "Level"].map(
-              (label) => <th key={label} scope="col">{label}</th>,
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {data.timeline.map((t) => (
-            <TimelineRow key={t.transaction_id} t={t} />
-          ))}
-        </tbody>
-      </table>
+      <div className="table-wrap surface">
+        <table className="data-table case-timeline">
+          <thead>
+            <tr>
+              {["Time", "Reference", "In this case", "Merchant", "Category", "Location", "Amount", "Risk score", "Level"].map(
+                (label) => <th key={label} scope="col">{label}</th>,
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {data.timeline.map((t) => (
+              <TimelineRow key={t.transaction_id} t={t} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -337,26 +339,28 @@ function Reviews({ reviews }) {
       {reviews.length === 0 ? (
         <p className="case-note">No transaction on this timeline has been reviewed or answered yet.</p>
       ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              {["Transaction", "From", "Decision", "When", "Note"].map((label) => (
-                <th key={label} scope="col">{label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {reviews.map((r) => (
-              <tr key={`${r.transaction_id} ${r.source}`}>
-                <td>Transaction {transactionNumber(r.transaction_id)}</td>
-                <td>{labelSourceLabel(r.source)}</td>
-                <td>{reviewDecisionLabel(r.decision, r.source)}</td>
-                <td><time dateTime={r.reviewed_at}>{formatUtcDateTime(r.reviewed_at)}</time></td>
-                <td>{r.note}</td>
+        <div className="table-wrap surface">
+          <table className="data-table">
+            <thead>
+              <tr>
+                {["Transaction", "From", "Decision", "When", "Note"].map((label) => (
+                  <th key={label} scope="col">{label}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {reviews.map((r) => (
+                <tr key={`${r.transaction_id} ${r.source}`}>
+                  <td>Transaction {transactionNumber(r.transaction_id)}</td>
+                  <td>{labelSourceLabel(r.source)}</td>
+                  <td>{reviewDecisionLabel(r.decision, r.source)}</td>
+                  <td><time dateTime={r.reviewed_at}>{formatUtcDateTime(r.reviewed_at)}</time></td>
+                  <td>{r.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -370,22 +374,24 @@ function Confirmations({ confirmations = [] }) {
       {confirmations.length === 0 ? (
         <p className="case-note">No transaction on this timeline was high enough risk to ask the customer about.</p>
       ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              {["Transaction", "Message", "Status"].map((label) => <th key={label} scope="col">{label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {confirmations.map((c) => (
-              <tr key={c.confirmation_id}>
-                <td>Transaction {transactionNumber(c.transaction_id)}</td>
-                <td>{c.message}</td>
-                <td>{confirmationStatusLabel(c.status)}</td>
+        <div className="table-wrap surface">
+          <table className="data-table">
+            <thead>
+              <tr>
+                {["Transaction", "Message", "Status"].map((label) => <th key={label} scope="col">{label}</th>)}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {confirmations.map((c) => (
+                <tr key={c.confirmation_id}>
+                  <td>Transaction {transactionNumber(c.transaction_id)}</td>
+                  <td className="case-confirmation-message">{c.message}</td>
+                  <td>{confirmationStatusLabel(c.status)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -423,7 +429,7 @@ function Close({ data, onSaved }) {
       </label>
       <textarea
         id={noteId}
-        className="control-input case-summary-text"
+        className="control-textarea case-summary-text"
         value={note}
         maxLength={MAX_NOTE}
         rows={3}

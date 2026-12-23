@@ -10,7 +10,11 @@ import "./Ask.css";
 export default function Ask() {
   return (
     <Band>
-      <h1>Ask</h1>
+      <h1>Ask a question</h1>
+      <p className="lede">
+        Answers come only from lookups into the transaction data and the rules. Each answer lists the lookups it
+        used, and says so when they cannot answer.
+      </p>
       <AskPanel />
     </Band>
   );

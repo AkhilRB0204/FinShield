@@ -86,7 +86,8 @@ function TransactionList() {
     <>
       <Band>
         <h1>Transactions</h1>
-        <div className="table-filters" role="group" aria-label="Filter transactions">
+        <p className="lede">Every scored transaction, newest first. Open one to see how its score was built.</p>
+        <div className="table-filters surface" role="group" aria-label="Filter transactions">
           <label className="control-check">
             <input
               type="checkbox"
@@ -116,32 +117,30 @@ function TransactionList() {
         </p>
       </Band>
 
-      <Band>
-        <ReviewStats />
+      <Band aria-label="Transaction list">
+        <div className="txn-list">
+          <Body result={result} flaggedOnly={flaggedOnly} onShowAll={() => setFilters({ flaggedOnly: false })} />
+        </div>
+      </Band>
+      <Band aria-labelledby="cases-heading">
+        <h2 id="cases-heading">Cases</h2>
+        <p className="lede">Each customer's related flagged activity, grouped for review.</p>
+        <CaseList />
       </Band>
 
       <Band aria-labelledby="follow-up-heading">
         <h2 id="follow-up-heading">Customer confirmations needing follow-up</h2>
-        <p className="table-count">
+        <p className="lede">
           Simulated messages asking customers about high-risk transactions, where the customer said it wasn't
           them or did not answer in time. <Link to="/transactions?inbox=1">Open the demo customer inbox</Link>
         </p>
         <FollowUpList />
       </Band>
 
-      <Band aria-labelledby="cases-heading">
-        <h2 id="cases-heading">Cases</h2>
-        <p className="table-count">Each customer's related flagged activity, grouped for review.</p>
-        <CaseList />
+      <Band>
+        <ReviewStats />
       </Band>
 
-      <Band aria-label="Transaction list">
-        {/* The layout responds to this box's width, not the viewport's: beside the
-            rail, a 768px screen leaves the table under 500px. */}
-        <div className="txn-list">
-          <Body result={result} flaggedOnly={flaggedOnly} onShowAll={() => setFilters({ flaggedOnly: false })} />
-        </div>
-      </Band>
     </>
   );
 }
@@ -176,35 +175,36 @@ function Body({ result, flaggedOnly, onShowAll }) {
   }
 
   const loading = result.status === "loading";
-  // Explicit roles: the two-line layout on narrow screens restyles rows as
-  // grids, which makes some browsers drop the implicit table semantics.
+  // Explicit roles keep table semantics in browsers that drop them for styled tables.
   return (
-    <table role="table" className="data-table txn-table" aria-busy={loading || undefined}>
-      <caption className="visually-hidden">Transactions, newest first. Open a row to see its full assessment.</caption>
-      <thead role="rowgroup">
-        <tr role="row">
-          {[
-            ["col-time", "Time"],
-            ["col-customer", "Customer"],
-            ["col-merchant", "Merchant"],
-            ["col-category", "Category"],
-            ["col-location", "Location"],
-            ["col-amount", "Amount"],
-            ["col-score", "Risk score"],
-            ["col-level", "Level"],
-          ].map(([className, label]) => (
-            <th key={className} role="columnheader" scope="col" className={className}>
-              {label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {loading
-          ? Array.from({ length: SKELETON_ROWS }, (_, i) => <SkeletonRow key={i} />)
-          : result.data.map((txn) => <Row key={txn.transaction_id} txn={txn} />)}
-      </tbody>
-    </table>
+    <div className="table-wrap surface" tabIndex={0} role="region" aria-label="Transactions">
+      <table role="table" className="data-table txn-table" aria-busy={loading || undefined}>
+        <caption className="visually-hidden">Transactions, newest first. Open a row to see its full assessment.</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            {[
+              ["col-merchant", "Merchant"],
+              ["col-amount num", "Amount"],
+              ["col-score num", "Risk score"],
+              ["col-level", "Level"],
+              ["col-time", "Time"],
+              ["col-customer", "Customer"],
+              ["col-category", "Category"],
+              ["col-location", "Location"],
+            ].map(([className, label]) => (
+              <th key={className} role="columnheader" scope="col" className={className}>
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {loading
+            ? Array.from({ length: SKELETON_ROWS }, (_, i) => <SkeletonRow key={i} />)
+            : result.data.map((txn) => <Row key={txn.transaction_id} txn={txn} />)}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -215,23 +215,26 @@ function Body({ result, flaggedOnly, onShowAll }) {
  */
 function Row({ txn }) {
   return (
-    <tr role="row" className="txn-row" style={{ "--row-mark": riskMark(txn.risk_level) }}>
-      <td role="cell" className="col-time">
-        <time dateTime={txn.timestamp}>{formatDateTime(txn.timestamp)}</time>
-      </td>
-      <td role="cell" className="col-customer">{customerLabel(txn.user_id)}</td>
+    <tr role="row" className="txn-row">
       <td role="cell" className="col-merchant">
         <Link className="row-link" to={`/txn/${encodeURIComponent(txn.transaction_id)}`}>
           {txn.merchant}
         </Link>
       </td>
+      <td role="cell" className="col-amount num">{formatMoney(txn.amount)}</td>
+      <td role="cell" className="col-score num">{formatPoints(txn.risk_score)}</td>
+      <td role="cell" className="col-level">
+        <span className="level-mark" style={{ background: riskMark(txn.risk_level) }} aria-hidden="true" />
+        {riskLevelLabel(txn.risk_level)}
+      </td>
+      <td role="cell" className="col-time">
+        <time dateTime={txn.timestamp}>{formatDateTime(txn.timestamp)}</time>
+      </td>
+      <td role="cell" className="col-customer">{customerLabel(txn.user_id)}</td>
       <td role="cell" className="col-category">{txn.category}</td>
       <td role="cell" className="col-location">
         {txn.city}, {txn.state}
       </td>
-      <td role="cell" className="col-amount">{formatMoney(txn.amount)}</td>
-      <td role="cell" className="col-score">{formatPoints(txn.risk_score)}</td>
-      <td role="cell" className="col-level">{riskLevelLabel(txn.risk_level)}</td>
     </tr>
   );
 }
@@ -239,14 +242,14 @@ function Row({ txn }) {
 function SkeletonRow() {
   return (
     <tr className="txn-row" aria-hidden="true">
+      <td className="col-merchant"><Skeleton width="7rem" /></td>
+      <td className="col-amount num"><Skeleton width="4rem" /></td>
+      <td className="col-score num"><Skeleton width="2.5rem" /></td>
+      <td className="col-level"><Skeleton width="3.5rem" /></td>
       <td className="col-time"><Skeleton width="8.5rem" /></td>
       <td className="col-customer"><Skeleton width="6rem" /></td>
-      <td className="col-merchant"><Skeleton width="7rem" /></td>
       <td className="col-category"><Skeleton width="5.5rem" /></td>
       <td className="col-location"><Skeleton width="6.5rem" /></td>
-      <td className="col-amount"><Skeleton width="4rem" /></td>
-      <td className="col-score"><Skeleton width="2.5rem" /></td>
-      <td className="col-level"><Skeleton width="3.5rem" /></td>
     </tr>
   );
 }

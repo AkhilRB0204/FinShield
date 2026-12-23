@@ -18,26 +18,28 @@ export default function FollowUpList() {
     return <p className="empty-state">No customer confirmations need follow-up.</p>;
   }
   return (
-    <table className="data-table">
-      <thead>
-        <tr>
-          {["Transaction", "Customer", "Status", "Sent"].map((label) => <th key={label} scope="col">{label}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {result.data.map((c) => (
-          <tr key={c.confirmation_id}>
-            <td>
-              <Link to={`/txn/${encodeURIComponent(c.transaction_id)}`}>
-                Transaction {transactionNumber(c.transaction_id)}
-              </Link>
-            </td>
-            <td>{customerLabel(c.user_id)}</td>
-            <td>{confirmationStatusLabel(c.status)}</td>
-            <td><time dateTime={c.created_at}>{formatUtcDateTime(c.created_at)}</time></td>
+    <div className="table-wrap surface">
+      <table className="data-table">
+        <thead>
+          <tr>
+            {["Transaction", "Customer", "Status", "Sent"].map((label) => <th key={label} scope="col">{label}</th>)}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {result.data.map((c) => (
+            <tr key={c.confirmation_id}>
+              <td>
+                <Link to={`/txn/${encodeURIComponent(c.transaction_id)}`}>
+                  Transaction {transactionNumber(c.transaction_id)}
+                </Link>
+              </td>
+              <td>{customerLabel(c.user_id)}</td>
+              <td>{confirmationStatusLabel(c.status)}</td>
+              <td><time dateTime={c.created_at}>{formatUtcDateTime(c.created_at)}</time></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

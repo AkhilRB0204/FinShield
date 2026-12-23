@@ -45,6 +45,7 @@ export default function ReviewPanel({ transactionId, review: initial = null, hea
   return (
     <section className="review-panel" aria-labelledby={titleId} aria-busy={saving || undefined}>
       <Title id={titleId}>Analyst review</Title>
+      <div className="review-body surface">
       <div aria-live="polite">
         {review ? (
           <dl className="review-current">
@@ -76,7 +77,7 @@ export default function ReviewPanel({ transactionId, review: initial = null, hea
         </label>
         <textarea
           id={noteId}
-          className="control-input review-note"
+          className="control-textarea review-note"
           value={note}
           maxLength={MAX_NOTE}
           rows={3}
@@ -105,6 +106,7 @@ export default function ReviewPanel({ transactionId, review: initial = null, hea
             ? "Choose a decision again to change it or to save an edited note."
             : "Your decision is recorded alongside the score; it does not change the score."}
         </p>
+      </div>
       </div>
       {error && <ErrorNotice error={error} subject="The review" verb="saved" />}
     </section>

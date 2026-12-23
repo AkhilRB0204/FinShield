@@ -1,12 +1,57 @@
-/* The page's one statement. Page-title size, not larger: the score numeral
-   below is the headline figure and the score bar is the only loud element. */
+/* The page's one statement: page-title size, not larger. The score numeral in
+   the demonstration is the headline figure. */
 .home-statement {
-  max-width: 34ch;
-  font-size: var(--text-h1);
-  font-weight: var(--weight-regular);
+  max-width: 28ch;
 }
 
-.home-try {
-  font-size: var(--text-prose);
-  font-family: var(--font-serif);
+/* Three guided paths as rows on one surface, not three identical cards. */
+.start-paths {
+  margin: 0;
+  padding: 0 var(--space-6);
+  list-style: none;
+  counter-reset: path;
+}
+
+.start-path {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: var(--hairline);
+  counter-increment: path;
+}
+
+.start-path:first-child {
+  border-top: 0;
+}
+
+.start-path::before {
+  content: counter(path);
+  grid-row: 1 / span 2;
+  color: var(--graphite);
+  font-weight: var(--weight-semibold);
+  line-height: var(--tap);
+}
+
+.start-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: var(--weight-semibold);
+  font-size: 1.0625rem;
+}
+
+.start-line {
+  max-width: var(--measure);
+  color: var(--graphite);
+}
+
+@media (max-width: 720px) {
+  .start-paths {
+    padding: 0 var(--space-4);
+  }
+
+  .start-path {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+  }
 }

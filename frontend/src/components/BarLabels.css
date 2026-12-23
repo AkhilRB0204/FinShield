@@ -1,29 +1,29 @@
 /* Sits inside the track's hairline, so its pixel offsets line up with the segments'. */
 .bar-labels {
   position: relative;
-  margin: var(--space-2) var(--hairline-width) 0;
-  font-size: var(--text-xs);
+  margin: var(--space-2) 1px 0;
+  font-size: var(--text-small);
 }
 
 .bar-label {
   position: absolute;
   white-space: nowrap;
-  line-height: var(--leading-data);
+  line-height: var(--leading-small);
 }
 
 /* Starts at the bottom of the track and runs down to its label. */
 .bar-leader {
   position: absolute;
   top: calc(-1 * var(--space-2));
-  width: var(--hairline-width);
-  background: var(--slate);
+  width: 1px;
+  background: var(--graphite);
 }
 
 .bar-labels-measure {
   position: absolute;
   visibility: hidden;
   pointer-events: none;
-  font-size: var(--text-xs);
+  font-size: var(--text-small);
 }
 
 .bar-labels-measure .bar-label {

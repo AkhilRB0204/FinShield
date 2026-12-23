@@ -1,0 +1,129 @@
+/*
+ * The score build-up. See "The score build-up" in DESIGN.md. The only element
+ * allowed to be bold, and the only one with more than 120ms of motion.
+ * It always sits on white: medium risk is under 3:1 against fog.
+ */
+
+.build-visual {
+  position: relative;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+/* Holds the threshold label above the track. */
+.build-axis {
+  position: relative;
+  height: calc(var(--text-small) * var(--leading-small));
+  margin-bottom: var(--space-2);
+  color: var(--graphite);
+}
+
+.build-axis-label {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.build-axis-label[data-anchor="start"] {
+  transform: translateX(-6px);
+}
+
+.build-axis-label[data-anchor="end"] {
+  transform: translateX(calc(-100% + 6px));
+}
+
+.build-track {
+  position: relative;
+  height: var(--build-height);
+  background: var(--white);
+  border-radius: var(--radius-mark);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+/* One continuous fill, left to right, to where the drawn segments end. */
+.build-fill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 var(--fill-end, 0%) 0 0);
+  animation: build-fill var(--build-duration) var(--build-easing) both;
+}
+
+@keyframes build-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+.build-row {
+  position: absolute;
+  inset: 0;
+}
+
+.build-row-solid {
+  clip-path: inset(0 var(--cap-clip, 0%) 0 0);
+}
+
+/* What the cap removed: the same color, faint. */
+.build-row-overflow {
+  opacity: var(--build-overflow-opacity);
+}
+
+.build-segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--risk-fill);
+  background-clip: padding-box;
+}
+
+.build-segment:first-child {
+  border-radius: var(--radius-mark) 0 0 var(--radius-mark);
+}
+
+.build-segment + .build-segment {
+  border-left: var(--build-gap) solid transparent;
+}
+
+/* Fixed: the review threshold never moves and never animates. */
+.build-threshold {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  bottom: calc(-1 * var(--space-2));
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--ink);
+}
+
+.build-cap {
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  bottom: calc(-1 * var(--space-1));
+  margin-left: -0.5px;
+  border-left: 1px dashed var(--ink);
+}
+
+.build-note {
+  margin-top: var(--space-3);
+  font-size: var(--text-small);
+  color: var(--graphite);
+}
+
+/* Labels and their leaders appear as the fill passes their segment. */
+.build .bar-labels > span {
+  animation: build-label var(--label-fade) ease-out both;
+  animation-delay: var(--label-delay, 0ms);
+}
+
+@keyframes build-label {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-fill,
+  .build .bar-labels > span {
+    animation: none;
+  }
+}

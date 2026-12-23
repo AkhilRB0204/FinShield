@@ -1,87 +1,112 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import Disclosure from "./Disclosure.jsx";
 import ErrorNotice from "./ErrorNotice.jsx";
+import RankedList from "./RankedList.jsx";
+import ScoreBuildUp from "./ScoreBuildUp.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { explanationSourceNote, formatList, formatPoints, riskFill, riskLevelLabel } from "../format.js";
 import "./Assessment.css";
 
 /**
- * The pieces of an assessment shared by the transaction detail page and the
- * analyze result: the score headline, and the indicator and explanation
- * columns. The score bar itself is `ScoreBar`.
+ * The evidence panel: how a score was built (left), why and what to do
+ * (right), and the triggered indicators ranked by points (below). Shared by
+ * Analyze, Screen, the transaction detail page and the home demonstration.
+ * The only raised surface on any page.
+ *
+ * `assessment` is `{ score, level, flagged, breakdown, notTriggered }` and
+ * `segments` comes from `scoreSegments`. `explanation` is
+ * `{ status, data, error, retry }`.
  */
+export function EvidencePanel({ assessment, segments, explanation, headingLevel = 2 }) {
+  const [highlighted, setHighlighted] = useState(null);
+  const id = useId();
+  const H = `h${headingLevel}`;
+  const { score, level, flagged, breakdown, notTriggered } = assessment;
 
+  return (
+    <div className="evidence">
+      <div className="evidence-top">
+        <section className="evidence-score" aria-labelledby={`${id}-score`}>
+          <H id={`${id}-score`} className="visually-hidden">
+            Risk score
+          </H>
+          <ScoreHeadline score={score} level={level} flagged={flagged} />
+          <ScoreBuildUp
+            segments={segments}
+            breakdown={breakdown}
+            level={level}
+            score={score}
+            onHighlight={setHighlighted}
+          />
+        </section>
+        <section className="evidence-explain" aria-labelledby={`${id}-why`}>
+          <H id={`${id}-why`} className="evidence-heading">
+            Why this score
+          </H>
+          <ExplanationPanel state={explanation} headingLevel={headingLevel} />
+        </section>
+      </div>
+
+      <section className="evidence-indicators" aria-labelledby={`${id}-indicators`}>
+        <H id={`${id}-indicators`} className="evidence-heading">
+          Triggered indicators
+        </H>
+        {segments.length === 0 ? (
+          <p className="quiet">No indicators were triggered.</p>
+        ) : (
+          <RankedList
+            label="Triggered indicators by points"
+            fill={riskFill(level)}
+            valueLabel="points"
+            highlighted={highlighted}
+            items={segments.map((segment) => ({
+              label: segment.label,
+              value: segment.points,
+              display: formatPoints(segment.points),
+              detail: segment.detail,
+              numbered: segment.label !== "Compound bonus",
+            }))}
+          />
+        )}
+        {notTriggered.length > 0 && (
+          <Disclosure className="evidence-not-triggered" summary={`Checked and not triggered (${notTriggered.length})`}>
+            <ul className="not-triggered">
+              {notTriggered.map((label) => (
+                <li key={label}>{label}</li>
+              ))}
+            </ul>
+          </Disclosure>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** The numeral, the level written out beside its swatch, and the review status. */
 export function ScoreHeadline({ score, level, flagged }) {
   return (
-    <div className="txn-score">
-      <p className="txn-score-label">Risk score</p>
-      <div className="txn-score-line">
-        {/* Ink, not the level color: the swatch carries the color. */}
-        <p className="txn-score-value">{formatPoints(score)}</p>
-        <p className="txn-level">
-          {level !== "low" && <span className="txn-level-swatch" style={{ background: riskFill(level) }} />}
-          {riskLevelLabel(level)}
-          <span className="txn-review">{flagged ? "Flagged for review" : "Below the review threshold"}</span>
+    <div className="score-headline">
+      <p className="score-numeral">
+        <span className="visually-hidden">Risk score </span>
+        {formatPoints(score)}
+      </p>
+      <div className="score-meta">
+        <p className="score-level">
+          <span className="score-swatch" style={{ background: riskFill(level) }} aria-hidden="true" />
+          {riskLevelLabel(level)} risk
         </p>
+        <p className="score-review">{flagged ? "Flagged for review" : "Below the review threshold"}</p>
       </div>
     </div>
   );
 }
 
-/**
- * Explanation first in source order, so it comes first when the columns stack;
- * on wide screens it sits on the right. `highlighted` is the index of the
- * segment hovered in the score bar.
- */
-export function AssessmentColumns({ segments, notTriggered, highlighted, explanation, headingLevel = 2 }) {
-  const id = useId();
-  const H = `h${headingLevel}`;
+function ExplanationPanel({ state, headingLevel }) {
   const Sub = `h${headingLevel + 1}`;
-  return (
-    <div className="txn-columns">
-      <section className="txn-explanation" aria-labelledby={`${id}-explanation`}>
-        <H id={`${id}-explanation`}>Explanation</H>
-        <ExplanationPanel state={explanation} />
-      </section>
-
-      <section className="txn-indicators" aria-labelledby={`${id}-indicators`}>
-        <H id={`${id}-indicators`}>Triggered indicators</H>
-        {segments.length === 0 ? (
-          <p className="txn-quiet">No indicators were triggered.</p>
-        ) : (
-          <ol className="indicator-list">
-            {segments.map((segment, i) => (
-              <li key={i} className="indicator-row" data-highlighted={highlighted === i || undefined}>
-                <div className="indicator-head">
-                  <span className="indicator-name">{segment.label}</span>
-                  <span className="indicator-points">{formatPoints(segment.points)}</span>
-                </div>
-                <p className="indicator-detail">{segment.detail}</p>
-              </li>
-            ))}
-          </ol>
-        )}
-
-        <Sub className="quiet-heading">Checked and not triggered</Sub>
-        {notTriggered.length === 0 ? (
-          <p className="txn-quiet">Every indicator was triggered.</p>
-        ) : (
-          <ul className="not-triggered">
-            {notTriggered.map((label) => (
-              <li key={label}>{label}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
-  );
-}
-
-/** `state` is `{ status, data, error, retry }`; `data` carries explanation, action and source. */
-function ExplanationPanel({ state }) {
   if (state.status === "loading") {
     return (
-      <div className="explanation-skeleton" aria-busy="true">
+      <div className="evidence-skeleton" aria-busy="true" aria-label="Writing the explanation">
         <Skeleton height="1.1em" />
         <Skeleton height="1.1em" />
         <Skeleton height="1.1em" width="60%" />
@@ -93,7 +118,7 @@ function ExplanationPanel({ state }) {
     return (
       <>
         <ErrorNotice error={state.error} subject="The explanation" onRetry={state.retry} />
-        <p className="txn-quiet">The score and its indicators are unaffected.</p>
+        <p className="quiet">The score and its indicators are unaffected.</p>
       </>
     );
   }
@@ -121,8 +146,8 @@ function ExplanationPanel({ state }) {
       ) : (
         <p className="explanation-prose">{explanation}</p>
       )}
-      <div className="action-band">
-        <p className="action-label">Recommended action</p>
+      <div className="action">
+        <Sub className="action-label">Recommended action</Sub>
         <p className="action-text">{action}</p>
       </div>
       <p className="explanation-source">{explanationSourceNote(source)}</p>
@@ -130,33 +155,27 @@ function ExplanationPanel({ state }) {
   );
 }
 
-export function ColumnsSkeleton() {
+/** The panel's shape while the score loads. Static: skeletons never shimmer. */
+export function EvidenceSkeleton() {
   return (
-    <div className="txn-columns" aria-hidden="true">
-      <div className="explanation-skeleton txn-explanation">
-        <Skeleton width="9rem" height="var(--text-h2)" />
-        <Skeleton height="1.1em" />
-        <Skeleton height="1.1em" />
-        <Skeleton height="1.1em" width="60%" />
+    <div className="evidence" aria-busy="true" aria-label="Loading the assessment">
+      <div className="evidence-top">
+        <div className="evidence-score evidence-skeleton">
+          <Skeleton width="8rem" height="var(--text-score)" />
+          <Skeleton width="10rem" />
+          <Skeleton height="calc(var(--build-height) + 3.5rem)" />
+        </div>
+        <div className="evidence-explain evidence-skeleton">
+          <Skeleton width="9rem" height="var(--text-heading)" />
+          <Skeleton height="1.1em" />
+          <Skeleton height="1.1em" />
+          <Skeleton height="1.1em" width="60%" />
+        </div>
       </div>
-      <div className="explanation-skeleton txn-indicators">
-        <Skeleton width="12rem" height="var(--text-h2)" />
-        <Skeleton width="70%" />
+      <div className="evidence-indicators evidence-skeleton">
+        <Skeleton width="12rem" height="var(--text-heading)" />
         <Skeleton />
         <Skeleton width="70%" />
-        <Skeleton />
-      </div>
-    </div>
-  );
-}
-
-export function ScoreSkeleton() {
-  return (
-    <div className="txn-score" aria-hidden="true">
-      <Skeleton width="5rem" height="var(--text-sm)" />
-      <div className="txn-score-line">
-        <Skeleton width="10rem" height="var(--text-score)" />
-        <Skeleton width="6rem" />
       </div>
     </div>
   );

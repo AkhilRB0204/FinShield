@@ -9,8 +9,8 @@
 }
 
 .case-facts dt {
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .case-facts dd {
@@ -20,16 +20,16 @@
 /* The summary is language: serif, capped at the prose measure. */
 .case-summary {
   max-width: var(--measure);
-  font-family: var(--font-serif);
-  font-size: var(--text-prose);
+  font-family: var(--font);
+  font-size: var(--text-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .case-note {
   max-width: var(--measure);
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .case-summary-form,
@@ -74,9 +74,51 @@
   margin: 0;
   padding-left: var(--space-4);
   max-width: var(--measure);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
 }
 
 .case-ref {
   font-weight: 600;
+}
+
+/* Surfaces: facts and the cited summary are things to read, so they sit on white. */
+.case-facts,
+.case-summary {
+  padding: var(--space-5) var(--space-6);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+}
+
+.case-summary {
+  max-width: calc(var(--measure) + 2 * var(--space-6));
+}
+
+.case-summary-text {
+  padding: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .case-facts,
+  .case-summary {
+    padding: var(--space-4);
+  }
+
+  .case-actions .button-primary,
+  .case-actions .button-secondary {
+    flex: 1 1 100%;
+  }
+}
+
+/* Prose inside tables wraps: indicator details and confirmation messages. */
+.data-table .case-row-indicators td,
+.data-table .case-confirmation-message {
+  white-space: normal;
+  min-width: 20rem;
+}
+
+/* Nine columns: tighter cells so the timeline fits the page at desktop width. */
+.case-timeline th,
+.case-timeline td {
+  padding-inline: var(--space-3);
 }

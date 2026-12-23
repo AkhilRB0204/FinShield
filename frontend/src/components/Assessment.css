@@ -1,206 +1,187 @@
-/* --- Score headline --------------------------------------------------------- */
+/*
+ * The evidence panel. The only raised surface in the app (--shadow-raised) and
+ * the only --radius-panel. Left: score and build-up. Right: explanation and
+ * action, at most --measure wide. Below: triggered indicators.
+ */
 
-.txn-score > * {
-  margin: 0;
+.evidence {
+  background: var(--white);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-raised);
 }
 
-/* Loading: keep the label placeholder off the numeral placeholder. */
-.txn-score > .skeleton + .txn-score-line {
-  margin-top: var(--space-1);
-}
-
-.txn-score-label {
-  font-size: var(--text-sm);
-  color: var(--slate);
-}
-
-.txn-score-line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-}
-
-.txn-score-line > p {
-  margin: 0;
-}
-
-/* Ink, not the level color: --risk-high and --risk-medium are never text. */
-.txn-score-value {
-  font-family: var(--font-serif);
-  font-size: var(--text-score);
-  font-weight: var(--weight-medium);
-  line-height: 1;
-}
-
-.txn-level {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-  font-weight: var(--weight-semibold);
-}
-
-.txn-level-swatch {
-  width: 0.75rem;
-  height: 0.75rem;
-  align-self: center;
-}
-
-.txn-review {
-  flex-basis: 100%;
-  font-weight: var(--weight-regular);
-  font-size: var(--text-sm);
-}
-
-/* --- Columns ---------------------------------------------------------------- */
-
-.txn-columns {
+.evidence-top {
   display: grid;
-  gap: var(--space-7);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 }
 
-.txn-columns > section > * {
-  margin: 0;
+.evidence-score,
+.evidence-explain,
+.evidence-indicators {
+  padding: var(--space-6);
 }
 
-.txn-columns > section > * + * {
-  margin-top: var(--space-4);
+.evidence-score {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
 }
 
-@media (min-width: 960px) {
-  .txn-columns {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    grid-template-areas: "indicators explanation";
-  }
-
-  .txn-indicators {
-    grid-area: indicators;
-  }
-
-  .txn-explanation {
-    grid-area: explanation;
-  }
+.evidence-explain {
+  border-left: var(--hairline);
 }
 
-.txn-quiet {
-  color: var(--slate);
-}
-
-/* --- Indicators ------------------------------------------------------------- */
-
-.indicator-list {
-  list-style: none;
-  padding: 0;
-}
-
-/* The left edge is reserved so a highlight does not shift the text. */
-.indicator-row {
-  margin-left: calc(-1 * (var(--space-3) + 3px));
-  padding: var(--space-3) 0 var(--space-3) var(--space-3);
-  border-left: 3px solid transparent;
-}
-
-.indicator-row + .indicator-row {
+.evidence-indicators {
   border-top: var(--hairline);
 }
 
-.indicator-row[data-highlighted] {
-  border-left-color: var(--accent);
+.evidence-heading {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-body);
 }
 
-.indicator-head {
+/* --- Score headline ---------------------------------------------------------- */
+
+.score-headline {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-5);
+}
+
+/* The numeral arrives when the build-up reaches it. It never counts up. */
+.score-numeral {
+  font-size: var(--text-score);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  animation: score-arrive var(--label-fade) ease-out both;
+  animation-delay: var(--build-duration);
+}
+
+@keyframes score-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.score-meta {
+  padding-bottom: var(--space-1);
+}
+
+.score-level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: var(--weight-semibold);
 }
 
-.indicator-points {
-  text-align: right;
+.score-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-mark);
+  flex: none;
 }
 
-.indicator-detail {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
-  color: var(--slate);
+.score-review {
+  color: var(--graphite);
+  font-size: var(--text-small);
 }
 
-.quiet-heading {
-  font-size: var(--text-base);
-  color: var(--slate);
-}
-
-.txn-columns > section > .quiet-heading {
-  margin-top: var(--space-6);
-}
-
-.not-triggered {
-  list-style: none;
-  padding: 0;
-  color: var(--slate);
-}
-
-.not-triggered li + li {
-  margin-top: var(--space-1);
-}
-
-/* --- Explanation ------------------------------------------------------------ */
+/* --- Explanation -------------------------------------------------------------- */
 
 .explanation-prose {
   max-width: var(--measure);
-  font-family: var(--font-serif);
-  font-size: var(--text-prose);
-  line-height: var(--leading-prose);
 }
 
-/* Which indicators the explanation covers: data, so sans. */
 .explanation-covers {
+  margin-top: var(--space-3);
   max-width: var(--measure);
-  font-size: var(--text-sm);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
 .explanation-covers-label {
-  color: var(--slate);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
 }
 
-/* Caveats are sentences, so serif, but quieter than the summary. */
 .explanation-caveats {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
   max-width: var(--measure);
-  margin: 0;
+  font-size: var(--text-small);
+  color: var(--graphite);
+}
+
+/* The recommended action: set apart by a ledger rule, not a box. */
+.action {
+  margin-top: var(--space-5);
   padding-left: var(--space-4);
-  font-family: var(--font-serif);
-  color: var(--slate);
-  line-height: var(--leading-prose);
-}
-
-.action-band {
+  border-left: 3px solid var(--ledger);
   max-width: var(--measure);
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--accent);
-}
-
-.action-band > p {
-  margin: 0;
 }
 
 .action-label {
-  font-size: var(--text-sm);
-  color: var(--slate);
-}
-
-.action-text {
-  margin-top: var(--space-1);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-body);
+  margin-bottom: var(--space-1);
 }
 
 .explanation-source {
+  margin-top: var(--space-5);
   max-width: var(--measure);
-  font-size: var(--text-sm);
-  color: var(--slate);
+  font-size: var(--text-small);
+  color: var(--graphite);
 }
 
-.explanation-skeleton {
+/* --- Indicators ---------------------------------------------------------------- */
+
+.evidence-not-triggered {
+  margin-top: var(--space-3);
+}
+
+.not-triggered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding: var(--space-2) 0 var(--space-1);
+  list-style: none;
+  color: var(--graphite);
+  font-size: var(--text-small);
+}
+
+.evidence-skeleton {
   display: grid;
   gap: var(--space-3);
+  align-content: start;
+}
+
+@media (max-width: 860px) {
+  .evidence-top {
+    grid-template-columns: 1fr;
+  }
+
+  .evidence-explain {
+    border-left: 0;
+    border-top: var(--hairline);
+  }
+}
+
+@media (max-width: 720px) {
+  .evidence {
+    border-radius: var(--radius-surface);
+  }
+
+  .evidence-score,
+  .evidence-explain,
+  .evidence-indicators {
+    padding: var(--space-5) var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-numeral {
+    animation: none;
+  }
 }

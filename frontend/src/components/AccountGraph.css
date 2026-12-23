@@ -1,5 +1,5 @@
-/* Accounts around a transaction. Flat token colors, square nodes (radius is for
-   controls only), hairline edges. The accent marks this case's own payments. */
+/* Accounts around a transaction, drawn on a white surface. Flat token colors,
+   hairline edges. Ledger marks this case's own payments; no risk color. */
 
 .graph {
   margin: 0;
@@ -14,16 +14,19 @@
 }
 
 .graph-svg {
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
   width: 100%;
   max-width: 40rem;
   height: auto;
-  font-family: var(--font-sans);
+  font-family: var(--font);
   font-size: 12px;
 }
 
 .graph-node rect {
-  fill: var(--paper);
-  stroke: var(--slate);
+  fill: var(--white);
+  stroke: var(--graphite);
   stroke-width: 1;
 }
 
@@ -32,17 +35,17 @@
 }
 
 .graph-node-focal rect {
-  stroke: var(--accent);
+  stroke: var(--ledger);
   stroke-width: 2;
 }
 
 .graph-edge {
-  stroke: var(--slate);
+  stroke: var(--graphite);
   stroke-width: 1;
 }
 
 .graph-edge-focal {
-  stroke: var(--accent);
+  stroke: var(--ledger);
   stroke-width: 2;
 }
 
@@ -51,6 +54,6 @@
 }
 
 .graph-edge-label {
-  fill: var(--slate);
+  fill: var(--graphite);
   font-size: 11px;
 }

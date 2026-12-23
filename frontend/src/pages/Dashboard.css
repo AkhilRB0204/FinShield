@@ -1,87 +1,83 @@
-/* --- Stat band -------------------------------------------------------------- */
-
-/* Hairlines between figures however they wrap: every figure has a left and top
-   rule, and the band's overflow clips the ones on the outer edges. The band
-   starts one figure-padding to the left, so the figures that begin a row line up
-   with the page's left edge whichever figure that is. */
-.stat-band {
+/* The summary: one surface of labelled figures, read like a ledger line. */
+.facts {
   display: flex;
   flex-wrap: wrap;
-  margin: 0 0 0 calc(-1 * var(--space-5));
-  overflow: hidden;
+  gap: var(--space-4) var(--space-7);
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
 }
 
-.stat {
-  flex: 1 1 10rem;
-  margin: -1px 0 0 -1px;
-  padding: var(--space-3) var(--space-5);
-  border-left: var(--hairline);
-  border-top: var(--hairline);
+.fact {
+  display: grid;
+  gap: var(--space-1);
 }
 
-/* Loading: the label and figure placeholders sit apart, as the real text does. */
-.stat > .skeleton + .skeleton {
-  margin-top: var(--space-1);
+.fact dt {
+  color: var(--graphite);
+  font-size: var(--text-small);
 }
 
-.stat dt {
-  font-size: var(--text-sm);
-  color: var(--slate);
-}
-
-.stat dd {
-  margin: var(--space-1) 0 0;
-  font-family: var(--font-serif);
-  font-size: var(--text-h1);
+.fact dd {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
 }
 
-/* --- Risk distribution ------------------------------------------------------ */
+.distribution {
+  padding: var(--space-5) var(--space-6);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-surface);
+}
 
 .distribution-visual {
   position: relative;
+  font-size: var(--text-small);
 }
 
-/* Segments are flex items: one floored at its min-width pushes the next along
-   instead of being drawn over. */
 .distribution-track {
   display: flex;
-  height: var(--score-bar-height);
-  background: var(--score-bar-track);
-  border: var(--score-bar-track-border);
+  height: var(--build-height);
+  border-radius: var(--radius-mark);
+  overflow: hidden;
 }
 
 .distribution-segment {
-  flex-grow: 0;
-  flex-shrink: 0;
   min-width: 6px;
-  background-clip: padding-box;
+  flex-shrink: 0;
 }
 
 .distribution-segment + .distribution-segment {
-  border-left: var(--score-bar-gap) solid transparent;
+  border-left: var(--build-gap) solid var(--white);
 }
 
 .distribution-note {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-sm);
-  color: var(--slate);
+  margin-top: var(--space-3);
+  color: var(--graphite);
+  font-size: var(--text-small);
 }
 
-/* --- Indicator chart (styles in IndicatorChart.css) ------------------------- */
+.dashboard-ranked,
+.chart-skeleton {
+  padding: var(--space-3) var(--space-6);
+}
 
 .chart-skeleton {
   display: grid;
-  gap: var(--space-2);
-  max-width: 48rem;
+  gap: var(--space-3);
+  padding-block: var(--space-5);
 }
 
-/* --- Spend table ------------------------------------------------------------ */
+@media (max-width: 720px) {
+  .facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: var(--space-4);
+  }
 
-.spend-table {
-  max-width: 36rem;
-}
-
-.txn-quiet {
-  color: var(--slate);
+  .distribution,
+  .dashboard-ranked {
+    padding: var(--space-3) var(--space-4);
+  }
 }
