@@ -151,6 +151,8 @@ Every push and pull request runs `python -m app.evaluate --check-baseline`, whic
 
 An improvement passes but isn't recorded on its own. To record one, or any other deliberate change, run `python -m app.evaluate --update-baseline` and commit the new baseline with the change that caused it.
 
+**Production memory.** A second CI job, `Production memory`, starts the API exactly as `render.yaml` does (its start command and environment, with dummy values for the secrets, on Render's Python 3.12.7). It waits for startup and sends a smoke sequence: `HEAD /`, `GET /health`, transactions, `/analyze`, `/analyze-message` and `/cases`. After each step it prints the process's current and peak resident memory from `/proc/<pid>/status`, and it fails if the peak exceeds `MEMORY_LIMIT_MB`: 300 MB by default, against Render's 512 MB free limit. To change the limit without editing the workflow, set a repository variable with that name. Locally: `cd backend && python loadtest/memory_guard.py`; outside Linux it reports the highest memory it sampled, not the true peak. The smoke run asks for no explanations, so it makes no outbound request; `HEAD /` answers 405 because the API's routes are GET only, which the job notes and accepts.
+
 ---
 
 ## Performance

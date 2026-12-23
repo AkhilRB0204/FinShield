@@ -77,6 +77,37 @@ jobs:
           grep -v '^::' "$RUNNER_TEMP/gate.md" >> "$GITHUB_STEP_SUMMARY" || true
           exit "$status"
 
+  memory:
+    name: Production memory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The most resident memory the API process may reach, in MB. Render's free plan
+      # stops a service at 512 MB; 300 leaves headroom for traffic the smoke run does not
+      # send. To change it without editing this file, set a repository variable named
+      # MEMORY_LIMIT_MB (Settings > Secrets and variables > Actions > Variables).
+      MEMORY_LIMIT_MB: ${{ vars.MEMORY_LIMIT_MB || '300' }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      # The Python render.yaml asks Render for (PYTHON_VERSION), and only requirements.txt,
+      # as Render's buildCommand installs.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12.7"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install requirements
+        run: pip install -r requirements.txt
+      # Starts the API with render.yaml's startCommand and envVars (dummy values for the
+      # secrets), runs a smoke sequence, and prints the process's memory from
+      # /proc/<pid>/status after each step. Fails if the peak (VmHWM) exceeds the limit
+      # or a step fails. No step calls a model, so the job makes no outbound request.
+      - name: Start the API as Render does and check its peak memory
+        run: python loadtest/memory_guard.py
+
   frontend:
     name: Frontend build and tests
     runs-on: ubuntu-latest
