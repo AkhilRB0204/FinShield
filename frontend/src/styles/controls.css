@@ -195,3 +195,12 @@
   font-weight: inherit;
   color: var(--ink);
 }
+
+/* A page title with an action beside it ("Ask about this"); wraps on narrow screens. */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}

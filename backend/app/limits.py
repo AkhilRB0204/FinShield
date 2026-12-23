@@ -99,6 +99,22 @@ CONFIRMATIONS = Budget(
     per_day=_env_int("CONFIRM_PER_DAY", 500),
 )
 
+# The analyst chat (``/ask/chat``). The free Gemini tier allows few requests a
+# day and one answer can take several model calls, so two budgets:
+# - ``ASK_CHAT_ANSWERS``: answers that reach the model, on the demo key. A full
+#   key spends ``QUESTIONS`` instead. Cached answers and deterministic replies
+#   (refusals, templates) spend nothing.
+# - ``ASK_CHAT_MODEL_CALLS``: every model round, any key, as a hard ceiling, so
+#   a run of four-step answers cannot exceed the provider's daily quota.
+ASK_CHAT_ANSWERS = Budget(
+    per_minute=_env_int("ASK_CHAT_PER_MINUTE", 5),
+    per_day=_env_int("ASK_CHAT_ANSWERS_PER_DAY", 15),
+)
+ASK_CHAT_MODEL_CALLS = Budget(
+    per_minute=0,
+    per_day=_env_int("ASK_CHAT_MODEL_CALLS_PER_DAY", 60),
+)
+
 
 def visitor(request: Request) -> str:
     """The client address. Behind Render's proxy the real address is the last

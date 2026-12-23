@@ -51,7 +51,12 @@ export default function CaseDetail({ caseId }) {
     <>
       <Band>
         <Link to="/transactions">Back to transactions</Link>
-        <h1>{caseLabel(caseId)}</h1>
+        <div className="title-row">
+          <h1>{caseLabel(caseId)}</h1>
+          <Link to={`/ask?about=${encodeURIComponent(caseId)}`} className="button-secondary">
+            Ask about this
+          </Link>
+        </div>
         {data ? <CaseFacts data={data} /> : loaded.status === "loading" && <Skeleton width="20rem" />}
       </Band>
       {loaded.status === "error" ? (

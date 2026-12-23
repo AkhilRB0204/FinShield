@@ -20,7 +20,7 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Iterable, Optional, Sequence
+from typing import Callable, Iterable, Optional, Sequence
 
 from . import llm
 from .detection import _money, category_label
@@ -256,20 +256,33 @@ def sentences(text: str, names: Iterable[str] = ()) -> list[str]:
     return [p.strip() for p in pieces if p.strip()]
 
 
-def citation_problem(text: str, allowed: set[str], names: Iterable[str] = ()) -> Optional[str]:
-    """Why ``text`` may not be shown, or ``None``. Every sentence must cite at
-    least one transaction or indicator, every citation must belong to the case,
-    and the words must meet FinShield's writing rules."""
+def citation_problem(
+    text: str,
+    allowed: set[str],
+    names: Iterable[str] = (),
+    *,
+    citation_re: "re.Pattern[str]" = _CITATION_RE,
+    ref_re: "re.Pattern[str]" = _REF_RE,
+    needs_citation: Callable[[str], bool] = lambda sentence: True,
+) -> Optional[str]:
+    """Why ``text`` may not be shown, or ``None``. Every sentence that
+    ``needs_citation`` (by default, every sentence) must cite at least one
+    reference, every citation must be in ``allowed``, and the words must meet
+    FinShield's writing rules.
+
+    The defaults are the case summary's rules: transaction and indicator
+    references, every sentence cited. The analyst chat (``app.agent``) passes its
+    own reference pattern and asks citations only of factual sentences."""
     parts = sentences(text, names)
     if not parts:
         return "empty"
     for sentence in parts:
-        cited = [ref for group in _CITATION_RE.findall(sentence) for ref in _REF_RE.findall(group)]
-        if not cited:
+        cited = [ref for group in citation_re.findall(sentence) for ref in ref_re.findall(group)]
+        if not cited and needs_citation(sentence):
             return "uncited_claim"
         if any(ref not in allowed for ref in cited):
             return "unknown_reference"
-    if writing_violation(_CITATION_RE.sub("", text)) is not None:
+    if writing_violation(citation_re.sub("", text)) is not None:
         return "writing_rule"
     return None
 

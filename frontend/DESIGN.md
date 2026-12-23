@@ -486,6 +486,32 @@ Capped variant of the bar (uncorroborated cap):
 | Zebra-striped tables with heavy headers            | Hairline rows, a graphite header row in `--text-small` at 500, no stripes           |
 | Empty states with an illustration                  | One sentence saying why it is empty and what to do                                   |
 
+## Analyst chat (Ask)
+
+The FinShield analyst explains and investigates; it never decides. The page
+(`pages/AskChat.jsx`) is a thread, not a dashboard.
+
+- **Avatar.** `public/avatar.svg`, inlined by `components/Avatar.jsx` (parsed and imported as
+  a node, never `innerHTML`). Its colors map to tokens through `--fs-ink`, `--fs-ledger` and
+  `--fs-graphite`. `data-state` on the svg root: `idle`, `thinking` (tools running),
+  `answering` (text arriving) and `unavailable` (no key, budget spent, or an error). The visor
+  animation belongs to the SVG and stops under reduced motion. Its `<style>` rules live in
+  `Avatar.css`, because the CSP allows no inline styles. Sizes: 48px in the header (named, with
+  its title), 32px beside each answer (decorative, `aria-hidden`).
+- **Voices.** Questions sit right-aligned on `--ledger-tint`. Answers sit on white surfaces with
+  the avatar beside them. Both are capped at `--measure`.
+- **Answers are segments.** Text, and references that become links: transactions to
+  `/txn/:id`, cases to `/transactions?case=…`. Customers stay text, because they have no page.
+  An id is never shown raw.
+- **Step trail.** A `Disclosure`, collapsed by default: "How I found this (3 steps)". While
+  tools run, one live status line shows the current step ("Checked the history of Customer
+  009…").
+- **Rules-engine answers.** When the model is unavailable, starters are answered from the same
+  tools by templates, under a plain label: "From the rules engine, not the AI". Other questions
+  get only the reason, never a stand-in answer.
+- **Follow-ups.** Two or three `.chip` buttons (secondary, `--radius-control`, 44px), worded
+  by fixed templates, not by the model.
+
 ## Rendering untrusted text
 
 The explanation is model output, and merchant names, cities and indicator details come from
