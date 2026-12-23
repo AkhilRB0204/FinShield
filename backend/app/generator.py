@@ -1,6 +1,7 @@
 """Deterministic synthetic transaction generator.
 
-Every random draw goes through a single ``random.Random(seed)`` instance and
+Every random draw goes through a single ``random.Random(seed)`` instance (the
+opt-in transfers use a second one of their own, see ``_transfers``) and
 iteration order is fixed, so the same arguments always produce the same dataset.
 """
 
@@ -11,7 +12,7 @@ import random
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Callable, Optional
 
-from .models import Category, Transaction, UserProfile
+from .models import Category, Transaction, TransactionKind, UserProfile
 
 # (city, state, latitude, longitude)
 CITIES: list[tuple[str, str, float, float]] = [
@@ -283,6 +284,67 @@ def _fraud_gift_card_run(
     ]
 
 
+# --- Transfers (opt-in) ------------------------------------------------------------
+#
+# Off by default: ``generate_dataset(transfers=False)`` draws exactly what it always
+# has, so the default dataset, every score and the evaluation baseline are unchanged.
+# With ``transfers=True`` a second, separate random stream adds account-to-account
+# transfers (``kind`` transfer, ``counterparty`` the receiving account):
+#
+# - rent once a month, to a landlord account that several customers may share, and
+#   occasional transfers to a few friends: legitimate fan-in and fan-out;
+# - mule episodes: one new account receives a large transfer at night from each of
+#   three customers within 36 hours, labelled fraud. This is a pattern we designed,
+#   so seeing it in the data shows the graph view works, not that detection does.
+
+TRANSFER_MERCHANT = "Bank transfer"
+SHARED_PAYEES = 6
+MULE_EPISODES = 2
+MULE_VICTIMS = 3
+
+
+def account_id(number: int) -> str:
+    return f"acct_{number:04d}"
+
+
+def _transfer(profile: UserProfile, amount: float, payee: str, timestamp: datetime, is_fraud: bool) -> Transaction:
+    txn = _txn(profile, amount, TRANSFER_MERCHANT, Category.CASH_ADVANCE, timestamp, profile.home_city,
+               profile.home_state, profile.home_latitude, profile.home_longitude, is_fraud)
+    return txn.model_copy(update={"kind": TransactionKind.TRANSFER, "counterparty": payee})
+
+
+def _transfers(seed: int, profiles: list[UserProfile], start: datetime, days: int) -> list[Transaction]:
+    trng = random.Random(f"{seed}:transfers")
+    landlords = [account_id(1000 + i) for i in range(SHARED_PAYEES)]
+    out: list[Transaction] = []
+    for index, p in enumerate(profiles):
+        landlord = trng.choice(landlords)
+        rent = round(p.avg_amount * trng.uniform(8.0, 14.0), 2)
+        rent_day = trng.randint(1, 5)
+        friends = [account_id(2000 + 10 * index + k) for k in range(trng.randint(1, 3))]
+        for d in range(days):
+            day = start + timedelta(days=d)
+            at = day.replace(hour=trng.randint(p.active_hour_start, p.active_hour_end), minute=trng.randint(0, 59),
+                             second=trng.randint(0, 59))
+            if day.day == rent_day:
+                out.append(_transfer(p, rent, landlord, at, False))
+            if trng.random() < 0.06:
+                out.append(_transfer(p, p.avg_amount * trng.uniform(0.5, 3.0), trng.choice(friends), at, False))
+    victims = trng.sample(profiles, min(len(profiles), MULE_EPISODES * MULE_VICTIMS))
+    for m in range(MULE_EPISODES):
+        group = victims[m * MULE_VICTIMS:(m + 1) * MULE_VICTIMS]
+        if not group:
+            break
+        mule = account_id(9000 + m)
+        day = start + timedelta(days=trng.randint(days // 2, days - 2))
+        for v in group:
+            at = day + timedelta(hours=trng.randint(0, 36))
+            at = at.replace(hour=trng.randint(1, 4), minute=trng.randint(0, 59), second=trng.randint(0, 59))
+            amount = max(v.avg_amount * trng.uniform(10.0, 20.0), trng.uniform(1200.0, 2500.0))
+            out.append(_transfer(v, amount, mule, at, True))
+    return out
+
+
 FRAUD_PATTERNS: list[FraudPattern] = [
     _fraud_large_purchase,
     _fraud_card_testing,
@@ -298,6 +360,7 @@ def generate_dataset(
     fraud_user_rate: float = 0.30,
     seed: int = 42,
     today: Optional[date] = None,
+    transfers: bool = False,
 ) -> tuple[list[UserProfile], list[Transaction]]:
     """Generate user profiles and a time-ordered transaction stream.
 
@@ -308,6 +371,9 @@ def generate_dataset(
     A ``fraud_user_rate`` share of users each get exactly one injected fraud
     episode. Patterns are assigned round-robin over a seeded shuffle so all four
     appear whenever there are at least four fraud users.
+
+    ``transfers=True`` adds account-to-account transfers and mule episodes from a
+    separate random stream (see ``_transfers``); the default draws are unchanged.
     """
     if n_users < 0 or days < 3 or txns_per_user_per_day < 0 or not 0 <= fraud_user_rate <= 1:
         raise ValueError("invalid generate_dataset arguments")
@@ -328,7 +394,8 @@ def generate_dataset(
         pattern = patterns[i % len(patterns)]
         injected.extend(pattern(rng, profile, day, histories[profile.user_id]))
 
-    all_txns = [t for p in profiles for t in histories[p.user_id]] + injected
+    extra = _transfers(seed, profiles, start, days) if transfers else []
+    all_txns = [t for p in profiles for t in histories[p.user_id]] + injected + extra
     all_txns.sort(key=lambda t: (t.timestamp, t.user_id, t.merchant, t.amount))
     transactions = [t.model_copy(update={"transaction_id": f"txn_{i:06d}"}) for i, t in enumerate(all_txns, 1)]
     return profiles, transactions

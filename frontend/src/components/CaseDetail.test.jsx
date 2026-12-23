@@ -7,6 +7,8 @@ vi.mock("../api.js", async (importOriginal) => ({
   getCase: vi.fn(),
   saveCaseSummary: vi.fn(),
   closeCase: vi.fn(),
+  // The account graph has its own test; here it only needs an answer.
+  getNeighborhood: vi.fn(() => new Promise(() => {})),
 }));
 
 import { closeCase, getCase, saveCaseSummary } from "../api.js";

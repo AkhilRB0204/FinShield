@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 
 import { closeCase, getCase, saveCaseSummary } from "../api.js";
+import AccountGraph from "./AccountGraph.jsx";
 import Band from "./Band.jsx";
 import ErrorNotice from "./ErrorNotice.jsx";
 import Skeleton from "./Skeleton.jsx";
@@ -65,6 +66,9 @@ export default function CaseDetail({ caseId }) {
             </Band>
             <Band aria-label="Timeline">
               <Timeline data={data} />
+            </Band>
+            <Band aria-label="Accounts around a flagged transaction">
+              <AccountGraph timeline={data.timeline} />
             </Band>
             <Band aria-label="Normal profile">
               <Profile profile={data.profile} />

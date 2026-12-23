@@ -291,6 +291,11 @@ export function listCases({ status, signal } = {}) {
 }
 
 /** One case: its timeline, the customer's normal profile, reviews and summary. */
+/** The accounts around a transaction in the 7 days before it (read-only, changes no score). */
+export function getNeighborhood(transactionId, { signal } = {}) {
+  return request(`/transactions/${encodeURIComponent(transactionId)}/neighborhood`, { signal });
+}
+
 export function getCase(caseId, { signal } = {}) {
   return request(`/cases/${encodeURIComponent(caseId)}`, { signal });
 }

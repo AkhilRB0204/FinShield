@@ -331,10 +331,13 @@ def _default_repository() -> TransactionRepository:
     it, and later starts open it as it is, so reviews and the audit trail survive
     a restart and a rule change."""
     storage = os.environ.get("STORAGE", "sqlite").strip().lower()
+    # DEMO_TRANSFERS=1 adds account-to-account transfers and mule episodes to the demo
+    # data (off by default, so the served dataset and its scores are unchanged).
+    generated = {"transfers": os.environ.get("DEMO_TRANSFERS", "").strip().lower() in ("1", "true", "yes")}
     if storage == "memory":
-        return InMemoryRepository.from_generated()
+        return InMemoryRepository.from_generated(**generated)
     if storage == "sqlite":
-        return SqliteRepository.from_generated(path=os.environ.get("SQLITE_PATH", ":memory:"))
+        return SqliteRepository.from_generated(path=os.environ.get("SQLITE_PATH", ":memory:"), **generated)
     raise RuntimeError(f"Unknown STORAGE {storage!r}: use 'sqlite' or 'memory'.")
 
 
@@ -1229,6 +1232,22 @@ def list_transactions(
         views.sort(key=lambda v: (-v.risk_score, v.transaction_id))
         views = views[:limit]
     return views
+
+
+@app.get("/transactions/{transaction_id}/neighborhood")
+def transaction_neighborhood(
+    transaction_id: str = Path(..., max_length=64),
+    repo: TransactionRepository = Depends(get_repository),
+) -> dict:
+    """The accounts around a transaction in the 7 days before it: who else paid the
+    same payee and who else the customer paid. Uses only earlier transactions. Read-only;
+    it changes no score."""
+    from .graph import neighborhood
+
+    result = neighborhood(repo, transaction_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="No such transaction.")
+    return result
 
 
 @app.get("/transactions/{transaction_id}", response_model=TransactionDetail)
