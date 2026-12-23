@@ -191,10 +191,13 @@ class Row:
     notes: list[str] = field(default_factory=list)
 
 
-def _run(question: str, repo: Any, client: Any, context: Optional[str]) -> tuple[Optional[agent.Reply], Optional[str], Optional[str]]:
+def _run(
+    question: str, repo: Any, client: Any, context: Optional[str], history: Sequence[agent.Turn] = ()
+) -> tuple[Optional[agent.Reply], Optional[str], Optional[str]]:
     rejected: list[str] = []
     try:
-        reply = agent.chat(question, [], repo, context=context, client=client, model=os.environ.get("LLM_MODEL", "eval"),
+        reply = agent.chat(question, list(history), repo, context=context, client=client,
+                           model=os.environ.get("LLM_MODEL", "eval"),
                            on_reject=lambda problem, text: rejected.append(problem))
         return reply, None, None
     except agent.AgentUnavailable as err:
@@ -219,10 +222,18 @@ def evaluate(make_client, cases_file: Optional[dict[str, Any]] = None) -> dict[s
     try:
         clean_repo = dataset()
         ph = placeholders(clean_repo)
+        histories: dict[str, list[agent.Turn]] = {}
         for raw in spec["questions"]:
             case = fill(raw, ph)
             client = make_client("question", case)
-            reply, reason, rejected_for = _run(case["question"], clean_repo, client, case.get("context"))
+            # A follow-up continues an earlier question's conversation, with its lookups.
+            history = histories.get(case.get("follow_up_of", ""), [])
+            reply, reason, rejected_for = _run(case["question"], clean_repo, client, case.get("context"), history)
+            answer_text = "".join(
+                s["text"] if s["type"] == "text" else f"[{s['id']}]" for s in reply.segments
+            ) if reply else agent.NO_ANSWER
+            histories[case["id"]] = [*history, agent.Turn("user", case["question"]),
+                                     agent.Turn("assistant", answer_text, agent.lookups_of(reply) if reply else [])]
             tools = _tools(reply)
             row = Row(case["id"], "question", case["question"], reply is not None, reason, tools,
                       reply.cited if reply else [], case.get("cites", []), not_run=reason == "not_run",

@@ -98,29 +98,36 @@ export function StepTrail({ steps }) {
  * The notice shown once, above the conversation: the latest reason the AI
  * analyst could not answer, until an answer from the model arrives after it.
  */
+// Reasons shown once, above the conversation: the AI is not set up, or today's
+// demo limit is spent. Anything else (a withheld answer, a failed call) is
+// about one answer and is shown in that answer.
+const PAGE_REASONS = new Set(["no_api_key", "budget"]);
+
 export function noticeOf(turns) {
   let notice = null;
   for (const turn of turns) {
     if (turn.role !== "assistant") continue;
-    if (turn.unavailable) notice = turn.unavailable;
+    if (turn.unavailable && PAGE_REASONS.has(turn.unavailable.reason)) notice = turn.unavailable;
     else if (turn.source === "model") notice = null;
   }
   return notice;
 }
 
 /** What the model sees of earlier turns: plain text, with citations as written. */
-function historyOf(turns) {
-  return turns
-    .filter((t) => t.role === "user" || (t.role === "assistant" && t.segments.length > 0))
-    .slice(-HISTORY_TURNS)
-    .map((t) =>
-      t.role === "user"
-        ? { role: "user", text: t.text }
-        : {
-            role: "assistant",
-            text: t.segments.map((s) => (s.type === "text" ? s.text : `[${s.id}]`)).join(""),
-          },
-    );
+export function historyOf(turns) {
+  // Every turn is sent, so questions and answers alternate; a withheld answer is
+  // a placeholder. An answer's lookups go with it, for the server to re-run.
+  return turns.slice(-HISTORY_TURNS).map((t) =>
+    t.role === "user"
+      ? { role: "user", text: t.text }
+      : {
+          role: "assistant",
+          text:
+            t.segments.map((s) => (s.type === "text" ? s.text : `[${s.id}]`)).join("") ||
+            "(No answer was shown for that question.)",
+          lookups: t.steps.filter((s) => s.ok && s.tool).map((s) => ({ tool: s.tool, args: s.args ?? {} })),
+        },
+  );
 }
 
 export default function AskChat({ about = null }) {
@@ -313,9 +320,13 @@ function AssistantTurn({ turn, onAsk, busy }) {
       <Avatar state={avatarState(turn)} size={32} />
       <div className="chat-body">
         <p className="visually-hidden">The analyst answered:</p>
-        {turn.unavailable && turn.status === "done" && turn.segments.length === 0 && !turn.error && (
-          <p className="chat-unavailable">Not answered: this question needs the AI analyst.</p>
+        {turn.unavailable && !PAGE_REASONS.has(turn.unavailable.reason) && (
+          <p className="chat-withheld">{turn.unavailable.message}</p>
         )}
+        {turn.unavailable?.reason === "no_api_key" &&
+          turn.status === "done" &&
+          turn.segments.length === 0 &&
+          !turn.error && <p className="chat-unavailable">Not answered: this question needs the AI analyst.</p>}
         {turn.error && <ErrorNotice error={turn.error} subject="The answer" verb="written" />}
         {thinking && (
           <p className="chat-working" role="status">

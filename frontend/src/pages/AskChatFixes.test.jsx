@@ -65,10 +65,11 @@ describe("the setup notice", () => {
   });
 
   it("clears once the model answers again", () => {
-    const unavailable = { role: "assistant", unavailable: { message: SETUP } };
-    expect(noticeOf([unavailable])).toEqual({ message: SETUP });
+    const notice = { reason: "no_api_key", message: SETUP };
+    const unavailable = { role: "assistant", unavailable: notice };
+    expect(noticeOf([unavailable])).toEqual(notice);
     expect(noticeOf([unavailable, { role: "assistant", source: "model" }])).toBeNull();
-    expect(noticeOf([unavailable, { role: "assistant", source: "fixed" }])).toEqual({ message: SETUP });
+    expect(noticeOf([unavailable, { role: "assistant", source: "fixed" }])).toEqual(notice);
   });
 });
 
