@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api.js", () => ({ listTransactions: vi.fn() }));
 
 import { listTransactions } from "../api.js";
-import { ORBIT, activeArc, angleFor, mostUnusual, orbitPoints, radiusFor } from "./orbit.js";
+import { MIN_GAP, ORBIT, activeArc, angleFor, mostUnusual, orbitPoints, radiusFor } from "./orbit.js";
 import OrbitView from "./OrbitView.jsx";
 
 afterEach(cleanup);
@@ -108,5 +108,45 @@ describe("OrbitView", () => {
     const list = document.querySelector(".orbit-ranked ol");
     const rows = within(list).getAllByRole("link").map((a) => a.textContent);
     expect(rows).toEqual(["Transaction 003360", "Transaction 004003", "Transaction 004002"]);
+  });
+});
+
+
+describe("overlapping points", () => {
+  // Two transactions at the same minute with the same score would draw on top of each other.
+  const twin = { ...TXN_003360, transaction_id: "txn_003364" };
+
+  it("spreads them along the circle so both are visible, keeping each score's radius exact", () => {
+    const points = orbitPoints([TXN_003360, twin]);
+    const [a, b] = points;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(MIN_GAP - 1e-9);
+    expect(a.radius).toBe(radiusFor(100));
+    expect(b.radius).toBe(radiusFor(100));
+    // The true time of day is kept for both; only the drawn angle of one moves, slightly.
+    expect(points.every((p) => p.trueAngle === angleFor(TXN_003360.timestamp))).toBe(true);
+    expect(points.filter((p) => p.nudged)).toHaveLength(1);
+    expect(Math.abs(a.angle - b.angle)).toBeLessThan(10);
+  });
+
+  it("is deterministic: the higher-ranked point stays put", () => {
+    const first = orbitPoints([twin, TXN_003360]).find((p) => !p.nudged).id;
+    const again = orbitPoints([TXN_003360, twin]).find((p) => !p.nudged).id;
+    expect(first).toBe("txn_003360");
+    expect(again).toBe("txn_003360");
+  });
+
+  it("leaves points that do not overlap where they are", () => {
+    const apart = { ...twin, timestamp: "2026-11-16T03:00:00" };
+    expect(orbitPoints([TXN_003360, apart]).some((p) => p.nudged)).toBe(false);
+  });
+
+  it("gives both their own focusable, clickable point", async () => {
+    await renderOrbit([TXN_003360, twin]);
+    const stops = screen.getAllByRole("link", { name: /^Transaction 00336[04], \$/ });
+    expect(stops).toHaveLength(2);
+    const transforms = stops.map((g) => g.style.getPropertyValue("--a"));
+    expect(new Set(transforms).size).toBe(2);
+    fireEvent.focus(stops[1]);
+    expect(document.querySelector(".orbit-readout").textContent).toContain("Transaction 00336");
   });
 });

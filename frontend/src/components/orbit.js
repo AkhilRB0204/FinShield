@@ -63,10 +63,42 @@ export function arcPath(from, to, radius) {
   return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${radius} ${radius} 0 ${sweep > 180 ? 1 : 0} 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
 }
 
+// Interactive points closer than this (viewBox units: two hit radii) would hide
+// one another or share a target, so they are pushed apart.
+export const MIN_GAP = 20;
+
+/**
+ * Spread interactive points that would overlap. Each point keeps its radius,
+ * which is its score, exactly; only its angle moves, by the smallest step
+ * that clears every point already placed, alternating sides. Points are placed
+ * most unusual first (ties by id), so the result is deterministic. `angle` is
+ * where the point is drawn; `trueAngle` is its time of day.
+ */
+export function separate(points, minGap = MIN_GAP) {
+  const placed = [];
+  const order = [...points].sort((a, b) => b.txn.risk_score - a.txn.risk_score || a.id.localeCompare(b.id));
+  for (const point of order) {
+    // Degrees whose chord at this radius is exactly one gap (plus a hair, for rounding).
+    const step = 2 * Math.asin(Math.min(1, (minGap + 1e-6) / (2 * point.radius))) * (180 / Math.PI);
+    let angle = point.angle;
+    for (let k = 1; k <= 24 && placed.some((q) => distance(polar(angle, point.radius), q) < minGap); k++) {
+      angle = point.angle + Math.ceil(k / 2) * step * (k % 2 ? 1 : -1);
+    }
+    Object.assign(point, { trueAngle: point.angle, angle, nudged: angle !== point.angle, ...polar(angle, point.radius) });
+    placed.push(point);
+  }
+  return points;
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
 /**
  * One point per transaction. `focal` is a set of ids to outline (the
  * transaction or case being viewed). Points scoring above 0 come last, so
- * they draw over the ring, and the focal ones last of all.
+ * they draw over the ring, and the focal ones last of all. Interactive points
+ * that would overlap are spread apart (`separate`).
  */
 export function orbitPoints(transactions, focal = new Set()) {
   const points = transactions.map((txn) => {
@@ -76,12 +108,15 @@ export function orbitPoints(transactions, focal = new Set()) {
       id: txn.transaction_id,
       txn,
       angle,
+      trueAngle: angle,
       radius,
       ...polar(angle, radius),
       unusual: txn.risk_score > 0,
       focal: focal.has(txn.transaction_id),
+      nudged: false,
     };
   });
+  separate(points.filter((p) => p.unusual || p.focal));
   const rank = (p) => (p.focal ? 2 : p.unusual ? 1 : 0);
   return points.sort((a, b) => rank(a) - rank(b) || a.txn.risk_score - b.txn.risk_score);
 }

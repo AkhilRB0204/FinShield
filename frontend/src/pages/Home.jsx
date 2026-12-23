@@ -7,7 +7,9 @@ import OrbitView from "../components/OrbitView.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import EvaluationSummary from "../components/EvaluationSummary.jsx";
 import Skeleton from "../components/Skeleton.jsx";
+import { customerLabel } from "../format.js";
 import { useApi } from "../useApi.js";
+import { useOptionalUser } from "../UserContext.jsx";
 import { DetailSkeleton, TransactionAssessment } from "./TransactionDetail.jsx";
 import "./Home.css";
 
@@ -122,13 +124,28 @@ function Demonstration({ flagged }) {
       <TransactionAssessment
         id={hero.transaction_id}
         headingLevel={2}
-        caption="The highest risk score in the demo dataset."
+        caption={<HeroOwner userId={hero.user_id} />}
       />
       <Band aria-label="Customer orbit">
         <OrbitView userId={hero.user_id} focal={[hero.transaction_id]} />
       </Band>
       <TryBand />
       {others.length > 0 && <Cases cases={others} />}
+    </>
+  );
+}
+
+/**
+ * Whose data the featured section shows. It is always the dataset's top
+ * transaction, whichever demo customer is chosen in the header, so it says so.
+ */
+function HeroOwner({ userId }) {
+  const profile = useOptionalUser()?.users.find((u) => u.user_id === userId);
+  const owner = profile ? `${customerLabel(userId)}, ${profile.home_city}, ${profile.home_state}` : customerLabel(userId);
+  return (
+    <>
+      <strong className="hero-owner">{owner}</strong>. The highest risk score in the demo dataset; this section
+      does not change with the demo customer chosen above.
     </>
   );
 }

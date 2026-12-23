@@ -62,9 +62,10 @@ export default function AppShell() {
       type="button"
       className="topbar-theme"
       aria-pressed={theme === "night"}
+      aria-label="Night watch"
       onClick={() => setTheme(theme === "night" ? "light" : "night")}
     >
-      Night watch
+      Night watch: {theme === "night" ? "on" : "off"}
     </button>
   );
   const [menuOpen, setMenuOpen] = useState(false);
