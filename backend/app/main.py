@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import logging
 import os
+import platform
+import sqlite3
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -37,7 +39,7 @@ from .generator import CITIES, haversine_miles
 from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
-from . import monitoring
+from . import memdebug, monitoring
 from .audit import record_explanation
 from .models import (
     Case,
@@ -102,6 +104,13 @@ async def lifespan(_: FastAPI):
         monitoring.configure_logging()
     if monitoring.init_sentry():
         logger.info("Error tracking is on: errors are reported with their type, endpoint and request id only.")
+    # The SQLite library the sqlite3 module was built against: Render's Python ships its own.
+    logger.info(
+        "SQLite %s (sqlite3 module from %s), storage %s, Python %s",
+        sqlite3.sqlite_version, os.path.dirname(getattr(sqlite3, "__file__", "") or "") or "built in",
+        os.environ.get("STORAGE", "sqlite"), platform.python_version(),
+    )
+    memdebug.log_memory("startup, before the store is built")
     # Logged at startup so a CORS failure can be checked against what the server
     # actually parsed, not what the dashboard was believed to say.
     logger.info("CORS allowed origins: %s", _origins)
@@ -1108,6 +1117,7 @@ def health(request: Request) -> JSONResponse:
             "transaction_rules_label": live.label,
             "store_decisions_made_with": decisions_made_with,
             "message_rules": registry_hash(MESSAGE_RULES),
+            "sqlite": sqlite3.sqlite_version,
         },
         "error_tracking": "on" if monitoring.error_tracking_active() else "off",
     }

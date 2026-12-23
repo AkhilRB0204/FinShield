@@ -108,6 +108,42 @@ jobs:
       - name: Start the API as Render does and check its peak memory
         run: python loadtest/memory_guard.py
 
+  memory-older-sqlite:
+    # The same memory guard on Python 3.12.7 built against older SQLite libraries, to
+    # reproduce Render-only memory problems off Render. The official python images build
+    # Python against Debian's own libsqlite3, so the image's Debian release fixes the
+    # SQLite version: bullseye 3.34.1, bookworm 3.40.1 (Ubuntu 22.04, a common host base,
+    # ships 3.37.2, between the two). pysqlite3-binary would not help: it bundles a newer
+    # SQLite, not an older one. MEM_DEBUG=1 prints memory before and after each step of
+    # the SQLite store's startup, and the log names the SQLite version actually loaded.
+    name: Production memory (SQLite ${{ matrix.sqlite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: python:3.12.7-slim-bullseye
+            sqlite: "3.34.1"
+          - image: python:3.12.7-slim-bookworm
+            sqlite: "3.40.1"
+    container:
+      image: ${{ matrix.image }}
+    env:
+      MEMORY_LIMIT_MB: ${{ vars.MEMORY_LIMIT_MB || '300' }}
+      MEM_DEBUG: "1"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - name: SQLite and Python in this image
+        run: python -c "import sqlite3, platform; print('SQLite', sqlite3.sqlite_version, '| Python', platform.python_version())"
+      - name: Install requirements
+        run: pip install --no-cache-dir -r requirements.txt
+      - name: Start the API as Render does and check its peak memory
+        run: python loadtest/memory_guard.py
+
   frontend:
     name: Frontend build and tests
     runs-on: ubuntu-latest

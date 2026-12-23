@@ -33,6 +33,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional
 
 from .audit import audit_record, utc_now
 from .enrichment import enrich_destinations
+from .memdebug import mem_step
 from .detection import assess_all
 from .generator import generate_dataset
 from .registry_version import UNRELEASED, RegistryVersion, current_version, label_for
@@ -275,8 +276,10 @@ class SqliteRepository:
 
         profiles = list(profiles)
         # Enrichment runs before scoring: bank-wide facts become fields on each transaction.
-        chronological = enrich_destinations(transactions)
-        assessments = assess_all(chronological, profiles, rules)
+        with mem_step("sqlite: enrichment"):
+            chronological = enrich_destinations(transactions)
+        with mem_step("sqlite: scoring"):
+            assessments = assess_all(chronological, profiles, rules)
         scored_at = self.now()
         try:
             self._build(profiles, chronological, assessments, scored_at)
@@ -306,58 +309,65 @@ class SqliteRepository:
 
     def _build(self, profiles: list[UserProfile], chronological: list[Transaction], assessments, scored_at: datetime) -> None:
         """Schema and data in a single transaction: SQLite's DDL is transactional,
-        so a failure anywhere leaves the file as it was."""
+        so a failure anywhere leaves the file as it was. Each step is measured
+        when MEM_DEBUG is set (``app.memdebug``)."""
         with self._lock:
             # executescript commits anything pending, then runs the script; the
             # BEGIN keeps its transaction open for the inserts below.
-            self._db.executescript("BEGIN;\n" + _SCHEMA)
-            self._db.executemany(
-                "INSERT INTO customers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        p.user_id, p.home_city, p.home_state, p.home_latitude, p.home_longitude,
-                        p.avg_amount, p.std_amount, json.dumps([c.value for c in p.typical_categories]),
-                        p.active_hour_start, p.active_hour_end, i,
-                    )
-                    for i, p in enumerate(profiles)
-                ],
-            )
-            self._db.executemany(
-                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        t.transaction_id, t.user_id, t.amount, t.merchant, t.category.value,
-                        t.timestamp.isoformat(timespec="microseconds"), t.city, t.state, t.latitude, t.longitude, int(t.is_fraud),
-                        t.kind.value, t.counterparty, _bool_or_none(t.destination_first_seen),
-                    )
-                    for t in chronological
-                ],
-            )
-            self._db.executemany(
-                "INSERT INTO assessments VALUES (?, ?, ?)",
-                [(a.transaction_id, a.risk_score, a.risk_level.value) for a in assessments],
-            )
-            self._db.executemany(
-                "INSERT INTO flags VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    (a.transaction_id, i, f.rule, f.severity, f.weight, f.detail)
-                    for a in assessments
-                    for i, f in enumerate(a.flags)
-                ],
-            )
+            with mem_step("sqlite: schema"):
+                self._db.executescript("BEGIN;\n" + _SCHEMA)
+            with mem_step("sqlite: bulk insert customers"):
+                self._db.executemany(
+                    "INSERT INTO customers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [
+                        (
+                            p.user_id, p.home_city, p.home_state, p.home_latitude, p.home_longitude,
+                            p.avg_amount, p.std_amount, json.dumps([c.value for c in p.typical_categories]),
+                            p.active_hour_start, p.active_hour_end, i,
+                        )
+                        for i, p in enumerate(profiles)
+                    ],
+                )
+            with mem_step("sqlite: bulk insert transactions"):
+                self._db.executemany(
+                    "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [
+                        (
+                            t.transaction_id, t.user_id, t.amount, t.merchant, t.category.value,
+                            t.timestamp.isoformat(timespec="microseconds"), t.city, t.state, t.latitude, t.longitude,
+                            int(t.is_fraud), t.kind.value, t.counterparty, _bool_or_none(t.destination_first_seen),
+                        )
+                        for t in chronological
+                    ],
+                )
+            with mem_step("sqlite: bulk insert assessments and flags"):
+                self._db.executemany(
+                    "INSERT INTO assessments VALUES (?, ?, ?)",
+                    [(a.transaction_id, a.risk_score, a.risk_level.value) for a in assessments],
+                )
+                self._db.executemany(
+                    "INSERT INTO flags VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                        (a.transaction_id, i, f.rule, f.severity, f.weight, f.detail)
+                        for a in assessments
+                        for i, f in enumerate(a.flags)
+                    ],
+                )
             self._db.execute(
                 "INSERT INTO registry_versions (version_id, snapshot) VALUES (?, ?)",
                 (self.registry_version.version_id, json.dumps(self.registry_version.snapshot, sort_keys=True)),
             )
-            self._db.executemany(
-                f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    _audit_row(audit_record(a, self.registry_version, self.review_threshold, scored_at,
-                                            destination_first_seen=t.destination_first_seen))
-                    for a, t in zip(assessments, chronological)
-                ],
-            )
-            self._db.commit()
+            with mem_step("sqlite: audit writes"):
+                self._db.executemany(
+                    f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [
+                        _audit_row(audit_record(a, self.registry_version, self.review_threshold, scored_at,
+                                                destination_first_seen=t.destination_first_seen))
+                        for a, t in zip(assessments, chronological)
+                    ],
+                )
+            with mem_step("sqlite: commit"):
+                self._db.commit()
 
     @classmethod
     def open(
@@ -390,7 +400,7 @@ class SqliteRepository:
             )
             if not first:
                 raise StoreError(f"{path} holds no recorded decisions. Move the file aside to build a new store.")
-            with self._lock:
+            with self._lock, mem_step("sqlite: migration"):
                 _migrate(self._db)
         except BaseException:
             self._db.close()
@@ -428,7 +438,8 @@ class SqliteRepository:
         ``generate_dataset``)."""
         if cls.holds_store(path):
             return cls.open(path)
-        profiles, transactions = generate_dataset(**kwargs)
+        with mem_step("sqlite: generate dataset"):
+            profiles, transactions = generate_dataset(**kwargs)
         return cls(profiles, transactions, path=path)
 
     # --- Reads ---------------------------------------------------------------
