@@ -109,10 +109,90 @@
   color: var(--graphite);
 }
 
-/* Labels and their leaders appear as the fill passes their segment. */
-.build .bar-labels > span {
+/* --- Segment targets: one focusable button per segment, over the track. --- */
+
+.build-targets {
+  position: absolute;
+  inset: 0;
+}
+
+.build-target {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-mark);
+  cursor: default;
+}
+
+.build-target:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.build-segment[data-active] {
+  filter: brightness(0.85);
+}
+
+/* --- Labels: one baseline. Points sit centred under their own segment when
+   they fit inside it; otherwise they appear only on hover or focus. --- */
+
+.build-labels {
+  position: relative;
+  height: calc(var(--text-small) * var(--leading-small));
+  margin-top: var(--space-2);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.build-label {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  font-weight: var(--weight-semibold);
+  transform: translateX(-50%);
   animation: build-label var(--label-fade) ease-out both;
   animation-delay: var(--label-delay, 0ms);
+}
+
+.build-label[data-active] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* A narrow segment's label on hover or focus, above its neighbours. */
+.build-label-pop {
+  z-index: 1;
+  padding: 0 var(--space-2);
+  background: var(--white);
+  border: var(--hairline);
+  border-radius: var(--radius-mark);
+  font-weight: var(--weight-medium);
+  animation: none;
+}
+
+.build-label-pop[data-anchor="start"] {
+  transform: translateX(-12px);
+}
+
+.build-label-pop[data-anchor="end"] {
+  transform: translateX(calc(-100% + 12px));
+}
+
+.build-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  font-size: var(--text-small);
+}
+
+.build-measure .build-label {
+  position: static;
+  display: inline-block;
+  transform: none;
+  animation: none;
 }
 
 @keyframes build-label {
@@ -123,7 +203,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .build-fill,
-  .build .bar-labels > span {
+  .build-label {
     animation: none;
   }
 }
