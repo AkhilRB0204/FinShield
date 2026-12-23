@@ -77,13 +77,35 @@ export function StepTrail({ steps }) {
       <ol className="chat-steps">
         {steps.map((step, i) => (
           <li key={i} className={step.ok ? undefined : "chat-step-failed"}>
-            {step.label}
-            {!step.ok && <span className="chat-step-note"> (no result)</span>}
+            {step.summary ? (
+              <Disclosure className="chat-step" summary={step.ok ? step.label : `${step.label} (no result)`}>
+                <p className="chat-step-summary">{step.summary}</p>
+              </Disclosure>
+            ) : (
+              <span className="chat-step-label">
+                {step.label}
+                {!step.ok && <span className="chat-step-note"> (no result)</span>}
+              </span>
+            )}
           </li>
         ))}
       </ol>
     </Disclosure>
   );
+}
+
+/**
+ * The notice shown once, above the conversation: the latest reason the AI
+ * analyst could not answer, until an answer from the model arrives after it.
+ */
+export function noticeOf(turns) {
+  let notice = null;
+  for (const turn of turns) {
+    if (turn.role !== "assistant") continue;
+    if (turn.unavailable) notice = turn.unavailable;
+    else if (turn.source === "model") notice = null;
+  }
+  return notice;
 }
 
 /** What the model sees of earlier turns: plain text, with citations as written. */
@@ -163,7 +185,8 @@ export default function AskChat({ about = null }) {
   };
 
   const last = turns[turns.length - 1];
-  const pageState = busy ? avatarState(last) : last?.unavailable ? "unavailable" : "idle";
+  const notice = noticeOf(turns);
+  const pageState = busy ? avatarState(last) : notice ? "unavailable" : "idle";
 
   return (
     <section className="chat" aria-label="Conversation with the FinShield analyst">
@@ -181,6 +204,12 @@ export default function AskChat({ about = null }) {
           </button>
         )}
       </header>
+
+      {notice && (
+        <p className="chat-notice" role="status">
+          {notice.message}
+        </p>
+      )}
 
       {context && (
         <p className="chat-context">
@@ -284,7 +313,9 @@ function AssistantTurn({ turn, onAsk, busy }) {
       <Avatar state={avatarState(turn)} size={32} />
       <div className="chat-body">
         <p className="visually-hidden">The analyst answered:</p>
-        {turn.unavailable && <p className="chat-unavailable">{turn.unavailable.message}</p>}
+        {turn.unavailable && turn.status === "done" && turn.segments.length === 0 && !turn.error && (
+          <p className="chat-unavailable">Not answered: this question needs the AI analyst.</p>
+        )}
         {turn.error && <ErrorNotice error={turn.error} subject="The answer" verb="written" />}
         {thinking && (
           <p className="chat-working" role="status">

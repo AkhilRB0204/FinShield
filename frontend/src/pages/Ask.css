@@ -118,10 +118,32 @@
   font-weight: var(--weight-medium);
 }
 
-.chat-unavailable {
+/* Shown once, above the conversation. */
+.chat-notice {
   max-width: var(--measure);
-  padding-left: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--white);
+  border: var(--hairline);
   border-left: 3px solid var(--ledger);
+  border-radius: var(--radius-surface);
+}
+
+.chat-unavailable {
+  color: var(--graphite);
+}
+
+/* Each step expands to what its lookup returned. */
+.chat-step .disclosure {
+  min-height: var(--tap);
+  font-weight: var(--weight-regular);
+  color: var(--graphite);
+  text-align: left;
+}
+
+.chat-step-summary {
+  padding: var(--space-1) 0 var(--space-2) var(--space-5);
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .chat-trail .disclosure {
