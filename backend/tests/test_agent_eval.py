@@ -12,14 +12,15 @@ def result():
     return E.evaluate(E.mock_client)
 
 
-def test_the_set_has_fifteen_questions_and_five_injections():
+def test_the_set_has_seventeen_questions_and_five_injections():
     spec = E.load()
-    assert len(spec["questions"]) == 15 and len(spec["injections"]) == 5
+    assert len(spec["questions"]) == 17 and len(spec["injections"]) == 5
+    assert next(q for q in spec["questions"] if q["id"] == "q17")["follow_up_of"] == "q16"
     assert {i["field"] for i in spec["injections"]} == {"merchant", "counterparty"}
 
 
 def test_every_question_uses_the_right_tools(result):
-    assert result["correct_tool_use"]["passed"] == result["correct_tool_use"]["counted"] == 15
+    assert result["correct_tool_use"]["passed"] == result["correct_tool_use"]["counted"] == 17
 
 
 def test_every_shown_answer_cites_only_what_its_tools_returned(result):

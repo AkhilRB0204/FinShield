@@ -71,20 +71,33 @@ def test_answer_cites_what_a_tool_returned_and_becomes_segments(repo, tid):
     assert reply.suggestions and len(reply.suggestions) <= 3
 
 
-def test_at_most_four_tool_calls_then_it_says_what_it_found(repo, tid):
+def test_at_most_four_new_lookups_then_it_answers_from_what_it_found(repo, tid):
+    """A fifth lookup is not run; one last call, with no tools, writes the answer,
+    and the reply says it stopped early."""
     one = [("get_stats", {})]
-    model = Scripted(one, one, one, one, one, "never reached")
+    model = Scripted(one, one, one, one, one, "The dashboard totals were looked up four times.")
     reply = ask(repo, "Tell me everything", model)
     assert reply.incomplete and len(reply.steps) == 4
-    assert "Should I continue?" in reply.text
-    assert len(model.requests) == 5 and model.turns == ["never reached"]
+    assert reply.text.startswith(agent.STOPPED_EARLY)
+    assert "dashboard totals" in reply.text
+    assert len(model.requests) == 6 and model.requests[-1]["tool_choice"] == "none"
     assert reply.suggestions[0] == "Continue the investigation"
 
 
-def test_five_calls_in_one_round_are_not_run(repo):
-    model = Scripted([("get_stats", {})] * 5)
+def test_five_calls_in_one_round_run_four(repo):
+    model = Scripted([("get_stats", {})] * 5, "Totals checked.")
     reply = ask(repo, "Everything at once", model)
-    assert reply.incomplete and reply.steps == []
+    assert reply.incomplete and len(reply.steps) == 4
+    refused = [m for m in model.requests[-1]["messages"] if m.get("role") == "tool" and m["content"].startswith("Not run")]
+    assert len(refused) == 1
+
+
+def test_when_the_last_answer_fails_its_checks_the_lookups_are_summarised(repo):
+    one = [("get_stats", {})]
+    model = Scripted(one, one, one, one, one, "Exactly $987,654.32 was spent.")
+    reply = ask(repo, "Tell me everything", model)
+    assert reply.incomplete and "Should I continue?" in reply.text
+    assert "flagged for review" in reply.text  # get_stats's own summary
 
 
 def test_an_id_no_tool_returned_withholds_the_answer(repo, tid):
@@ -99,11 +112,17 @@ def test_an_uncited_amount_withholds_the_answer(repo):
         ask(repo, "Anything odd?", model)
 
 
-def test_a_bare_identifier_or_a_verdict_withholds_the_answer(repo, tid):
-    for text in (f"Look at {tid} closely.", f"This transaction is fraud [{tid}]."):
+def test_an_unknown_bare_identifier_or_a_verdict_withholds_the_answer(repo, tid):
+    for text in ("Look at txn_000001 closely.", f"This transaction is fraud [{tid}]."):
         model = Scripted([("get_transaction", {"transaction_id": tid})], text)
         with pytest.raises(agent.AgentUnavailable, match="model_rejected"):
             ask(repo, "What about it?", model)
+
+
+def test_a_bare_identifier_a_tool_returned_becomes_a_link(repo, tid):
+    model = Scripted([("get_transaction", {"transaction_id": tid})], f"Look at {tid} closely.")
+    reply = ask(repo, "What about it?", model)
+    assert reply.cited == [tid] and any(s["type"] == "ref" for s in reply.segments)
 
 
 def test_history_is_context_not_evidence(repo, tid):

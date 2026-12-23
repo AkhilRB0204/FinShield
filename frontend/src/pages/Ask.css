@@ -132,6 +132,13 @@
   color: var(--graphite);
 }
 
+/* One plain reason when an answer was withheld or could not be written. */
+.chat-withheld {
+  max-width: var(--measure);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--graphite);
+}
+
 /* Each step expands to what its lookup returned. */
 .chat-step .disclosure {
   min-height: var(--tap);

@@ -1833,10 +1833,23 @@ def ask(
 # --- The analyst chat -----------------------------------------------------------------
 
 
+class ChatLookup(BaseModel):
+    """A lookup an earlier answer made. The server re-runs it; the client never
+    supplies a result."""
+
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal[
+        "get_transaction", "search_transactions", "explain_score", "get_account_history",
+        "get_case", "list_cases", "get_stats", "what_if",
+    ]
+    args: dict[str, Any] = Field(default_factory=dict, max_length=10)
+
+
 class ChatTurn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["user", "assistant"]
     text: Text = Field(max_length=agent.MAX_TURN_CHARS)
+    lookups: list[ChatLookup] = Field(default_factory=list, max_length=agent.MAX_STEPS * 2)
 
 
 class ChatRequest(BaseModel):
@@ -1901,14 +1914,19 @@ def _answer_events(reply: "agent.Reply", cached: bool = False):
     })
 
 
-def _template_events(question: str, starter: Optional[str], repo: TransactionRepository, reason: str):
-    yield _sse("unavailable", {"reason": reason, "message": _CHAT_UNAVAILABLE[reason]})
+def _template_events(
+    question: str, starter: Optional[str], repo: TransactionRepository, reason: str, problem: Any = None
+):
+    message = _CHAT_UNAVAILABLE[reason]
+    if reason == "model_rejected" and problem is not None:
+        message = f"The answer was withheld. {problem.reason()}"
+    yield _sse("unavailable", {"reason": reason, "message": message})
     if reason in _CHAT_FALLBACK_REASONS:
         # A starter, or a simple pattern ("why was 003360 flagged", "show open cases").
         reply = agent.fallback_answer(question, starter, repo)
         if reply is not None:
             for step in reply.steps:
-                yield _sse("step", {"label": step.label, "ok": step.ok, "summary": step.summary})
+                yield _sse("step", {"label": step.label, "ok": step.ok, "summary": step.summary, "tool": step.tool, "args": step.args})
             yield from _answer_events(reply)
             return
     yield _sse("done", {"source": None, "incomplete": False, "review_link": None, "cited": [], "cached": False})
@@ -1928,7 +1946,9 @@ def ask_chat(
     The model reads through read-only tools and never decides anything.
     """
     cases.ensure_cases(repo)  # Cases are built here, never by a tool.
-    history = [agent.Turn(t.role, t.text) for t in request.history]
+    history = [
+        agent.Turn(t.role, t.text, [lookup.model_dump() for lookup in t.lookups]) for t in request.history
+    ]
 
     def events():
         # With or without the model: requests to act always get the same fixed reply.
@@ -1942,7 +1962,7 @@ def ask_chat(
         cached = agent.CACHE.get(key)
         if cached is not None:
             for step in cached.steps:
-                yield _sse("step", {"label": step.label, "ok": step.ok, "summary": step.summary})
+                yield _sse("step", {"label": step.label, "ok": step.ok, "summary": step.summary, "tool": step.tool, "args": step.args})
             yield from _answer_events(cached, cached=True)
             return
         budget = limits.ASK_CHAT_ANSWERS if getattr(http_request.state, "api_key_tier", None) == "demo" else limits.QUESTIONS
@@ -1963,7 +1983,7 @@ def ask_chat(
                 )
                 updates.put(("reply", reply))
             except agent.AgentUnavailable as err:
-                updates.put(("unavailable", str(err)))
+                updates.put(("unavailable", (str(err), err.problem)))
             except Exception:  # Never a 500 mid-stream: the client gets a plain reason.
                 logger.warning("Analyst chat failed", exc_info=True)
                 updates.put(("unavailable", "model_unavailable"))
@@ -1972,16 +1992,17 @@ def ask_chat(
         while True:
             kind, value = updates.get()
             if kind == "step":
-                yield _sse("step", {"label": value.label, "ok": value.ok, "summary": value.summary})
+                yield _sse("step", {"label": value.label, "ok": value.ok, "summary": value.summary, "tool": value.tool, "args": value.args})
             elif kind == "reply":
                 if value.source == "model" and not value.incomplete:
                     agent.CACHE.put(key, value)
                 yield from _answer_events(value)
                 return
             else:
-                if value == "no_api_key":
+                reason, problem = value if isinstance(value, tuple) else (value, None)
+                if reason == "no_api_key":
                     logger.warning("Analyst chat refused: no language model is configured. Set GEMINI_API_KEY.")
-                yield from _template_events(request.question, request.starter, repo, value)
+                yield from _template_events(request.question, request.starter, repo, reason, problem)
                 return
 
     return StreamingResponse(

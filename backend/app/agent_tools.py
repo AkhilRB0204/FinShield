@@ -112,6 +112,9 @@ class _ListCasesInput(BaseModel):
 
 class _StatsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # Only transactions flagged for review: "which indicators fire most often
+    # across flagged transactions".
+    flagged_only: bool = False
 
 
 class _WhatIfInput(BaseModel):
@@ -302,8 +305,14 @@ def explain_score(repo: ReadOnlyView, args: _TransactionInput) -> dict[str, Any]
 
 
 def get_account_history(repo: ReadOnlyView, args: _AccountInput) -> dict[str, Any]:
-    baseline = ask.get_baseline(repo, ask._BaselineInput(customer=args.account_id))
-    user_id = ask._resolve_customer(repo, args.account_id)
+    try:
+        user_id = ask._resolve_customer(repo, args.account_id)
+    except ToolError:
+        raise ToolError(
+            f'There is no customer "{args.account_id}". Use the account_id that get_transaction or '
+            'search_transactions returned, such as "user_017"; never construct one.'
+        ) from None
+    baseline = ask.get_baseline(repo, ask._BaselineInput(customer=user_id))
     recent = sorted(ask._scored(repo, user_id), key=lambda p: (p[0].timestamp, p[0].transaction_id), reverse=True)
     return {
         "account_id": user_id,
@@ -340,7 +349,27 @@ def list_cases(repo: ReadOnlyView, args: _ListCasesInput) -> dict[str, Any]:
 
 
 def get_stats(repo: ReadOnlyView, args: _StatsInput) -> dict[str, Any]:
-    return ask.get_stats(repo, ask._StatsInput())
+    if not args.flagged_only:
+        return ask.get_stats(repo, ask._StatsInput())
+    flagged = [(t, a) for t, a in ask._scored(repo) if a.risk_score >= repo.review_threshold]
+    levels: dict[str, int] = {}
+    indicators: dict[str, int] = {}
+    for _, a in flagged:
+        level = ask._LEVEL_LABELS[a.risk_level]
+        levels[level] = levels.get(level, 0) + 1
+        for f in a.flags:
+            label = indicator_label(f.rule, repo.rules)
+            indicators[label] = indicators.get(label, 0) + 1
+    return {
+        "scope": "Transactions flagged for review",
+        "flagged_for_review": len(flagged),
+        "review_threshold": repo.review_threshold,
+        "by_risk_level": levels,
+        "indicators_fired": [
+            {"indicator": name, "transactions": n}
+            for name, n in sorted(indicators.items(), key=lambda kv: (-kv[1], kv[0]))
+        ],
+    }
 
 
 def what_if(repo: ReadOnlyView, args: _WhatIfInput) -> dict[str, Any]:
@@ -389,7 +418,9 @@ Handler = tuple[type[BaseModel], Callable[[ReadOnlyView, Any], dict[str, Any]], 
 
 TOOLS: dict[str, Handler] = {
     "get_transaction": (_TransactionInput, get_transaction,
-                        "One transaction: its fields, score, level, triggered indicators with points, and rules version."),
+                        "One transaction: its fields, score, level, triggered indicators with points, rules version, "
+                        "and account_id: the customer's id (like user_017). Pass that account_id to "
+                        "get_account_history; never construct a customer id yourself."),
     "search_transactions": (_SearchInput, search_transactions,
                             "Find transactions by account, risk level, date range, category or amount range. "
                             "Highest risk score first, at most 20."),
@@ -398,11 +429,16 @@ TOOLS: dict[str, Handler] = {
                       "compound multiplier, cap and review threshold."),
     "get_account_history": (_AccountInput, get_account_history,
                             "A customer's usual behaviour (home, average amount, usual categories and hours) and "
-                            "their most recent transactions."),
+                            "their most recent transactions. account_id is the account_id a transaction lookup "
+                            "returned (like user_017), or \"Customer 017\"."),
     "get_case": (_CaseInput, get_case, "One case: its customer, status and flagged transactions."),
     "list_cases": (_ListCasesInput, list_cases,
                    "Cases, newest activity first, optionally by status: Open, Under review, or a closed status."),
-    "get_stats": (_StatsInput, get_stats, "Dashboard totals for all customers, including the latest transaction date."),
+    "get_stats": (_StatsInput, get_stats,
+                  "Totals across many transactions. Use it first for any aggregate question: how many are "
+                  "flagged, which indicators fire most often, totals by category or risk level, the latest "
+                  "transaction date. Set flagged_only for transactions flagged for review only. Never count "
+                  "by looking up transactions one at a time."),
     "what_if": (_WhatIfInput, what_if,
                 "Re-score a copy of a transaction with a changed amount, hour or city through the real rules "
                 "engine. Never stored; the original score is unchanged."),
@@ -512,9 +548,12 @@ def result_summary(name: str, result: dict[str, Any] | str) -> str:
             return "No cases matched."
         return f"{r['matched']} cases: " + _first(r["cases"], lambda c: f"{c['label']} ({c['customer']})") + "."
     if name == "get_stats":
+        top = _first(r["indicators_fired"], lambda i: f"{i['indicator']} {i['transactions']}")
+        if "transactions" not in r:
+            return f"{r['flagged_for_review']:,} transactions flagged for review. Indicators: {top or 'none'}."
         return (
             f"{r['transactions']:,} transactions, {r['flagged_for_review']:,} flagged for review at a threshold "
-            f"of {r['review_threshold']:.1f}."
+            f"of {r['review_threshold']:.1f}. Indicators: {top or 'none'}."
         )
     return ""
 
