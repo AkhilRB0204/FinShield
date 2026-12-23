@@ -46,6 +46,13 @@ export function buildSpan(breakdown) {
 }
 
 const pct = (fraction) => `${fraction * 100}%`;
+
+/** Tick positions in points: every 5 from 0 to the maximum score. */
+export function ticks(maxScore) {
+  const out = [];
+  for (let t = 0; t <= maxScore; t += 5) out.push(t);
+  return out;
+}
 // px of air a label needs inside its segment.
 const LABEL_PADDING = 6;
 
@@ -114,7 +121,13 @@ export default function ScoreBuildUp({ segments, breakdown, level, score, onHigh
           key={i}
           className="build-segment"
           data-active={active === i || undefined}
-          style={{ left: pct(segment.start), width: pct(segment.width) }}
+          style={{
+            left: pct(segment.start),
+            width: pct(segment.width),
+            // Lock-on: each segment fills in turn, over its share of the 600ms.
+            "--seg-delay": end > 0 ? `calc(var(--build-duration) * ${segment.start / end})` : "0ms",
+            "--seg-duration": end > 0 ? `calc(var(--build-duration) * ${segment.width / end})` : "0ms",
+          }}
         />
       ))}
     </div>
@@ -157,6 +170,22 @@ export default function ScoreBuildUp({ segments, breakdown, level, score, onHigh
               />
             ))}
           </div>
+        </div>
+        {/* Instrument scale: minor ticks every 5 points, major every 10, 0 and the maximum labelled. */}
+        <div className="build-scale" aria-hidden="true">
+          {ticks(breakdown.max_score).map((t) => (
+            <span
+              key={t}
+              className={t % 10 === 0 ? "build-tick build-tick-major" : "build-tick"}
+              style={{ left: pct(t / span) }}
+            />
+          ))}
+          <span className="build-scale-label" style={{ left: 0 }}>
+            0
+          </span>
+          <span className="build-scale-label build-scale-end" style={{ left: pct(breakdown.max_score / span) }}>
+            {breakdown.max_score}
+          </span>
         </div>
         <div className="build-labels" aria-hidden="true">
           {segments.map((segment, i) => {

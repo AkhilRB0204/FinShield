@@ -5,6 +5,7 @@ import { getTransaction } from "../api.js";
 import { EvidencePanel, EvidenceSkeleton } from "../components/Assessment.jsx";
 import Band from "../components/Band.jsx";
 import Disclosure from "../components/Disclosure.jsx";
+import OrbitView from "../components/OrbitView.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
 import ReviewPanel from "../components/ReviewPanel.jsx";
 import { scoreSegments } from "../components/ScoreBuildUp.jsx";
@@ -100,6 +101,12 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
             <p className="txn-message">{txn.confirmation.message}</p>
             <p className="txn-confirmation-status">{confirmationStatusLabel(txn.confirmation.status)}</p>
           </div>
+        </Band>
+      )}
+
+      {reviewable && (
+        <Band aria-label="Customer orbit">
+          <OrbitView userId={txn.user_id} focal={[txn.transaction_id]} />
         </Band>
       )}
 

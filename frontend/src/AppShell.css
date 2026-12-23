@@ -20,9 +20,13 @@
 
 /* --- Top bar ----------------------------------------------------------------- */
 
+/* The header band: deep space navy, light text. Ledger blue is 1.9:1 here, so
+   links and the focus ring use the navy text colours instead. */
 .topbar {
-  background: var(--white);
-  border-bottom: var(--hairline);
+  --focus-ring: 2px solid var(--navy-text);
+  background: var(--navy);
+  border-bottom: 1px solid var(--navy-grid);
+  color: var(--navy-text);
 }
 
 .topbar-inner {
@@ -41,13 +45,14 @@
   min-height: var(--tap);
   font-size: 1.125rem;
   font-weight: var(--weight-semibold);
-  color: var(--ink);
+  font-stretch: var(--stretch-heading);
+  color: var(--navy-text);
   text-decoration: none;
   letter-spacing: -0.01em;
 }
 
 .topbar-brand:hover {
-  color: var(--ink);
+  color: var(--navy-text);
 }
 
 .topbar-nav {
@@ -64,20 +69,55 @@
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
-  color: var(--ink);
+  color: var(--navy-secondary);
   text-decoration: none;
-  transition: background-color var(--press-duration) ease-out;
+  transition: background-color var(--press-duration) ease-out, color var(--press-duration) ease-out;
 }
 
 .topbar-link:hover {
-  background: var(--fog);
-  color: var(--ink);
+  color: var(--navy-text);
 }
 
+/* The current page: a lit plate, like a selected instrument. */
 .topbar-link[aria-current="page"] {
-  background: var(--ledger-tint);
-  color: var(--ledger);
+  background: var(--navy-current);
+  color: var(--navy-text);
   font-weight: var(--weight-semibold);
+  box-shadow: inset 0 -2px 0 var(--navy-secondary);
+}
+
+.topbar-theme {
+  margin-left: auto;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  background: transparent;
+  color: var(--navy-secondary);
+  border: 1px solid var(--navy-grid);
+  border-radius: var(--radius-control);
+  font-size: var(--text-small);
+  cursor: pointer;
+  transition: color var(--press-duration) ease-out, border-color var(--press-duration) ease-out;
+}
+
+.topbar-theme:hover,
+.topbar-theme[aria-pressed="true"] {
+  color: var(--navy-text);
+  border-color: var(--navy-secondary);
+}
+
+.topbar-menu-theme {
+  padding: 0 var(--gutter) var(--space-3);
+}
+
+.topbar-menu-theme .topbar-theme {
+  width: 100%;
+}
+
+/* The menu button on navy. */
+.topbar .topbar-menu {
+  background: transparent;
+  color: var(--navy-text);
+  border-color: var(--navy-secondary);
 }
 
 .topbar-menu {

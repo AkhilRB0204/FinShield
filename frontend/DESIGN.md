@@ -71,14 +71,16 @@ Rules that follow:
 
 ## Type
 
-One family: **Public Sans** (400, 500, 600), loaded from Google Fonts with `display=swap`.
-The CSP in `vercel.json` already allows `fonts.googleapis.com` and `fonts.gstatic.com`; Newsreader
-and Archivo are removed from the `<link>`. `font-variant-numeric: tabular-nums` is set on
-`html`, so every number (amounts, scores, points, timestamps, counts) is tabular.
+One family: **Archivo**, variable in weight and width, self-hosted from
+`@fontsource-variable/archivo` (imported once in `main.jsx`). Browsers fetch only the Latin
+file, 88 kB. Headings use an expanded width (`font-stretch: var(--stretch-heading)`, 120%);
+body text stays at 100%. Nothing loads from Google: the CSP in `vercel.json` is
+`style-src 'self'; font-src 'self'`. `font-variant-numeric: tabular-nums` is set on `html`,
+so every number (amounts, scores, points, timestamps, counts) is tabular.
 
 ```css
 :root {
-  --font: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /*                size / line-height     weight  use */
   --text-score:   3.5rem;   /* 56 / 60      600   the final score numeral only */
@@ -118,21 +120,22 @@ and Archivo are removed from the `<link>`. `font-variant-numeric: tabular-nums` 
   --tap: 44px;            /* minimum tap target */
 
   /* Radius by hierarchy: the bigger the container, the softer the corner */
-  --radius-panel: 14px;   /* the evidence panel and other page-level surfaces */
-  --radius-surface: 8px;  /* secondary surfaces: form section, table wrapper, list groups */
-  --radius-control: 6px;  /* buttons, inputs, selects */
-  --radius-mark: 2px;     /* bar ends, swatches, point bars */
+  --radius-panel: 6px;    /* the evidence panel, the orbit panel, page-level plates */
+  --radius-surface: 4px;  /* secondary surfaces: form section, table wrapper, list groups */
+  --radius-control: 3px;  /* buttons, inputs, selects, chips */
+  --radius-mark: 1px;     /* bar ends, swatches, point bars */
 
-  /* Depth: one raised element per view, not a shadow on everything */
-  --shadow-raised: 0 1px 2px rgb(20 33 43 / 0.06), 0 8px 24px rgb(20 33 43 / 0.06);
+  /* Depth: plate seams, not shadows. A hairline edge and, 3px inside it, a faint
+     second line, like the avatar's armour plates. Flat: nothing is blurred. */
+  --plate: inset 0 0 0 3px var(--white), inset 0 0 0 4px var(--seam-line);
   --hairline: 1px solid var(--rule);
   --focus-ring: 2px solid var(--ledger);
   --focus-offset: 2px;
 }
 ```
 
-- **Only the evidence panel is raised** (`--shadow-raised`). Every other surface is white on fog
-  with a hairline or nothing. Tables, forms and lists never get a shadow.
+- **Plates, not shadows.** White surfaces on fog have a hairline edge and an inset seam
+  (`--plate`). Nothing in the app has a soft or blurred shadow.
 - The page is a single column of up to 1120px on fog, with a top bar. Sections are separated by
   `--space-7` of fog, not by boxes. White surfaces appear only where there is something to
   read or operate.
@@ -258,7 +261,7 @@ Desktop
  └────────────────────────────────────────────────────────────────────────────────┘
 
   Result                                                             ← heading 22
- ╭ evidence panel: white, radius-panel, shadow-raised ─────────────────────────────╮
+ ╭ evidence panel: white, radius-panel, plate seam ────────────────────────────────╮
  │                                          │                                     │
  │  67.0                ■ High risk         │  Why                                │
  │  (score 56)          Flagged for review  │  This purchase is far from where    │
@@ -478,13 +481,103 @@ Capped variant of the bar (uncorroborated cap):
 | Rounded pill badges for risk level                 | Level written out next to a 10px square swatch; no filled pills                      |
 | Example prompts as pill chips                      | Secondary buttons with radius-control, labelled with what they load                 |
 | One identical card per indicator                   | A ranked list with point bars, inside the evidence panel                             |
-| The same shadow on every surface                   | Only the evidence panel is raised; everything else is flat or hairlined             |
+| The same shadow on every surface                   | No shadows: plates have a hairline edge and an inset seam                           |
 | One radius everywhere                              | 14 / 8 / 6 / 2 by hierarchy                                                          |
 | Toasts for "saved"                                 | Inline status next to the button that caused it                                      |
 | Spinners while loading                             | Static skeletons in the shape of the content                                         |
 | Teal "low" reading as a green "safe" light         | The label is always "Low risk", and the teal fill appears only in the bar and swatch |
 | Zebra-striped tables with heavy headers            | Hairline rows, a graphite header row in `--text-small` at 500, no stripes           |
 | Empty states with an illustration                  | One sentence saying why it is empty and what to do                                   |
+
+## Mission control
+
+FinShield reads as an instrument panel from the 1960s and 70s space programme, applied to
+money: navy instrument bands, plates with seams, scales with tick marks, orbits. It is space
+age, not cyberpunk, and it stays as readable as the plain version.
+
+**Forbidden.** Neon or glow, glassmorphism, gradients, matrix rain, hex grids, terminal green,
+scanlines, radar sweeps, typing-terminal effects, dark backgrounds behind body text in the
+default theme, monospace labels, all-caps eyebrow labels, and hover animations on every card.
+**Every new visual encodes data.** Nothing is purely decorative.
+
+### Tokens and contrast
+
+| Token | Value | Use | Contrast |
+|---|---|---|---|
+| `--navy` | #0B1F33 | The header band and the orbit panel only | n/a |
+| `--navy-text` | #F2F4F6 | Primary text on navy, and the focus ring there | 15.1:1 |
+| `--navy-secondary` | #8FB3D1 | Secondary text on navy, and the rings that carry data | 7.6:1 |
+| `--navy-grid` | #1E3A55 | Unlabelled reference lines (hour spokes) and panel edges only | 1.4:1 |
+| `--signal` | #3FA7C9 | Live AI activity only: the visor while thinking, a running step | 6.0:1 on navy and on the visor |
+| `--signal-on-light` | #2E8FB0 | The same, on white or fog | 3.7:1 white, 3.3:1 fog |
+| `--risk-critical-on-navy` | #E07A9A | Critical points on the orbit (the light value is 2.2:1 there) | 5.9:1 |
+| `--normal-on-navy` | #9AA7B1 | Orbit points with nothing unusual | 6.8:1 |
+
+Signal cyan is never text. Ledger blue is 1.9:1 on navy, so links on navy use `--navy-text`.
+Low, medium and high keep their light values on navy (3.5, 5.0 and 3.6:1).
+
+### Orbit view (the signature)
+
+`components/OrbitView.jsx`, with the mapping in `components/orbit.js`. It appears on Home (the
+top transaction's customer), each transaction page and each case page (that customer, with
+the item outlined).
+
+- **The dashed ring** is the customer's usual behaviour: a transaction with nothing unusual
+  (risk score 0) sits on it. The usual active hours are a thicker arc on the ring.
+- **Distance outward from the ring is the engine's risk score**, linearly, from the ring
+  (score 0, radius 78) to the outer edge (score 100, radius 172). The score is the documented
+  anomaly measure: deterministic, exact and already computed. The API exposes no per-transaction
+  z-score and no standard deviation for lists, and a z-score worked out in the browser would be
+  a new, unexact number, so none is used. A solid ring marks the review threshold (30): points
+  past it are flagged.
+- **Angle is the time of day**, clockwise from 00:00 at the top, read from the timestamp's text.
+- **Points:** grey and small at score 0; larger and in the risk colour above 0; ringed when focal.
+- **Data:** the customer's 100 most recent transactions, from `GET /transactions`.
+- **Interaction:** points above 0 are keyboard stops (most unusual last in drawing order,
+  named "Transaction 003360, $500.00, score 100.0, Critical risk"). Hover or focus shows a
+  readout with the id, amount and score; click or Enter opens the transaction. Points at 0
+  are hover-only, so the panel is not 100 tab stops. Beside the chart, "Furthest from usual"
+  lists the top five as 44px links: the way in by touch and for screen readers.
+- **Motion:** each point settles outward from the ring to its radius once, over 700ms. Then
+  nothing moves. Under reduced motion, points are drawn in place.
+
+**Worked example: txn_003360.** Customer 017 averages $116.49 and is usually active 08:00 to
+23:59. The transaction is $500.00 at 15:16, score 100.0, critical. Angle = 15.27 h ÷ 24 ×
+360° = 229°, inside the active arc; radius = 78 + 94 × 100 / 100 = 172, the outer edge, past
+the threshold ring (radius 106.2). Of the customer's 100 most recent transactions, 85 score 0
+and sit on the ring, 15 sit off it, and 3 are past the threshold ring.
+
+### Telemetry details
+
+- **Score build-up:** minor ticks every 5 points and major every 10 under the track, 0 and
+  100 labelled at the ends, the threshold marker, segments largest first, capped overflow
+  faint past the cap.
+- **Lock-on:** segments fill in sequence, each over its share of 600ms, and the numeral
+  settles into place (opacity and a 6px rise) as the last one locks on. It never counts up.
+  With the orbit's settle, these are the only load motions in the app.
+- **Plate seams:** see "Space, shape and depth". Radius by hierarchy: panels 6px, surfaces 4px,
+  controls and chips 3px.
+- **Account graph as a star chart:** accounts are points, payments thin lines from sender to
+  payee, the customer under investigation a ringed ledger-blue star. Names and figures sit
+  beside their point so no line crosses a label.
+- **Avatar:** the visor is a dark plate everywhere, so its colours are set for the visor:
+  lit segments `--navy-secondary`, thinking `--signal`.
+
+### Night watch
+
+An opt-in dark theme: the "Night watch" toggle in the header sets `data-theme="night"` on
+`<html>` and remembers the choice in this browser. The default is light, and the theme never
+switches on by itself. Every pair passes AA on the page (#0B1F33), a surface (#112A42) and a
+tint (#1B3B5A):
+
+| Role | Value | Page / surface / tint |
+|---|---|---|
+| Text | #F2F4F6 | 15.1 / 13.3 / 10.5 |
+| Secondary text | #A9C3DA | 9.2 / 8.0 / 6.3 |
+| Control borders | #6F8FAD | 4.9 / 4.3 / 3.4 |
+| Links, primary | #8CC0EA | 8.6 / 7.6 / 6.0 |
+| Risk fills (low, medium, high, critical) | #3FA39A, #C9962E, #E0744A, #E07A9A | all at least 3.7 |
+| Risk text | #7FD0C7, #E8BD62, #F29B78, #F2A3BA | all at least 5.4 |
 
 ## Analyst chat (Ask)
 

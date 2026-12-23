@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
+// Archivo, self-hosted: weight and width axes, Latin fetched only when used.
+import "@fontsource-variable/archivo/wdth.css";
 // The only place tokens.css is imported. Component stylesheets use its variables.
 import "./styles/tokens.css";
 import "./styles/controls.css";

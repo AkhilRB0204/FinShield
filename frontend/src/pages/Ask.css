@@ -105,8 +105,22 @@
   font-weight: var(--weight-medium);
 }
 
+/* A step in progress: live AI activity, so its marker is signal cyan. The text
+   stays graphite; cyan is never used for text. */
 .chat-working {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--graphite);
+}
+
+.chat-working::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--signal-on-light);
 }
 
 .chat-source {

@@ -1,10 +1,13 @@
 /*
- * FinShield design tokens: "an evidence trail". Read frontend/DESIGN.md before
- * changing anything here. Every contrast figure below was checked against
- * WCAG 2.2 AA (4.5:1 text, 3:1 large text and UI graphics).
+ * FinShield design tokens: "mission control for money", on top of "an evidence
+ * trail". Read frontend/DESIGN.md before changing anything here. Every contrast
+ * figure below was checked against WCAG 2.2 AA (4.5:1 text, 3:1 large text and
+ * UI graphics), in both themes.
  */
 
-/* Public Sans loads from Google Fonts via <link> tags in index.html. */
+/* Archivo (variable: weight and width) is self-hosted from
+   @fontsource-variable/archivo, imported once in main.jsx. Browsers fetch only
+   the Latin file, 88 kB. */
 
 :root {
   /* --- Surfaces and text ---------------------------------------------------- */
@@ -32,8 +35,27 @@
   --risk-high-text: #a8441f; /* 6.0:1 white, 5.3:1 fog */
   --risk-critical-text: #9e1f3a; /* 7.8:1 white, 6.8:1 fog */
 
+  /* --- Deep space: the header band and the orbit panel only ----------------- */
+  --navy: #0b1f33;
+  --navy-grid: #1e3a55; /* unlabelled reference lines only: 1.4:1 */
+  --navy-text: #f2f4f6; /* 15.1:1 on navy */
+  --navy-secondary: #8fb3d1; /* 7.6:1 on navy; also the rings that carry data */
+  --navy-current: #1e3a55; /* the current nav item's plate; navy text 11:1 on it */
+  /* Risk marks on navy: the light-surface critical is 2.2:1 there. */
+  --risk-low-on-navy: var(--risk-low); /* 3.5:1 */
+  --risk-medium-on-navy: var(--risk-medium); /* 5.0:1 */
+  --risk-high-on-navy: var(--risk-high); /* 3.6:1 */
+  --risk-critical-on-navy: #e07a9a; /* 5.9:1 */
+  --normal-on-navy: #9aa7b1; /* points with nothing unusual: 6.8:1 */
+
+  /* --- Signal cyan: ONLY live AI activity (visor thinking, step running) ---- */
+  /* Graphics only, never text. */
+  --signal: #3fa7c9; /* on navy 6.0:1 */
+  --signal-on-light: #2e8fb0; /* on white 3.7:1, fog 3.3:1 */
+
   /* --- Type ----------------------------------------------------------------- */
-  --font: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --stretch-heading: 120%; /* expanded width for headings; body text stays at 100% */
 
   --text-score: 3.5rem; /* 56: the final score numeral only */
   --text-title: 2rem; /* 32: page title (h1) */
@@ -67,13 +89,16 @@
   --tap: 44px; /* minimum tap target */
 
   /* --- Shape and depth: radius by hierarchy ---------------------------------- */
-  --radius-panel: 14px; /* evidence panel, page-level surfaces */
-  --radius-surface: 8px; /* forms, tables, list groups */
-  --radius-control: 6px; /* buttons, inputs, selects */
-  --radius-mark: 2px; /* bar ends, swatches, point bars */
+  --radius-panel: 6px; /* evidence panel, orbit panel, page-level plates */
+  --radius-surface: 4px; /* forms, tables, list groups */
+  --radius-control: 3px; /* buttons, inputs, selects, chips */
+  --radius-mark: 1px; /* bar ends, swatches, point bars */
 
-  /* One raised element per view: the evidence panel. Nothing else. */
-  --shadow-raised: 0 1px 2px rgb(20 33 43 / 0.06), 0 8px 24px rgb(20 33 43 / 0.06);
+  /* Plate seams instead of soft shadows: a 1px hairline edge and, 3px inside
+     it, a faint second line, like the avatar's armour plates. Flat: no blur. */
+  --seam-line: #e3e8ec;
+  --plate: inset 0 0 0 3px var(--white), inset 0 0 0 4px var(--seam-line);
+  --shadow-raised: var(--plate);
 
   --hairline: 1px solid var(--rule);
   --control-border: 1px solid var(--line-strong);
@@ -139,6 +164,7 @@ h1,
 h2,
 h3,
 h4 {
+  font-stretch: var(--stretch-heading);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
   margin: 0;
@@ -202,11 +228,12 @@ textarea {
   border-radius: var(--radius-control);
 }
 
-/* A white surface on fog: the default container for something to read or use. */
+/* A white plate on fog: the default container for something to read or use. */
 .surface {
   background: var(--white);
   border: var(--hairline);
   border-radius: var(--radius-surface);
+  box-shadow: var(--plate);
 }
 
 /* Running text never runs wider than about 70 characters. */
@@ -240,4 +267,36 @@ textarea {
 .expand > * {
   overflow: hidden;
   min-height: 0;
+}
+
+/* --- Night watch: an opt-in dark theme (data-theme="night" on <html>) -------
+   The default is light. Every pair below passes AA on the page, a surface and a
+   tint (figures in DESIGN.md). Risk fills are re-picked to keep 3:1 on dark. */
+:root[data-theme="night"] {
+  --fog: #0b1f33;
+  --white: #112a42;
+  --ink: #f2f4f6;
+  --graphite: #a9c3da;
+  --rule: #24496b;
+  --line-strong: #6f8fad;
+  --ledger: #8cc0ea;
+  --ledger-strong: #b5d6f2;
+  --ledger-tint: #1b3b5a;
+  --seam-line: #1c3a57;
+  --risk-low: #3fa39a;
+  --risk-medium: #c9962e;
+  --risk-high: #e0744a;
+  --risk-critical: #e07a9a;
+  --risk-low-text: #7fd0c7;
+  --risk-medium-text: #e8bd62;
+  --risk-high-text: #f29b78;
+  --risk-critical-text: #f2a3ba;
+  --signal-on-light: var(--signal);
+  color-scheme: dark;
+}
+
+/* Primary buttons on night: navy text on the light ledger (8.6:1). */
+:root[data-theme="night"] .button-primary,
+:root[data-theme="night"] .button-primary:hover {
+  color: var(--navy);
 }

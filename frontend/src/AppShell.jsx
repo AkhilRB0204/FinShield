@@ -32,8 +32,41 @@ function useNarrow() {
   return Boolean(narrow);
 }
 
+const THEME_KEY = "finshield-theme";
+
+/** Light by default; "night" (night watch) only when the reader chose it. */
+function useTheme() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      return window.localStorage.getItem(THEME_KEY) === "night" ? "night" : "light";
+    } catch {
+      return "light";
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Private windows may refuse storage; the choice then lasts this visit.
+    }
+  }, [theme]);
+  return [theme, setTheme];
+}
+
 export default function AppShell() {
   const narrow = useNarrow();
+  const [theme, setTheme] = useTheme();
+  const themeToggle = (
+    <button
+      type="button"
+      className="topbar-theme"
+      aria-pressed={theme === "night"}
+      onClick={() => setTheme(theme === "night" ? "light" : "night")}
+    >
+      Night watch
+    </button>
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   // A followed link closes the menu.
@@ -74,11 +107,13 @@ export default function AppShell() {
           ) : (
             <nav aria-label="Main">{links}</nav>
           )}
+          {!narrow && themeToggle}
         </div>
         {narrow && (
           <div className="expand" data-open={menuOpen}>
             <nav id="main-menu" aria-label="Main" inert={!menuOpen || undefined}>
               {links}
+              <div className="topbar-menu-theme">{themeToggle}</div>
             </nav>
           </div>
         )}
