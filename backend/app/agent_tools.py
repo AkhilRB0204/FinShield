@@ -464,6 +464,61 @@ def step_label(name: str, args: Any) -> str:
     return verb
 
 
+def _txn_brief(t: dict[str, Any]) -> str:
+    return f"{t['label']} {t['risk_score']:.1f} ({t['risk_level']})"
+
+
+def _first(items: list[Any], fmt: Callable[[Any], str], n: int = 3) -> str:
+    shown = "; ".join(fmt(i) for i in items[:n])
+    return shown + (f"; and {len(items) - n} more" if len(items) > n else "")
+
+
+def result_summary(name: str, result: dict[str, Any] | str) -> str:
+    """One or two lines of what a lookup returned, for the step trail: labels,
+    counts and key values, never a raw id or field name. Errors pass through as
+    the message the model saw."""
+    if isinstance(result, str):
+        return clean(result, 200)
+    r = result
+    if name == "get_transaction":
+        return (
+            f"{r['label']}: ${r['amount']:,.2f} at {r['merchant']}, {r['category']}, {r['city']}, {r['state']}. "
+            f"Scored {r['risk_score']:.1f} ({r['risk_level']}) from {len(r['indicators'])} indicators."
+        )
+    if name == "search_transactions":
+        if not r["transactions"]:
+            return "No transactions matched."
+        return f"{r['matched']} matched, {r['returned']} returned: " + _first(r["transactions"], _txn_brief) + "."
+    if name in ("explain_score", "what_if"):
+        b = r if name == "explain_score" else r["rescored"]
+        top = _first(b["indicators"], lambda i: f"{i['indicator']} {i['points']:.1f}")
+        capped = f", capped from {b['uncapped_score']:.1f}" if b["capped"] else ""
+        if name == "what_if":
+            return (
+                f"Copy with {', '.join(r['changes'])}: scored {b['final_score']:.1f} ({b['risk_level']}){capped}, "
+                f"against {r['original']['risk_score']:.1f} as recorded. Not stored."
+            )
+        capped_note = f" (capped from {b['uncapped_score']:.1f})" if b["capped"] else ""
+        return f"Scored {b['final_score']:.1f}{capped_note} from {len(b['indicators'])} indicators: {top or 'none'}."
+    if name == "get_account_history":
+        return (
+            f"{r['customer']}: home {r['home']}, average ${r['average_amount']:,.2f}, usual hours "
+            f"{r['usual_active_hours']}; {len(r['recent_transactions'])} recent transactions."
+        )
+    if name == "get_case":
+        return f"{r['label']} for {r['customer']}, {r['status']}, {len(r['transactions'])} flagged transactions."
+    if name == "list_cases":
+        if not r["cases"]:
+            return "No cases matched."
+        return f"{r['matched']} cases: " + _first(r["cases"], lambda c: f"{c['label']} ({c['customer']})") + "."
+    if name == "get_stats":
+        return (
+            f"{r['transactions']:,} transactions, {r['flagged_for_review']:,} flagged for review at a threshold "
+            f"of {r['review_threshold']:.1f}."
+        )
+    return ""
+
+
 def definitions() -> list[dict[str, Any]]:
     """Tool definitions in the OpenAI-compatible format Gemini and Ollama use."""
     return [

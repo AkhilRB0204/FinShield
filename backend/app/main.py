@@ -1896,16 +1896,19 @@ def _answer_events(reply: "agent.Reply", cached: bool = False):
         "review_link": reply.review_link,
         "cited": reply.cited,
         "cached": cached,
+        # The model the provider reports for this answer; None for fixed and rules-engine replies.
+        "model": reply.model,
     })
 
 
-def _template_events(starter: Optional[str], repo: TransactionRepository, reason: str):
+def _template_events(question: str, starter: Optional[str], repo: TransactionRepository, reason: str):
     yield _sse("unavailable", {"reason": reason, "message": _CHAT_UNAVAILABLE[reason]})
-    if starter and reason in _CHAT_FALLBACK_REASONS:
-        reply = agent.template_answer(starter, repo)
+    if reason in _CHAT_FALLBACK_REASONS:
+        # A starter, or a simple pattern ("why was 003360 flagged", "show open cases").
+        reply = agent.fallback_answer(question, starter, repo)
         if reply is not None:
             for step in reply.steps:
-                yield _sse("step", {"label": step.label, "ok": step.ok})
+                yield _sse("step", {"label": step.label, "ok": step.ok, "summary": step.summary})
             yield from _answer_events(reply)
             return
     yield _sse("done", {"source": None, "incomplete": False, "review_link": None, "cited": [], "cached": False})
@@ -1928,24 +1931,24 @@ def ask_chat(
     history = [agent.Turn(t.role, t.text) for t in request.history]
 
     def events():
+        # With or without the model: requests to act always get the same fixed reply.
         if agent.is_request_to_act(request.question):
-            reply = agent.chat(request.question, history, repo, context=request.context)
-            yield from _answer_events(reply)
+            yield from _answer_events(agent.act_reply(request.question, repo, request.context))
             return
         if not llm.is_configured():
-            yield from _template_events(request.starter, repo, "no_api_key")
+            yield from _template_events(request.question, request.starter, repo, "no_api_key")
             return
         key = agent.AnswerCache.key(request.question, history, request.context, repo, llm.model_name())
         cached = agent.CACHE.get(key)
         if cached is not None:
             for step in cached.steps:
-                yield _sse("step", {"label": step.label, "ok": step.ok})
+                yield _sse("step", {"label": step.label, "ok": step.ok, "summary": step.summary})
             yield from _answer_events(cached, cached=True)
             return
         budget = limits.ASK_CHAT_ANSWERS if getattr(http_request.state, "api_key_tier", None) == "demo" else limits.QUESTIONS
         denied = budget.take(limits.visitor(http_request))
         if denied is not None:
-            yield from _template_events(request.starter, repo, "budget" if denied == "daily" else "visitor")
+            yield from _template_events(request.question, request.starter, repo, "budget" if denied == "daily" else "visitor")
             return
 
         yield _sse("state", {"state": "thinking"})
@@ -1969,7 +1972,7 @@ def ask_chat(
         while True:
             kind, value = updates.get()
             if kind == "step":
-                yield _sse("step", {"label": value.label, "ok": value.ok})
+                yield _sse("step", {"label": value.label, "ok": value.ok, "summary": value.summary})
             elif kind == "reply":
                 if value.source == "model" and not value.incomplete:
                     agent.CACHE.put(key, value)
@@ -1978,7 +1981,7 @@ def ask_chat(
             else:
                 if value == "no_api_key":
                     logger.warning("Analyst chat refused: no language model is configured. Set GEMINI_API_KEY.")
-                yield from _template_events(request.starter, repo, value)
+                yield from _template_events(request.question, request.starter, repo, value)
                 return
 
     return StreamingResponse(
