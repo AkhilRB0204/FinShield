@@ -84,7 +84,8 @@ item mentioned before, look it up again.
 get_account_history for "normal behaviour" questions (with the account_id a \
 transaction lookup returned), and get_stats for any question across many \
 transactions, such as which indicators fire most often. Never look \
-transactions up one at a time to count them.
+transactions up one at a time to count them. For "the highest-scoring" \
+transaction, search with no risk-level filter: results come highest score first.
 - Answer the latest question. Earlier turns and earlier lookups are context.
 - Cite every specific transaction, case or customer you mention by putting its \
 id in square brackets straight after it: [txn_005503], [case-005503], \
