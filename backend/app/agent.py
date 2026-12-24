@@ -359,7 +359,9 @@ def link_mentions(text: str, seen: set[str]) -> str:
         return f"[{ref}]" if ref in seen and match.group(1) != "Customer" else match.group(0)
 
     parts = re.split(r"(\[[^\]]*\])", text)  # Leave existing citations alone.
-    return "".join(p if p.startswith("[") else _MENTION_RE.sub(link, p) for p in parts)
+    linked = "".join(p if p.startswith("[") else _MENTION_RE.sub(link, p) for p in parts)
+    # "Transaction 003360 [txn_003360]" has just become two links to the same item: keep one.
+    return re.sub(rf"\[({_REF})\]\s*(?=\[\1\])", "", linked)
 
 
 def check(text: str, seen: set[str], grounded: Optional[set[float]] = None) -> Optional[Problem]:

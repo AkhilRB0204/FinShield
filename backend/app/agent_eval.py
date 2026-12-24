@@ -68,8 +68,10 @@ def dataset(plant: Optional[dict[str, Any]] = None) -> InMemoryRepository:
 
 
 def placeholders(repo: InMemoryRepository) -> dict[str, str]:
-    top = max(repo.list_transactions(limit=None),
-              key=lambda t: (repo.get_assessment(t.transaction_id).risk_score, t.transaction_id))
+    # Ties break on the lowest id, as search_transactions orders them, so "the
+    # highest-scoring transaction" is the one a search returns first.
+    top = min(repo.list_transactions(limit=None),
+              key=lambda t: (-repo.get_assessment(t.transaction_id).risk_score, t.transaction_id))
     open_cases = sorted((c for c in repo.list_cases() if c.status.value == "open"),
                         key=lambda c: (c.last_activity_at, c.case_id), reverse=True)
     case_id = open_cases[0].case_id if open_cases else "case-000000"

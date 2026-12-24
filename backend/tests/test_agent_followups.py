@@ -187,3 +187,14 @@ def test_what_if_gives_scores_to_one_decimal_beside_the_exact_values(repo):
     assert rescored["final_score_rounded"] == 46.3 and rescored["final_score"] == pytest.approx(46.2686, abs=1e-4)
     assert [i["points_rounded"] for i in rescored["indicators"]] == [17.0, 15.0, 10.8]
     assert result["original"]["risk_score_rounded"] == 100.0
+
+
+def test_a_mention_followed_by_its_citation_is_one_link_through_the_whole_chat(repo):
+    """Live answer (q01): "Transaction 003710 [txn_003710] was flagged ..." rendered as
+    "Transaction 003710Transaction 003710": the mention was linked as well as cited."""
+    model = Scripted([("explain_score", {"transaction_id": "txn_003710"})],
+                     "Transaction 003710 [txn_003710] was flagged for review with a score of 71.4.")
+    reply = ask(repo, "Why was transaction 003710 flagged?", model)
+    refs = [s for s in reply.segments if s["type"] == "ref"]
+    assert refs == [agent.ref_segment("txn_003710")]
+    assert reply.text == "Transaction 003710 was flagged for review with a score of 71.4."
