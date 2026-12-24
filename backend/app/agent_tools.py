@@ -184,7 +184,8 @@ def _breakdown(assessment: RiskAssessment, repo: ReadOnlyView) -> dict[str, Any]
     )
     return {
         "indicators": [
-            {"indicator": indicator_label(f.rule, repo.rules), "points": f.points, "reason": clean(f.detail)}
+            {"indicator": indicator_label(f.rule, repo.rules), "points": f.points,
+             "points_rounded": round(f.points, 1), "reason": clean(f.detail)}
             for f in assessment.flags
         ],
         "indicator_points": points,
@@ -199,6 +200,8 @@ def _breakdown(assessment: RiskAssessment, repo: ReadOnlyView) -> dict[str, Any]
             else None
         ),
         "final_score": assessment.risk_score,
+        # One decimal, as answers write it; the exact value stays above.
+        "final_score_rounded": round(assessment.risk_score, 1),
         "review_threshold": repo.review_threshold,
     }
 
@@ -217,6 +220,7 @@ def _summary(txn: Transaction, assessment: RiskAssessment, repo: ReadOnlyView) -
         "city": txn.city,
         "state": txn.state,
         "risk_score": assessment.risk_score,
+        "risk_score_rounded": round(assessment.risk_score, 1),
         "risk_level": ask._LEVEL_LABELS[assessment.risk_level],
         "flagged_for_review": _flagged(assessment.risk_score, repo.review_threshold),
     }
@@ -414,6 +418,7 @@ def what_if(repo: ReadOnlyView, args: _WhatIfInput) -> dict[str, Any]:
         "stored": False,
         "original": {
             "risk_score": original.risk_score,
+            "risk_score_rounded": round(original.risk_score, 1),
             "risk_level": ask._LEVEL_LABELS[original.risk_level],
             "flagged_for_review": _flagged(original.risk_score, repo.review_threshold),
         },

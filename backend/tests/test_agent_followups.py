@@ -152,3 +152,38 @@ def test_the_second_re_score_stays_within_the_four_lookup_cap(repo):
     reply = ask(repo, LIVE_WHAT_IF, model)
     assert len(reply.steps) == agent.MAX_STEPS and [s.tool for s in reply.steps].count("what_if") == 1
     assert "Re-scored again" not in reply.text and "still firing:" in reply.text
+
+
+# --- From the live run ------------------------------------------------------------------
+
+
+def test_a_label_written_before_its_citation_is_shown_once():
+    """Live answer (q19): "Transaction 003360 [txn_003360] by Customer 017 [user_017] ..."
+    rendered as "Transaction 003360Transaction 003360 by Customer 017 Customer 017"."""
+    segments = agent.segments_of(
+        "Transaction 003360 [txn_003360] by Customer 017 [user_017] differs from their usual spending."
+    )
+    assert segments == [
+        agent.ref_segment("txn_003360"),
+        {"type": "text", "text": " by "},
+        agent.ref_segment("user_017"),
+        {"type": "text", "text": " differs from their usual spending."},
+    ]
+    # Shorter forms written before the citation are dropped the same way.
+    for written in ("Transaction [txn_003360]", "transaction 3360 [txn_003360]", "Transaction #003360 [txn_003360]"):
+        assert agent.segments_of(f"See {written}.") == [
+            {"type": "text", "text": "See "}, agent.ref_segment("txn_003360"), {"type": "text", "text": "."},
+        ]
+    # A different number before the citation is kept.
+    assert agent.segments_of("Transaction 003359 [txn_003360].")[0] == {"type": "text", "text": "Transaction 003359 "}
+
+
+def test_what_if_gives_scores_to_one_decimal_beside_the_exact_values(repo):
+    """Live answer (q18) wrote 46.2 for 46.2686..., and was withheld: the one-decimal
+    copy is in the result, and the exact value is unchanged."""
+    result, failed = agent_tools.run(repo, "what_if", {"transaction_id": "txn_003360", "amount": 40})
+    assert not failed
+    rescored = result["rescored"]
+    assert rescored["final_score_rounded"] == 46.3 and rescored["final_score"] == pytest.approx(46.2686, abs=1e-4)
+    assert [i["points_rounded"] for i in rescored["indicators"]] == [17.0, 15.0, 10.8]
+    assert result["original"]["risk_score_rounded"] == 100.0

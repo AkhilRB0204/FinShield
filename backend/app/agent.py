@@ -178,11 +178,14 @@ def segments_of(text: str) -> list[dict[str, Any]]:
     position = 0
     for match in CITATION_RE.finditer(text):
         before = text[position : match.start()].rstrip()
-        # "Transaction [txn_003360]" would read "Transaction Transaction 003360".
+        # "Transaction [txn_003360]" and "Transaction 003360 [txn_003360]" would
+        # both read "Transaction 003360" twice: the link is the label.
         first = REF_RE.findall(match.group(1))[0]
         word = {"transaction": "Transaction", "case": "Case", "customer": "Customer"}[ref_kind(first)]
-        if re.search(rf"(?:^|\s){word}$", before, re.IGNORECASE):
-            before = before[: -len(word)].rstrip()
+        number = int(re.search(r"\d+", first).group(0))
+        written = re.search(rf"(?:^|(?<=\s)){word}(?:\s+#?0*{number})?$", before, re.IGNORECASE)
+        if written:
+            before = before[: written.start()].rstrip()
         if before:
             out.append({"type": "text", "text": before + " "})
         for i, ref in enumerate(REF_RE.findall(match.group(1))):
