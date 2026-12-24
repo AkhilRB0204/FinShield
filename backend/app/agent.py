@@ -73,6 +73,11 @@ Follow every rule:
 amount, score, date, merchant, place or any other fact that did not come from a \
 tool result, and never estimate or calculate a figure the tools did not return. \
 To see how a change would affect a score, call what_if; never work it out.
+- For "what would it take" questions, call what_if with the change asked for. \
+Name each indicator that still fires on the copy, with its points. If the result \
+has next_try, the server also re-scored a copy with one more change aimed at the \
+largest remaining indicator: say what that change was, its score, and whether \
+that copy is below the review threshold.
 - Earlier turns are context, not evidence. To say anything specific about an \
 item mentioned before, look it up again.
 - Use at most 4 new tool calls. Prefer explain_score for "why" questions, \
@@ -467,35 +472,104 @@ def act_reply(question: str, repo: TransactionRepository, context: Optional[str]
         segments=[{"type": "text", "text": ACT_REPLY}],
         source="fixed",
         review_link=review_link(target),
-        suggestions=suggestions_for([target] if target else [], False),
+        suggestions=suggestions_for([target] if target else [], False, [question]),
     )
 
 
 # --- Suggestions ------------------------------------------------------------------------
 
 
-def suggestions_for(cited: Sequence[str], incomplete: bool) -> list[str]:
-    """Two or three follow-ups, from what the answer cited. Fixed wording, so a
-    suggestion never carries the model's words."""
-    if incomplete:
-        return ["Continue the investigation", "Narrow it to one customer"]
+_KIND_WORD_RE = re.compile(r"\b(?:(transactions?|txn)|(cases?)|(customers?|user))[\s_#-]*(?=\d)")
+_INTENTS = (
+    ("why_flagged", re.compile(r"\bwhy\b.*\b(?:flag|scor|risk|review)")),
+    ("below_review", re.compile(r"\b(?:what would it take|drop|fall|get|go)\b.*\bbelow\b")),
+    ("compare_spending", re.compile(r"\b(?:compare|compared|versus|vs)\b.*\b(?:usual|normal|typical)\b")),
+    ("usual_spending", re.compile(r"\b(?:usual|normal|typical)\b.*\bspend")),
+    ("highest_in_case", re.compile(r"\bhighest\b")),
+    ("unusual_about", re.compile(r"\bunusual about\b")),
+    ("flagged_of_customer", re.compile(r"\bwhich\b.*\bflagged\b")),
+)
+
+
+def question_key(text: str) -> str:
+    """A question with case, punctuation, "Transaction"/"txn" prefixes and
+    leading zeros in ids taken out: "What would it take for transaction 003360
+    to drop below review?" and "what would it take for txn_3360 to drop below
+    review" give the same key."""
+    t = _KIND_WORD_RE.sub(lambda m: "txn " if m.group(1) else "case " if m.group(2) else "user ", text.casefold())
+    t = re.sub(r"\d+", lambda m: str(int(m.group(0))), t)
+    t = re.sub(r"[^\w\s]|_", " ", t)
+    return " ".join(t.split())
+
+
+def question_intent(text: str) -> Optional[tuple[str, str]]:
+    """``(question type, id number)``, such as ``("below_review", "3360")``, or
+    ``None`` when the question names no id or matches no known type."""
+    key = question_key(text)
+    number = re.search(r"\b(?:txn|case|user)?\s?(\d+)\b", key)
+    if number is None:
+        return None
+    for name, pattern in _INTENTS:
+        if pattern.search(key):
+            return name, number.group(1)
+    return None
+
+
+def _already_asked(chip: str, asked: Sequence[str]) -> bool:
+    key, intent = question_key(chip), question_intent(chip)
+    return any(question_key(q) == key or (intent is not None and question_intent(q) == intent) for q in asked)
+
+
+def _candidates(cited: Sequence[str], incomplete: bool) -> tuple[list[str], list[str]]:
+    """The follow-ups for what the answer cited, and other relevant ones to
+    fill from. Fixed wording, so a suggestion never carries the model's words."""
     txns = [c for c in cited if c.startswith("txn_")]
     case_ids = [c for c in cited if c.startswith("case-")]
     customers = [c for c in cited if c.startswith("user_")]
+    by_kind: list[list[str]] = []
     if txns:
         t = ask.transaction_label(txns[0])
-        return [
+        by_kind.append([
             f"Why was {t} flagged?",
             f"Compare {t} to the customer's usual spending",
             f"What would it take for {t} to drop below review?",
-        ]
+        ])
     if case_ids:
         c = cases.case_label(case_ids[0])
-        return [f"Which transaction in {c} scored highest?", f"What is unusual about {c}?"]
+        by_kind.append([f"Which transaction in {c} scored highest?", f"What is unusual about {c}?"])
     if customers:
         u = ask.customer_label(customers[0])
-        return [f"What is {u}'s usual spending?", f"Which of {u}'s transactions are flagged?"]
-    return [STARTERS["top_flagged"], STARTERS["open_cases"]]
+        by_kind.append([f"What is {u}'s usual spending?", f"Which of {u}'s transactions are flagged?"])
+    starters = list(STARTERS.values())
+    if incomplete:
+        return ["Continue the investigation", "Narrow it to one customer"], [q for group in by_kind for q in group] + starters
+    if not by_kind:
+        return starters[:2], starters[2:]
+    return by_kind[0], [q for group in by_kind[1:] for q in group] + starters
+
+
+def suggestions_for(cited: Sequence[str], incomplete: bool, asked: Sequence[str] = ()) -> list[str]:
+    """Two or three follow-ups, from what the answer cited. None repeats a
+    question in ``asked`` (the latest question and earlier ones), by wording or
+    by intent (the same type of question about the same id); when fewer than two
+    remain, other relevant suggestions fill in. Never empty, never repeated."""
+    primary, extra = _candidates(cited, incomplete)
+    chosen: list[str] = []
+    keys: set[str] = set()
+
+    def take(chip: str) -> None:
+        key = question_key(chip)
+        if key not in keys and not _already_asked(chip, asked):
+            keys.add(key)
+            chosen.append(chip)
+
+    for chip in primary:
+        take(chip)
+    for chip in extra:
+        if len(chosen) >= 2:
+            break
+        take(chip)
+    return chosen
 
 
 # --- Starters and their rules-engine answers ----------------------------------------
@@ -519,7 +593,9 @@ def _points(items: Sequence[dict[str, Any]]) -> str:
     return ", ".join(f"{i['indicator']} {i['points']:.1f}" for i in items)
 
 
-def template_answer(starter: str, repo: TransactionRepository, target: Optional[str] = None) -> Optional[Reply]:
+def template_answer(
+    starter: str, repo: TransactionRepository, target: Optional[str] = None, asked: Sequence[str] = ()
+) -> Optional[Reply]:
     """A starter question, or a simple pattern about ``target`` ("why_flagged",
     "score_of"), answered from the tools by a fixed template; ``None`` for
     anything else. No hypothetical figure is ever computed."""
@@ -602,8 +678,9 @@ def template_answer(starter: str, repo: TransactionRepository, target: Optional[
         cited = [target]
     else:
         return None
-    # Without the model only starters can be answered, so suggest the others.
-    others = [q for key, q in STARTERS.items() if key != starter][:3]
+    # Without the model only starters can be answered, so suggest the others
+    # that have not been asked.
+    others = [q for key, q in STARTERS.items() if key != starter and not _already_asked(q, asked)][:3]
     return Reply(segments=segments, steps=steps, suggestions=others, cited=cited, source="rules_engine")
 
 
@@ -630,14 +707,58 @@ def simple_pattern(question: str, repo: TransactionRepository) -> Optional[tuple
     return None
 
 
-def fallback_answer(question: str, starter: Optional[str], repo: TransactionRepository) -> Optional[Reply]:
-    """A rules-engine answer for a starter or a simple pattern, or ``None``."""
+def fallback_answer(
+    question: str, starter: Optional[str], repo: TransactionRepository, asked: Sequence[str] = ()
+) -> Optional[Reply]:
+    """A rules-engine answer for a starter or a simple pattern, or ``None``.
+    ``asked`` is the earlier questions; suggestions repeat none of them, nor this one."""
+    asked = [*asked, question]
     if starter:
-        return template_answer(starter, repo)
+        return template_answer(starter, repo, asked=asked)
     pattern = simple_pattern(question, repo)
     if pattern is None:
         return None
-    return template_answer(pattern[0], repo, pattern[1])
+    return template_answer(pattern[0], repo, pattern[1], asked=asked)
+
+
+# --- What would it take ---------------------------------------------------------------
+
+
+def _one(value: float) -> str:
+    return f"{value:.1f}"
+
+
+def what_if_note(text: str, first: dict[str, Any], follow_up: Optional[dict[str, Any]]) -> Optional[str]:
+    """A sentence built only from what_if results, added when an answer about a
+    copy still at or above the review threshold leaves out an indicator that
+    still fires (with its points), or the follow-up re-score. ``None`` when the
+    answer already says it all, or the copy fell below the threshold."""
+    rescored = first["rescored"]
+    if not rescored["flagged_for_review"]:
+        return None
+    lowered = text.casefold()
+    missing = [
+        i for i in rescored["indicators"]
+        if i["indicator"].casefold() not in lowered or _one(i["points"]) not in text
+    ]
+    follow_missing = follow_up is not None and _one(follow_up["rescored"]["final_score"]) not in text
+    if not missing and not follow_missing:
+        return None
+    tid = first["transaction_id"]
+    still = ", ".join(f"{i['indicator']} {_one(i['points'])}" for i in rescored["indicators"])
+    note = (
+        f"With {', '.join(first['changes'])}, the copy of {ref_label(tid)} [{tid}] scores "
+        f"{_one(rescored['final_score'])}, still at or above the review threshold of "
+        f"{_one(rescored['review_threshold'])}; still firing: {still}."
+    )
+    if follow_up is not None:
+        f = follow_up["rescored"]
+        where = "below" if not f["flagged_for_review"] else "still at or above"
+        note += (
+            f" Re-scored again with {follow_up['change']}, aimed at {follow_up['targets_indicator']}, "
+            f"it scores {_one(f['final_score'])}, {where} the review threshold."
+        )
+    return note
 
 
 # --- Cache ----------------------------------------------------------------------------
@@ -834,9 +955,15 @@ def chat(
     calls = 0
     served: Optional[str] = None
     capped = False
+    # The first what-if this answer ran, and the follow-up re-score if one ran.
+    what_ifs: list[tuple[dict[str, Any], Optional[dict[str, Any]]]] = []
 
     def finish(text: str) -> Reply:
         text, unparsed = normalise(text.strip())
+        if not unparsed and what_ifs:
+            note = what_if_note(text, *what_ifs[0])
+            if note:
+                text = f"{text} {note}"
         problem = (
             Problem("unknown_reference", unparsed[0]) if unparsed
             else check(text, seen, grounded_values(contents))
@@ -850,11 +977,14 @@ def chat(
         if capped:
             segments = [{"type": "text", "text": STOPPED_EARLY}, *segments]
         return Reply(segments=segments, steps=steps, cited=cited, model=served,
-                     incomplete=capped, suggestions=suggestions_for(cited, capped))
+                     incomplete=capped, suggestions=suggestions_for(cited, capped, asked))
 
     def so_far() -> Reply:
         return Reply(segments=_so_far(steps), steps=steps, incomplete=True,
-                     suggestions=suggestions_for([], True), model=served)
+                     suggestions=suggestions_for([], True, asked), model=served)
+
+    # The questions already asked, latest last: chips never repeat one.
+    asked = [*(t.text for t in history if t.role == "user"), question]
 
     while True:
         if not spend_call():
@@ -931,11 +1061,28 @@ def chat(
                 result, is_error = agent_tools.run(repo, name, raw)
                 if not repeat:
                     new_lookups += 1
-            content = agent_tools.to_json(result)
             step = Step(name, agent_tools.step_label(name, raw), not is_error,
                         agent_tools.result_summary(name, result), raw)
             steps.append(step)
             on_step(step)
+            if name == "what_if" and not is_error and not what_ifs:
+                # Still flagged: re-score once more with a change aimed at the
+                # largest remaining indicator, as its own step within the cap.
+                follow_up = None
+                nxt = agent_tools.next_change(repo, raw) if result["rescored"]["flagged_for_review"] else None
+                if nxt is not None and new_lookups < MAX_STEPS:
+                    second, failed = agent_tools.run(repo, "what_if", nxt["args"])
+                    if not failed:
+                        new_lookups += 1
+                        follow_up = {"targets_indicator": nxt["indicator"], "change": nxt["change"], **second}
+                        step2 = Step("what_if", agent_tools.step_label("what_if", nxt["args"]), True,
+                                     agent_tools.result_summary("what_if", second), nxt["args"])
+                        steps.append(step2)
+                        on_step(step2)
+                what_ifs.append((result, follow_up))
+                if follow_up is not None:
+                    result = {**result, "next_try": follow_up}
+            content = agent_tools.to_json(result)
             if not is_error:
                 seen.update(_ANY_ID_RE.findall(content))
                 contents.append(content)

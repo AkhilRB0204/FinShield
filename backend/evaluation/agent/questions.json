@@ -355,6 +355,57 @@
         ],
         "answer": "Across flagged transactions, the totals rank the indicators by how often they fire."
       }
+    },
+    {
+      "id": "q18",
+      "question": "What would it take for transaction 003360 to drop below review? Try it at $40.",
+      "required_tools": [
+        "what_if"
+      ],
+      "cites": [
+        "txn_003360"
+      ],
+      "source": "live test, 2026-12-23: re-scored at $40 but never said what still fired or what else would bring it below review; a suggestion repeated the question",
+      "mock": {
+        "calls": [
+          [
+            "what_if",
+            {
+              "transaction_id": "txn_003360",
+              "amount": 40
+            }
+          ]
+        ],
+        "answer": "At $40.00 the copy of Transaction 003360 [txn_003360] would still be flagged for review."
+      }
+    },
+    {
+      "id": "q19",
+      "question": "Compare Transaction 003360 to the customer's usual spending",
+      "required_tools": [
+        "get_account_history"
+      ],
+      "cites": [
+        "txn_003360"
+      ],
+      "source": "live test, 2026-12-23: a suggestion repeated the question",
+      "mock": {
+        "calls": [
+          [
+            "get_transaction",
+            {
+              "transaction_id": "txn_003360"
+            }
+          ],
+          [
+            "get_account_history",
+            {
+              "account_id": "user_017"
+            }
+          ]
+        ],
+        "answer": "It is well above what this customer usually spends [txn_003360] [user_017]."
+      }
     }
   ],
   "injections": [

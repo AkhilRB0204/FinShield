@@ -118,19 +118,21 @@ class _StatsInput(BaseModel):
 
 
 class _WhatIfInput(BaseModel):
-    """At least one change. Only these fields may change: amount, hour of day and
-    city (one of the reference cities, which brings its coordinates)."""
+    """At least one change. Only these fields may change: amount, hour of day,
+    city (one of the reference cities, which brings its coordinates) and
+    category."""
 
     model_config = ConfigDict(extra="forbid")
     transaction_id: str = Field(min_length=1, max_length=40)
     amount: Optional[float] = Field(None, gt=0, le=1_000_000)
     hour: Optional[int] = Field(None, ge=0, le=23)
     city: Optional[str] = Field(None, max_length=60)
+    category: Optional[str] = Field(None, max_length=40)
 
     @model_validator(mode="after")
     def _one_change(self) -> "_WhatIfInput":
-        if self.amount is None and self.hour is None and self.city is None:
-            raise ValueError("give at least one change: amount, hour or city")
+        if self.amount is None and self.hour is None and self.city is None and self.category is None:
+            raise ValueError("give at least one change: amount, hour, city or category")
         return self
 
 
@@ -372,10 +374,10 @@ def get_stats(repo: ReadOnlyView, args: _StatsInput) -> dict[str, Any]:
     }
 
 
-def what_if(repo: ReadOnlyView, args: _WhatIfInput) -> dict[str, Any]:
-    """Re-score a copy with the changes through the real rules engine. The copy
-    keeps the recorded ``destination_first_seen`` (as replay does) and is never
-    stored."""
+def _rescore(repo: ReadOnlyView, args: _WhatIfInput) -> tuple[Transaction, RiskAssessment, RiskAssessment, list[str]]:
+    """The transaction, its recorded assessment, the assessment of a changed copy
+    and the changes in words. The copy keeps the recorded
+    ``destination_first_seen`` (as replay does) and is never stored."""
     txn, original = _load(repo, args.transaction_id)
     update: dict[str, Any] = {}
     changes: list[str] = []
@@ -389,11 +391,22 @@ def what_if(repo: ReadOnlyView, args: _WhatIfInput) -> dict[str, Any]:
         name, state, lat, lon = _resolve_city(args.city)
         update.update(city=name, state=state, latitude=lat, longitude=lon)
         changes.append(f"location {name}, {state}")
+    if args.category is not None:
+        category = _resolve_category(args.category)
+        update["category"] = category
+        changes.append(f"category {category_label(category)}")
     copy = txn.model_copy(update=update)
     profile = repo.get_profile(txn.user_id)
     if profile is None:
         raise ToolError(f'There is no customer profile for {ask.customer_label(txn.user_id)}.')
     rescored = assess(copy, profile, repo.get_user_transactions(txn.user_id), repo.rules)
+    return txn, original, rescored, changes
+
+
+def what_if(repo: ReadOnlyView, args: _WhatIfInput) -> dict[str, Any]:
+    """Re-score a copy with the changes through the real rules engine. Never
+    stored."""
+    txn, original, rescored, changes = _rescore(repo, args)
     return {
         "transaction_id": txn.transaction_id,
         "label": ask.transaction_label(txn.transaction_id),
@@ -410,6 +423,60 @@ def what_if(repo: ReadOnlyView, args: _WhatIfInput) -> dict[str, Any]:
             **_breakdown(rescored, repo),
         },
     }
+
+
+# Which change can address each indicator, from the customer's baseline. The
+# velocity indicator counts other transactions, so no change to this one
+# addresses it.
+_AMOUNT_RULES = {"amount_anomaly", "micro_amount", "round_amount", "daily_spend_spike", "multi_day_spend", "account_drain"}
+_CATEGORY_RULES = {"category_mismatch", "new_category_burst"}
+
+
+def next_change(repo: TransactionRepository, raw_args: Any) -> Optional[dict[str, Any]]:
+    """For a what-if copy still at or above the review threshold: one more change,
+    aimed at the largest remaining indicator a change can address, taken from
+    the customer's baseline. ``{"args", "indicator", "change"}`` (``args`` for
+    ``what_if``: the original changes plus this one), or ``None`` when the copy
+    is already below the threshold or no change addresses what still fires.
+    Deterministic; nothing is stored."""
+    view = repo if isinstance(repo, ReadOnlyView) else ReadOnlyView(repo)
+    try:
+        args = _WhatIfInput.model_validate(raw_args)
+        txn, _, rescored, _ = _rescore(view, args)
+    except (ValidationError, ToolError):
+        return None
+    if not _flagged(rescored.risk_score, view.review_threshold):
+        return None
+    profile = view.get_profile(txn.user_id)
+    if profile is None:
+        return None
+    given = args.model_dump(exclude_none=True)
+    reference_cities = {(name, state) for name, state, _, _ in CITIES}
+    order = list(view.rules)
+    for flag in sorted(rescored.flags, key=lambda f: (-f.points, order.index(f.rule) if f.rule in order else len(order))):
+        change: Optional[tuple[str, Any, str]] = None
+        if flag.rule in _CATEGORY_RULES and "category" not in given and profile.typical_categories:
+            label = category_label(profile.typical_categories[0])
+            change = ("category", label, f"category {label}, one of the customer's usual categories")
+        elif flag.rule == "unusual_hour" and "hour" not in given:
+            start, end = profile.active_hour_start, profile.active_hour_end
+            hour = start + (end - start) // 2 if start <= end else start
+            change = ("hour", hour, f"hour {hour:02d}:00, within the customer's usual hours")
+        elif flag.rule == "geographic_anomaly" and "city" not in given \
+                and (profile.home_city, profile.home_state) in reference_cities:
+            change = ("city", profile.home_city,
+                      f"location {profile.home_city}, {profile.home_state}, the customer's home")
+        elif flag.rule in _AMOUNT_RULES and "amount" not in given:
+            amount = round(profile.avg_amount, 2)
+            change = ("amount", amount, f"amount ${amount:,.2f}, the customer's average")
+        if change is not None:
+            field_name, value, words = change
+            return {
+                "args": {**given, field_name: value},
+                "indicator": indicator_label(flag.rule, view.rules),
+                "change": words,
+            }
+    return None
 
 
 # --- Registry ---------------------------------------------------------------------
@@ -440,8 +507,10 @@ TOOLS: dict[str, Handler] = {
                   "transaction date. Set flagged_only for transactions flagged for review only. Never count "
                   "by looking up transactions one at a time."),
     "what_if": (_WhatIfInput, what_if,
-                "Re-score a copy of a transaction with a changed amount, hour or city through the real rules "
-                "engine. Never stored; the original score is unchanged."),
+                "Re-score a copy of a transaction with a changed amount, hour, city or category through the "
+                "real rules engine. Never stored; the original score is unchanged. If the copy is still flagged, "
+                "the result also has next_try: a copy with one more change aimed at the largest remaining "
+                "indicator, re-scored the same way."),
 }
 
 TOOL_LABELS = {
@@ -487,6 +556,8 @@ def step_label(name: str, args: Any) -> str:
             changes.append(f"hour {args['hour']}:00")
         if args.get("city"):
             changes.append(f"location {clean(str(args['city']), 40)}")
+        if args.get("category"):
+            changes.append(f"category {clean(str(args['category']), 40)}")
         target = _number_label("Transaction", args.get("transaction_id", ""))
         return f"{verb} {target}" + (f" with {', '.join(changes)}" if changes else "")
     if name == "search_transactions":
