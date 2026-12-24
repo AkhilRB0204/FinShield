@@ -71,11 +71,6 @@ class Metrics:
     def false_positive_rate(self) -> float:
         return self.false_positives / self.legitimate if self.legitimate else 0.0
 
-    @property
-    def transaction_recall(self) -> float:
-        return self.fraud_transactions_flagged / self.fraud_transactions if self.fraud_transactions else 0.0
-
-
 def generated_datasets(seeds: Iterable[int] = DEFAULT_SEEDS) -> list[Dataset]:
     """One generated dataset per seed, with the generator's default settings."""
     return [generate_dataset(seed=seed) for seed in seeds]

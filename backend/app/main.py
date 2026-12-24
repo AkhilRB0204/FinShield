@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 from . import agent, cases, confirmations
 from .ask import AskUnavailable
 from .ask import answer as answer_question
-from .detection import assess, category_label, compound_multiplier, transaction_subject
+from .detection import assess, category_label, transaction_subject
 from . import auth, limits, llm
 from .explainer import Explanation, explain, indicator_label
 from .generator import CITIES, haversine_miles
@@ -43,6 +43,7 @@ from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
 from . import memdebug, monitoring
+from .lru import LockTable, LRUCache
 from .audit import record_explanation
 from .models import (
     Case,
@@ -68,7 +69,7 @@ from .repository import InMemoryRepository, TransactionRepository
 from .reviews import review_stats
 from .sql_repository import SqliteRepository
 from .rules import MAX_SCORE, UNCORROBORATED_MAX_SCORE, RuleConfig
-from .scoring import score_cap
+from .scoring import breakdown_figures
 from .shadow import DEFAULT_EXAMPLES, MAX_EXAMPLES, SHADOW_ENV, ShadowSetting, ShadowSummary, shadow_from_env
 
 load_dotenv()
@@ -465,21 +466,18 @@ class ScoreBreakdown(BaseModel):
     def of(
         cls, assessment: RiskAssessment, review_threshold: float, rules: Optional[Mapping[str, RuleConfig]] = None
     ) -> "ScoreBreakdown":
-        points = sum(f.points for f in assessment.flags)
-        multiplier = compound_multiplier(len(assessment.flags))
-        uncapped = points * multiplier
-        cap = score_cap(assessment.flags, rules)
+        figures = breakdown_figures(assessment, rules)
         return cls(
-            indicator_points=points,
-            compound_multiplier=multiplier,
-            compound_bonus=uncapped - points,
-            uncapped_score=uncapped,
-            cap=cap,
-            capped=uncapped > cap,
+            indicator_points=figures.indicator_points,
+            compound_multiplier=figures.compound_multiplier,
+            compound_bonus=figures.compound_bonus,
+            uncapped_score=figures.uncapped_score,
+            cap=figures.cap,
+            capped=figures.capped,
             cap_reason=(
                 f"Held at {UNCORROBORATED_MAX_SCORE:g} because only the purchase itself stands out: "
                 "a higher score needs another signal, such as an unusual place, hour or pace."
-                if cap < MAX_SCORE and uncapped > cap
+                if figures.cap < MAX_SCORE and figures.capped
                 else None
             ),
             max_score=MAX_SCORE,
@@ -595,18 +593,20 @@ def explanation_source(written: Explanation) -> ExplanationSource:
 # the provider and model that wrote them. Stored assessments never change, so an
 # explanation written once can be served again without another model call.
 # Fallbacks are not kept: the next request should get a chance at the model.
-_EXPLANATION_CACHE: dict[tuple[str, str, str], Explanation] = {}
+# Model-written explanations of stored transactions, least recently used
+# evicted first once full (the old cache emptied itself at the limit).
 _EXPLANATION_CACHE_MAX = 10_000
+_EXPLANATION_CACHE: LRUCache = LRUCache(_EXPLANATION_CACHE_MAX)
 
 # One lock per cache key, so readers who open the same transaction at the same
 # moment wait for the first explanation instead of each calling the model.
-_EXPLANATION_LOCKS: dict[tuple[str, str, str], threading.Lock] = {}
-_EXPLANATION_LOCKS_GUARD = threading.Lock()
+# Bounded too; a lock that is held is never evicted.
+_EXPLANATION_LOCKS_MAX = 1_024
+_EXPLANATION_LOCKS = LockTable(_EXPLANATION_LOCKS_MAX)
 
 
 def _explanation_lock(key: tuple[str, str, str]) -> threading.Lock:
-    with _EXPLANATION_LOCKS_GUARD:
-        return _EXPLANATION_LOCKS.setdefault(key, threading.Lock())
+    return _EXPLANATION_LOCKS.lock_for(key)
 
 
 def _explain(
@@ -629,8 +629,6 @@ def _explain(
             return _EXPLANATION_CACHE[key]
         written = _explain_now(http_request, subject, assessment, rules)
         if written.source == "model":
-            if len(_EXPLANATION_CACHE) >= _EXPLANATION_CACHE_MAX:
-                _EXPLANATION_CACHE.clear()
             _EXPLANATION_CACHE[key] = written
     return written
 

@@ -313,7 +313,6 @@ export function getReviewStats({ signal } = {}) {
 // A question can take several model turns, each with lookups.
 const ASK_TIMEOUT_MS = 150_000;
 
-/** Answer a question about the dataset from lookups only. */
 /**
  * The analyst chat (`POST /ask/chat`), as server-sent events. Calls
  * `onEvent(name, data)` for each event as it arrives (`state`, `step`,
@@ -389,16 +388,6 @@ export async function streamChat(body, { signal, onEvent }) {
   }
 }
 
-export function askQuestion(question, { signal } = {}) {
-  return request("/ask", {
-    method: "POST",
-    body: { question },
-    signal,
-    timeoutMs: ASK_TIMEOUT_MS,
-    untracked: true,
-    auth: true,
-  });
-}
 
 // --- Cases ----------------------------------------------------------------------
 

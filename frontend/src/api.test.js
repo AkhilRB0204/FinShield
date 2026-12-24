@@ -30,13 +30,12 @@ describe("the demo API key", () => {
     const api = await loadApi("demo-key-for-tests");
     await api.analyzeTransaction({ user_id: "user_001" });
     await api.analyzeMessage("hello");
-    await api.askQuestion("How many customers?");
     await api.reviewTransaction("txn_000001", { decision: "confirmed" });
     await api.getTransaction("txn_000001");
     for (const call of fetchMock.mock.calls) {
       expect(headersOf(call).get("X-API-Key")).toBe("demo-key-for-tests");
     }
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("is not sent on public reads, which then need no preflight", async () => {

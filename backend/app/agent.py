@@ -134,7 +134,6 @@ class Reply:
     incomplete: bool = False
     # A link to the review screen, for requests to act.
     review_link: Optional[str] = None
-    model_calls: int = 0
     # The model the provider says answered, from its last response; None when no model was used.
     model: Optional[str] = None
 
@@ -795,6 +794,7 @@ def chat(
     on_step: Callable[[Step], None] = lambda step: None,
     spend_call: Callable[[], bool] = lambda: True,
     on_reject: Callable[[str, str], None] = lambda problem, text: None,
+    deadline: Optional[llm.Deadline] = None,
 ) -> Reply:
     """Answer ``question`` in the conversation ``history``. ``context`` is an id
     the page was opened about ("txn_…" or "case-…"). ``on_step`` hears each
@@ -828,6 +828,7 @@ def chat(
         messages.append({"role": "assistant", "content": "Noted."})
     messages.append({"role": "user", "content": question})
 
+    deadline = deadline or llm.Deadline()  # The whole answer ends by llm.ANSWER_DEADLINE.
     steps: list[Step] = []
     new_lookups = 0
     calls = 0
@@ -848,11 +849,11 @@ def chat(
         segments = segments_of(text)
         if capped:
             segments = [{"type": "text", "text": STOPPED_EARLY}, *segments]
-        return Reply(segments=segments, steps=steps, cited=cited, model_calls=calls, model=served,
+        return Reply(segments=segments, steps=steps, cited=cited, model=served,
                      incomplete=capped, suggestions=suggestions_for(cited, capped))
 
     def so_far() -> Reply:
-        return Reply(segments=_so_far(steps), steps=steps, incomplete=True, model_calls=calls,
+        return Reply(segments=_so_far(steps), steps=steps, incomplete=True,
                      suggestions=suggestions_for([], True), model=served)
 
     while True:
@@ -860,11 +861,16 @@ def chat(
             if steps:
                 return so_far()
             raise AgentUnavailable("budget")
+        if deadline.expired():
+            logger.warning("Analyst answer ran out of time after %d model calls", calls)
+            if steps:
+                return so_far()
+            raise AgentUnavailable("model_unavailable")
         request: dict[str, Any] = {"model": model, "messages": messages, "tools": tools, "max_tokens": MAX_TOKENS}
         if capped:
             request["tool_choice"] = "none"
         try:
-            response = client.chat.completions.create(**request)
+            response = llm.bounded(client, deadline).chat.completions.create(**request)
         except Exception as err:  # Questions are never load-bearing: detection has already run.
             logger.warning("Analyst call failed", exc_info=True)
             if capped:

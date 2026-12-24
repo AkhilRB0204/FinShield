@@ -24,8 +24,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, Literal, Optional
+from typing import Any, Callable, TYPE_CHECKING, Literal, Optional
 
 try:  # Optional at runtime: detection and the fallback never need it.
     import openai
@@ -123,10 +124,6 @@ def is_configured() -> bool:
     return False
 
 
-def display_name() -> str:
-    return DISPLAY_NAMES[provider()]
-
-
 def model_name() -> str:
     """The model to call: ``LLM_MODEL`` when set, else the provider's default."""
     override = os.environ.get("LLM_MODEL", "").strip()
@@ -136,6 +133,41 @@ def model_name() -> str:
 
 
 _OPENAI_CLIENTS: dict[str, "OpenAI"] = {}
+
+# Outbound limits for every model call. One call waits at most CALL_TIMEOUT
+# seconds and is retried at most MAX_RETRIES times (the SDK's default is 2). A
+# whole answer, which can take several calls, ends by ANSWER_DEADLINE seconds:
+# ``bounded`` gives each call only the time the answer has left.
+CALL_TIMEOUT = 60.0
+MAX_RETRIES = 1
+ANSWER_DEADLINE = 90.0
+
+
+class Deadline:
+    """The time one answer has left. ``clock`` is injectable for tests."""
+
+    def __init__(self, seconds: float = ANSWER_DEADLINE, clock: Callable[[], float] = time.monotonic):
+        self._clock = clock
+        self._end = clock() + seconds
+
+    def remaining(self) -> float:
+        return max(0.0, self._end - self._clock())
+
+    def expired(self) -> bool:
+        return self.remaining() <= 0.0
+
+
+def bounded(client: Any, deadline: Deadline) -> Any:
+    """``client`` limited to what ``deadline`` has left: each attempt gets the
+    remaining time divided across its attempts, capped at CALL_TIMEOUT, so the
+    call and its retry together never outlast the answer. Clients without
+    ``with_options`` (test doubles, the replay cache) are returned unchanged; the
+    request body is never altered, so replay caches still match."""
+    with_options = getattr(client, "with_options", None)
+    if with_options is None:
+        return client
+    per_attempt = min(CALL_TIMEOUT, deadline.remaining() / (MAX_RETRIES + 1))
+    return with_options(timeout=max(1.0, per_attempt), max_retries=MAX_RETRIES)
 
 
 def openai_client() -> Optional["OpenAI"]:
@@ -153,5 +185,7 @@ def openai_client() -> Optional["OpenAI"]:
         base_url = os.environ.get("OLLAMA_BASE_URL", OLLAMA_BASE_URL_DEFAULT)
     cache_key = f"{chosen}:{base_url}"
     if cache_key not in _OPENAI_CLIENTS:
-        _OPENAI_CLIENTS[cache_key] = openai.OpenAI(api_key=key, base_url=base_url, timeout=60.0)
+        _OPENAI_CLIENTS[cache_key] = openai.OpenAI(
+            api_key=key, base_url=base_url, timeout=CALL_TIMEOUT, max_retries=MAX_RETRIES
+        )
     return _OPENAI_CLIENTS[cache_key]

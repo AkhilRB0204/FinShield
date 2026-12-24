@@ -31,10 +31,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
-from .audit import audit_record, utc_now
-from .enrichment import enrich_destinations
+from .audit import utc_now
+from .pipeline import ScoredDataset, score_dataset
 from .memdebug import mem_step
-from .detection import assess_all
 from .generator import generate_dataset
 from .registry_version import UNRELEASED, RegistryVersion, current_version, label_for
 from .models import (
@@ -272,17 +271,15 @@ class SqliteRepository:
                 "SqliteRepository.open, or move the file aside to build a new one."
             )
         self.review_threshold = review_threshold
-        self.registry_version = current_version(rules, review_threshold)
 
         profiles = list(profiles)
-        # Enrichment runs before scoring: bank-wide facts become fields on each transaction.
-        with mem_step("sqlite: enrichment"):
-            chronological = enrich_destinations(transactions)
-        with mem_step("sqlite: scoring"):
-            assessments = assess_all(chronological, profiles, rules)
+        # Enrich, score and version, as every store does (``pipeline.score_dataset``).
+        scored = score_dataset(profiles, transactions, rules, review_threshold,
+                               step=lambda name: mem_step(f"sqlite: {name}"))
+        self.registry_version = scored.version
         scored_at = self.now()
         try:
-            self._build(profiles, chronological, assessments, scored_at)
+            self._build(profiles, scored, scored_at)
         except BaseException:
             self._db.rollback()
             self._db.close()
@@ -307,7 +304,8 @@ class SqliteRepository:
         with self._lock:
             return {r[0] for r in self._db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
-    def _build(self, profiles: list[UserProfile], chronological: list[Transaction], assessments, scored_at: datetime) -> None:
+    def _build(self, profiles: list[UserProfile], scored: ScoredDataset, scored_at: datetime) -> None:
+        chronological, assessments = scored.transactions, scored.assessments
         """Schema and data in a single transaction: SQLite's DDL is transactional,
         so a failure anywhere leaves the file as it was. Each step is measured
         when MEM_DEBUG is set (``app.memdebug``)."""
@@ -360,11 +358,7 @@ class SqliteRepository:
             with mem_step("sqlite: audit writes"):
                 self._db.executemany(
                     f"INSERT INTO audit_records ({_AUDIT_INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [
-                        _audit_row(audit_record(a, self.registry_version, self.review_threshold, scored_at,
-                                                destination_first_seen=t.destination_first_seen))
-                        for a, t in zip(assessments, chronological)
-                    ],
+                    [_audit_row(record) for record in scored.audit_records(self.review_threshold, scored_at)],
                 )
             with mem_step("sqlite: commit"):
                 self._db.commit()
