@@ -43,6 +43,7 @@ from .message_detection import assess_message, message_subject
 from .message_rules import MESSAGE_RULES
 from .message_rules import REVIEW_THRESHOLD as MESSAGE_REVIEW_THRESHOLD
 from . import memdebug, monitoring
+from .lru import LockTable, LRUCache
 from .audit import record_explanation
 from .models import (
     Case,
@@ -595,18 +596,20 @@ def explanation_source(written: Explanation) -> ExplanationSource:
 # the provider and model that wrote them. Stored assessments never change, so an
 # explanation written once can be served again without another model call.
 # Fallbacks are not kept: the next request should get a chance at the model.
-_EXPLANATION_CACHE: dict[tuple[str, str, str], Explanation] = {}
+# Model-written explanations of stored transactions, least recently used
+# evicted first once full (the old cache emptied itself at the limit).
 _EXPLANATION_CACHE_MAX = 10_000
+_EXPLANATION_CACHE: LRUCache = LRUCache(_EXPLANATION_CACHE_MAX)
 
 # One lock per cache key, so readers who open the same transaction at the same
 # moment wait for the first explanation instead of each calling the model.
-_EXPLANATION_LOCKS: dict[tuple[str, str, str], threading.Lock] = {}
-_EXPLANATION_LOCKS_GUARD = threading.Lock()
+# Bounded too; a lock that is held is never evicted.
+_EXPLANATION_LOCKS_MAX = 1_024
+_EXPLANATION_LOCKS = LockTable(_EXPLANATION_LOCKS_MAX)
 
 
 def _explanation_lock(key: tuple[str, str, str]) -> threading.Lock:
-    with _EXPLANATION_LOCKS_GUARD:
-        return _EXPLANATION_LOCKS.setdefault(key, threading.Lock())
+    return _EXPLANATION_LOCKS.lock_for(key)
 
 
 def _explain(
@@ -629,8 +632,6 @@ def _explain(
             return _EXPLANATION_CACHE[key]
         written = _explain_now(http_request, subject, assessment, rules)
         if written.source == "model":
-            if len(_EXPLANATION_CACHE) >= _EXPLANATION_CACHE_MAX:
-                _EXPLANATION_CACHE.clear()
             _EXPLANATION_CACHE[key] = written
     return written
 
