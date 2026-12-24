@@ -5,6 +5,7 @@ import { streamChat } from "../api.js";
 import Avatar from "../components/Avatar.jsx";
 import Disclosure from "../components/Disclosure.jsx";
 import ErrorNotice from "../components/ErrorNotice.jsx";
+import PrivacyNotice, { HiddenNote } from "../components/PrivacyNotice.jsx";
 
 /**
  * The FinShield analyst: a multi-turn chat that investigates with read-only
@@ -174,6 +175,7 @@ export default function AskChat({ about = null }) {
                 source: data.source,
                 incomplete: data.incomplete,
                 reviewLink: data.review_link,
+                hidden: Boolean(data.personal_details_hidden),
               }));
           },
         },
@@ -265,6 +267,7 @@ export default function AskChat({ about = null }) {
           ask(draft);
         }}
       >
+        <PrivacyNotice />
         <label className="visually-hidden" htmlFor={`${id}-q`}>
           Ask the FinShield analyst
         </label>
@@ -337,6 +340,7 @@ function AssistantTurn({ turn, onAsk, busy }) {
           <>
             {turn.source === "rules_engine" && <p className="chat-source">{RULES_ENGINE_LABEL}</p>}
             <AnswerText segments={turn.segments} />
+            {turn.hidden && <HiddenNote />}
           </>
         )}
         {turn.reviewLink && (

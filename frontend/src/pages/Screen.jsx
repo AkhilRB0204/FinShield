@@ -6,6 +6,7 @@ import AnalysisResult from "../components/AnalysisResult.jsx";
 import Band from "../components/Band.jsx";
 import { SCREEN_EXAMPLES } from "./screenExamples.js";
 import "./Screen.css";
+import PrivacyNotice from "../components/PrivacyNotice.jsx";
 
 // Matches the API's limit.
 const MAX_LENGTH = 20_000;
@@ -60,6 +61,7 @@ export default function Screen() {
             screen(text);
           }}
         >
+          <PrivacyNotice />
           <div className="example-row" role="group" aria-labelledby={`${id}-examples`}>
             <p id={`${id}-examples`} className="example-row-label">
               Try an example

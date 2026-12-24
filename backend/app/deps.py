@@ -231,10 +231,13 @@ class ExplanationParts(BaseModel):
     summary: str
     indicators_mentioned: list[str]
     caveats: list[str]
+    # Personal details were taken out of what was sent to the model.
+    personal_details_hidden: bool = False
 
     @classmethod
     def of(cls, written: Explanation) -> "ExplanationParts":
-        return cls(summary=written.summary, indicators_mentioned=written.indicators_mentioned, caveats=written.caveats)
+        return cls(summary=written.summary, indicators_mentioned=written.indicators_mentioned, caveats=written.caveats,
+                   personal_details_hidden=written.personal_details_hidden)
 
 
 def explanation_source(written: Explanation) -> ExplanationSource:

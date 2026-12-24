@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Callable, Iterable, Optional, Sequence
 
-from . import llm
+from . import llm, privacy
 from .detection import _money, category_label
 from .explainer import indicator_label, writing_violation
 from .models import (
@@ -386,10 +386,10 @@ def draft_summary(
         response = client.chat.completions.create(
             model=llm.model_name(),
             max_tokens=SUMMARY_MAX_TOKENS,
-            messages=[
+            messages=privacy.redact_messages([
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": _prompt(case, entries)},
-            ],
+            ])[0],  # personal details never reach the model
         )
         text = " ".join((response.choices[0].message.content or "").split())
     except Exception:  # The summary is never load-bearing.

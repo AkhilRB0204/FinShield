@@ -35,7 +35,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal, Optional, Sequence
 
-from . import agent_tools, ask, cases, llm
+from . import agent_tools, ask, cases, llm, privacy
 from .explainer import writing_violation
 from .registry_version import version_id
 from .repository import TransactionRepository
@@ -142,6 +142,8 @@ class Reply:
     review_link: Optional[str] = None
     # The model the provider says answered, from its last response; None when no model was used.
     model: Optional[str] = None
+    # Personal details were taken out of what was sent to the model.
+    personal_details_hidden: bool = False
 
     @property
     def text(self) -> str:
@@ -983,12 +985,15 @@ def chat(
         if capped:
             segments = [{"type": "text", "text": STOPPED_EARLY}, *segments]
         return Reply(segments=segments, steps=steps, cited=cited, model=served,
-                     incomplete=capped, suggestions=suggestions_for(cited, capped, asked))
+                     incomplete=capped, suggestions=suggestions_for(cited, capped, asked),
+                     personal_details_hidden=privacy_hidden[0])
 
     def so_far() -> Reply:
         return Reply(segments=_so_far(steps), steps=steps, incomplete=True,
-                     suggestions=suggestions_for([], True, asked), model=served)
+                     suggestions=suggestions_for([], True, asked), model=served,
+                     personal_details_hidden=privacy_hidden[0])
 
+    privacy_hidden = [False]
     # The questions already asked, latest last: chips never repeat one.
     asked = [*(t.text for t in history if t.role == "user"), question]
 
@@ -1002,7 +1007,10 @@ def chat(
             if steps:
                 return so_far()
             raise AgentUnavailable("model_unavailable")
-        request: dict[str, Any] = {"model": model, "messages": messages, "tools": tools, "max_tokens": MAX_TOKENS}
+        # The model gets a copy with personal details taken out; tools and checks use the originals.
+        sent, hidden_now = privacy.redact_messages(messages)
+        privacy_hidden[0] = privacy_hidden[0] or hidden_now
+        request: dict[str, Any] = {"model": model, "messages": sent, "tools": tools, "max_tokens": MAX_TOKENS}
         if capped:
             request["tool_choice"] = "none"
         try:

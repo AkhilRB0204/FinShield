@@ -29,7 +29,7 @@ from typing import Any, Callable, Mapping, Optional
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .detection import category_label, compound_multiplier
-from . import llm
+from . import llm, privacy
 from .explainer import indicator_label, writing_violation
 from .message_detection import assess_message
 from .message_rules import MESSAGE_RULES
@@ -812,7 +812,7 @@ def _answer_compatible(
         try:
             response = llm.bounded(client, deadline).chat.completions.create(
                 model=model,
-                messages=messages,
+                messages=privacy.redact_messages(messages)[0],  # personal details never reach the model
                 tools=tools,
                 max_tokens=COMPATIBLE_MAX_TOKENS,
             )
