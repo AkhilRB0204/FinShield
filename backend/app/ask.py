@@ -783,9 +783,15 @@ def compatible_tools() -> list[dict[str, Any]]:
 
 
 def _answer_compatible(
-    question: str, repo: TransactionRepository, client: Any = None, model: Optional[str] = None
+    question: str,
+    repo: TransactionRepository,
+    client: Any = None,
+    model: Optional[str] = None,
+    deadline: Optional[llm.Deadline] = None,
 ) -> Answer:
-    """The question loop on the OpenAI-compatible format used by Gemini and Ollama."""
+    """The question loop on the OpenAI-compatible format used by Gemini and Ollama.
+    The whole answer ends by ``deadline`` (``llm.ANSWER_DEADLINE`` by default)."""
+    deadline = deadline or llm.Deadline()
     client = client or llm.openai_client()
     model = model or llm.model_name()
     if client is None:
@@ -800,8 +806,11 @@ def _answer_compatible(
     seen_ids: set[str] = set()
 
     for round_number in range(MAX_ROUNDS):
+        if deadline.expired():
+            logger.warning("Question ran out of time after %d model calls", round_number)
+            raise AskUnavailable("model_unavailable")
         try:
-            response = client.chat.completions.create(
+            response = llm.bounded(client, deadline).chat.completions.create(
                 model=model,
                 messages=messages,
                 tools=tools,

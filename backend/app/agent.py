@@ -795,6 +795,7 @@ def chat(
     on_step: Callable[[Step], None] = lambda step: None,
     spend_call: Callable[[], bool] = lambda: True,
     on_reject: Callable[[str, str], None] = lambda problem, text: None,
+    deadline: Optional[llm.Deadline] = None,
 ) -> Reply:
     """Answer ``question`` in the conversation ``history``. ``context`` is an id
     the page was opened about ("txn_…" or "case-…"). ``on_step`` hears each
@@ -828,6 +829,7 @@ def chat(
         messages.append({"role": "assistant", "content": "Noted."})
     messages.append({"role": "user", "content": question})
 
+    deadline = deadline or llm.Deadline()  # The whole answer ends by llm.ANSWER_DEADLINE.
     steps: list[Step] = []
     new_lookups = 0
     calls = 0
@@ -860,11 +862,16 @@ def chat(
             if steps:
                 return so_far()
             raise AgentUnavailable("budget")
+        if deadline.expired():
+            logger.warning("Analyst answer ran out of time after %d model calls", calls)
+            if steps:
+                return so_far()
+            raise AgentUnavailable("model_unavailable")
         request: dict[str, Any] = {"model": model, "messages": messages, "tools": tools, "max_tokens": MAX_TOKENS}
         if capped:
             request["tool_choice"] = "none"
         try:
-            response = client.chat.completions.create(**request)
+            response = llm.bounded(client, deadline).chat.completions.create(**request)
         except Exception as err:  # Questions are never load-bearing: detection has already run.
             logger.warning("Analyst call failed", exc_info=True)
             if capped:
