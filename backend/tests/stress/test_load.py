@@ -6,6 +6,7 @@ server on a local port. Nothing here touches the deployed demo.
 
 from __future__ import annotations
 
+import logging
 import socket
 import statistics
 import threading
@@ -110,8 +111,16 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
+
 @pytest.fixture(scope="module")
 def server():
+    # uvicorn.Config applies its logging config to these loggers (log_level="error"
+    # sets uvicorn.error to ERROR); put them back afterwards so later tests that
+    # read INFO lines from them (tests/test_memdebug.py) still see them.
+    saved = {name: (lg.level, list(lg.handlers), lg.propagate, lg.disabled)
+             for name in _UVICORN_LOGGERS for lg in [logging.getLogger(name)]}
     port = _free_port()
     config = uvicorn.Config(api.app, host="127.0.0.1", port=port, log_level="error")
     instance = uvicorn.Server(config)
@@ -124,6 +133,12 @@ def server():
     yield f"http://127.0.0.1:{port}"
     instance.should_exit = True
     thread.join(timeout=10)
+    for name, (level, handlers, propagate, disabled) in saved.items():
+        lg = logging.getLogger(name)
+        lg.setLevel(level)
+        lg.handlers = handlers
+        lg.propagate = propagate
+        lg.disabled = disabled
 
 
 @pytest.mark.slow
