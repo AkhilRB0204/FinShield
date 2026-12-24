@@ -84,7 +84,8 @@ item mentioned before, look it up again.
 get_account_history for "normal behaviour" questions (with the account_id a \
 transaction lookup returned), and get_stats for any question across many \
 transactions, such as which indicators fire most often. Never look \
-transactions up one at a time to count them.
+transactions up one at a time to count them. For "the highest-scoring" \
+transaction, search with no risk-level filter: results come highest score first.
 - Answer the latest question. Earlier turns and earlier lookups are context.
 - Cite every specific transaction, case or customer you mention by putting its \
 id in square brackets straight after it: [txn_005503], [case-005503], \
@@ -178,11 +179,14 @@ def segments_of(text: str) -> list[dict[str, Any]]:
     position = 0
     for match in CITATION_RE.finditer(text):
         before = text[position : match.start()].rstrip()
-        # "Transaction [txn_003360]" would read "Transaction Transaction 003360".
+        # "Transaction [txn_003360]" and "Transaction 003360 [txn_003360]" would
+        # both read "Transaction 003360" twice: the link is the label.
         first = REF_RE.findall(match.group(1))[0]
         word = {"transaction": "Transaction", "case": "Case", "customer": "Customer"}[ref_kind(first)]
-        if re.search(rf"(?:^|\s){word}$", before, re.IGNORECASE):
-            before = before[: -len(word)].rstrip()
+        number = int(re.search(r"\d+", first).group(0))
+        written = re.search(rf"(?:^|(?<=\s)){word}(?:\s+#?0*{number})?$", before, re.IGNORECASE)
+        if written:
+            before = before[: written.start()].rstrip()
         if before:
             out.append({"type": "text", "text": before + " "})
         for i, ref in enumerate(REF_RE.findall(match.group(1))):
@@ -356,7 +360,9 @@ def link_mentions(text: str, seen: set[str]) -> str:
         return f"[{ref}]" if ref in seen and match.group(1) != "Customer" else match.group(0)
 
     parts = re.split(r"(\[[^\]]*\])", text)  # Leave existing citations alone.
-    return "".join(p if p.startswith("[") else _MENTION_RE.sub(link, p) for p in parts)
+    linked = "".join(p if p.startswith("[") else _MENTION_RE.sub(link, p) for p in parts)
+    # "Transaction 003360 [txn_003360]" has just become two links to the same item: keep one.
+    return re.sub(rf"\[({_REF})\]\s*(?=\[\1\])", "", linked)
 
 
 def check(text: str, seen: set[str], grounded: Optional[set[float]] = None) -> Optional[Problem]:
