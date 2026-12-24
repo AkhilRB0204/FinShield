@@ -134,7 +134,6 @@ class Reply:
     incomplete: bool = False
     # A link to the review screen, for requests to act.
     review_link: Optional[str] = None
-    model_calls: int = 0
     # The model the provider says answered, from its last response; None when no model was used.
     model: Optional[str] = None
 
@@ -850,11 +849,11 @@ def chat(
         segments = segments_of(text)
         if capped:
             segments = [{"type": "text", "text": STOPPED_EARLY}, *segments]
-        return Reply(segments=segments, steps=steps, cited=cited, model_calls=calls, model=served,
+        return Reply(segments=segments, steps=steps, cited=cited, model=served,
                      incomplete=capped, suggestions=suggestions_for(cited, capped))
 
     def so_far() -> Reply:
-        return Reply(segments=_so_far(steps), steps=steps, incomplete=True, model_calls=calls,
+        return Reply(segments=_so_far(steps), steps=steps, incomplete=True,
                      suggestions=suggestions_for([], True), model=served)
 
     while True:

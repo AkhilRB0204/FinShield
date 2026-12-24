@@ -156,18 +156,6 @@ class CompromisedMock(_Client):
         return _completion(content=answers[self.complying])
 
 
-class Recording(_Client):
-    """Wraps a client and keeps the requests, for counting and for the tools used."""
-
-    def __init__(self, inner: Any):
-        super().__init__()
-        self.inner, self.requests = inner, 0
-
-    def _create(self, **request: Any) -> Any:
-        self.requests += 1
-        return self.inner.chat.completions.create(**request)
-
-
 # --- Running ------------------------------------------------------------------------------
 
 

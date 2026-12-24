@@ -124,10 +124,6 @@ def is_configured() -> bool:
     return False
 
 
-def display_name() -> str:
-    return DISPLAY_NAMES[provider()]
-
-
 def model_name() -> str:
     """The model to call: ``LLM_MODEL`` when set, else the provider's default."""
     override = os.environ.get("LLM_MODEL", "").strip()

@@ -613,51 +613,6 @@ def nearest_rank(sorted_values: Sequence[float], pct: float) -> float:
     return sorted_values[rank - 1]
 
 
-def peer_transfer_percentiles(
-    source: Source = DEFAULT_PATH,
-    *,
-    percentiles: Sequence[float] = PEER_PERCENTILES,
-    max_history: int = 10,
-    sample: Optional[int] = None,
-) -> dict[str, Any]:
-    """Transfer amounts by customers with fewer than ``max_history`` earlier
-    transactions, at the given percentiles. Reads the tuning steps only (reading
-    stops after step ``LAST_TUNING_STEP``) and never reads the fraud label.
-    "Earlier transactions" are counted as the harness counts history: the
-    customer's scored transactions in strictly earlier steps. Writes nothing."""
-    rows = _rows_factory(source, sample, LAST_TUNING_STEP)
-    seen: set[str] = set()
-    repeat: set[str] = set()
-    for row in rows():
-        (repeat if row.name_orig in seen else seen).add(row.name_orig)
-    del seen
-    counts: Counter[str] = Counter()
-    pending: list[str] = []
-    current: Optional[int] = None
-    amounts: list[float] = []
-    for row in rows():
-        if row.step > LAST_TUNING_STEP:
-            raise ValueError("The peer baseline reads tuning steps only.")
-        if row.step != current:
-            counts.update(pending)  # a step's transactions count as history only after it ends
-            pending, current = [], row.step
-        if CATEGORY_FOR_TYPE.get(row.type) is None or row.amount <= 0:
-            continue  # not a scored transaction
-        if row.type == "TRANSFER" and counts.get(row.name_orig, 0) < max_history:
-            amounts.append(row.amount)
-        if row.name_orig in repeat:
-            pending.append(row.name_orig)
-    amounts.sort()
-    return {
-        "steps": [1, LAST_TUNING_STEP],
-        "max_history": max_history,
-        "transfers": len(amounts),
-        "method": "nearest rank",
-        "labels_read": False,
-        "percentiles": {str(int(p) if float(p).is_integer() else p): nearest_rank(amounts, p) for p in percentiles},
-    }
-
-
 # --- Report ----------------------------------------------------------------------------
 
 

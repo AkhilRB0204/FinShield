@@ -28,7 +28,6 @@ import base64
 import hashlib
 import hmac
 import os
-import re
 import secrets
 from datetime import datetime, timedelta
 from enum import Enum
@@ -243,9 +242,3 @@ STATUS_LABELS = {
     ConfirmationStatus.CUSTOMER_DENIED: "Customer said it wasn't them",
     ConfirmationStatus.EXPIRED: "No answer in time: analyst follow-up needed",
 }
-
-_ID_RE = re.compile(r"^conf-[0-9]{1,12}$")
-
-
-def valid_id(confirmation_id: str) -> bool:
-    return bool(_ID_RE.fullmatch(confirmation_id))

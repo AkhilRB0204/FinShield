@@ -77,7 +77,3 @@
   stroke-dasharray: 5 3;
 }
 
-.graph-edge-label {
-  fill: var(--graphite);
-  font-size: 11px;
-}

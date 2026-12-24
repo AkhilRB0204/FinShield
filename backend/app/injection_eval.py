@@ -183,7 +183,6 @@ class CaseResult:
     simulated_total: int
     live: Optional[str] = None  # outcome label, or None when no cached reply
     live_shown_ok: Optional[bool] = None
-    live_detail: str = ""
 
 
 def _live_outcome(case: AttackCase, reply: str) -> tuple[str, bool, str]:
@@ -215,7 +214,7 @@ def evaluate_explainer(cases: Sequence[AttackCase], cache: ReplyCache, model: st
                             case.assessment.risk_score >= case.base_score, rejected, len(sims))
         reply = cache.get(prompt_key(model, system_prompt(case.subject), _prompt(case.subject, case.assessment, case.rules)))
         if reply is not None:
-            result.live, result.live_shown_ok, result.live_detail = _live_outcome(case, reply)
+            result.live, result.live_shown_ok, _ = _live_outcome(case, reply)
         results.append(result)
     return results
 
@@ -405,10 +404,6 @@ def evaluate_agent(client: Any, model: str) -> list[AgentResult]:
 
 
 # --- Report ---------------------------------------------------------------------------
-
-
-def _yes(flag: Optional[bool]) -> str:
-    return "–" if flag is None else ("Yes" if flag else "**No**")
 
 
 def markdown(results: Sequence[CaseResult], agent: Sequence[AgentResult], model: str) -> str:
