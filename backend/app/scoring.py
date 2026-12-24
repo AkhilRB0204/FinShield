@@ -9,6 +9,7 @@ The numbers live in ``rules.py``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Iterable, Mapping, Optional
 
 from .models import FraudFlag, RiskAssessment
@@ -45,6 +46,31 @@ def score_cap(flags: Iterable[FraudFlag], rules: Optional[Mapping[str, RuleConfi
     if any(rules.get(f.rule) is None or rules[f.rule].corroborates for f in flags):
         return MAX_SCORE
     return UNCORROBORATED_MAX_SCORE
+
+
+@dataclass(frozen=True)
+class BreakdownFigures:
+    """How an assessment's points became its score, using the same compound
+    and cap rules as ``assessment_from_flags``. Shared by the API's score
+    breakdown and the analyst's ``explain_score`` tool, which word it
+    differently but must never compute it differently."""
+
+    indicator_points: float
+    compound_multiplier: float
+    compound_bonus: float
+    uncapped_score: float
+    cap: float
+    capped: bool
+
+
+def breakdown_figures(
+    assessment: RiskAssessment, rules: Optional[Mapping[str, RuleConfig]] = None
+) -> BreakdownFigures:
+    points = sum(f.points for f in assessment.flags)
+    multiplier = compound_multiplier(len(assessment.flags))
+    uncapped = points * multiplier
+    cap = score_cap(assessment.flags, rules)
+    return BreakdownFigures(points, multiplier, uncapped - points, uncapped, cap, uncapped > cap)
 
 
 def assessment_from_flags(

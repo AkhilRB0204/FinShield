@@ -15,9 +15,8 @@ import threading
 from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, runtime_checkable
 
-from .audit import audit_record, utc_now
-from .enrichment import enrich_destinations
-from .detection import assess_all
+from .audit import utc_now
+from .pipeline import score_dataset
 from .generator import generate_dataset
 from .models import (
     AuditRecord,
@@ -30,7 +29,7 @@ from .models import (
     Transaction,
     UserProfile,
 )
-from .registry_version import RegistryVersion, current_version
+from .registry_version import RegistryVersion
 from .rules import REVIEW_THRESHOLD, RULES, RuleConfig
 
 
@@ -177,8 +176,9 @@ class InMemoryRepository:
         self.review_threshold = review_threshold
         self.rules = rules
 
-        # Enrichment runs before scoring: bank-wide facts become fields on each transaction.
-        chronological = enrich_destinations(transactions)
+        # Enrich, score and version, as every store does (``pipeline.score_dataset``).
+        scored = score_dataset(self._profiles, transactions, rules, review_threshold)
+        chronological = scored.transactions
         self._transactions = chronological
         self._transaction_by_id = {t.transaction_id: t for t in chronological}
         # Newest first: that is the order a reviewer wants a list in.
@@ -188,9 +188,7 @@ class InMemoryRepository:
         for txn in chronological:
             self._by_user.setdefault(txn.user_id, []).append(txn)
 
-        self._assessment_by_id = {
-            a.transaction_id: a for a in assess_all(chronological, self._profiles, rules)
-        }
+        self._assessment_by_id = {a.transaction_id: a for a in scored.assessments}
         self._reviews: dict[tuple[str, str], Review] = {}
         self._confirmations: dict[str, Confirmation] = {}
         self._reviews_lock = threading.Lock()
@@ -202,13 +200,10 @@ class InMemoryRepository:
         self._audit: list[AuditRecord] = []
         self._audit_by_id: dict[str, list[AuditRecord]] = {}
         self._snapshots: dict[str, dict[str, Any]] = {}
-        self.registry_version = current_version(rules, review_threshold)
+        self.registry_version = scored.version
         self.save_registry_version(self.registry_version)
-        scored_at = self.now()
-        for txn in chronological:
-            assessment = self._assessment_by_id[txn.transaction_id]
-            self.append_audit(audit_record(assessment, self.registry_version, review_threshold, scored_at,
-                                           destination_first_seen=txn.destination_first_seen))
+        for record in scored.audit_records(review_threshold, self.now()):
+            self.append_audit(record)
 
     @classmethod
     def from_generated(cls, **kwargs) -> "InMemoryRepository":

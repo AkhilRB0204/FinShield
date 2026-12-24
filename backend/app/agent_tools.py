@@ -34,7 +34,7 @@ from .generator import CITIES
 from .models import Category, RiskAssessment, Transaction
 from .registry_version import label_for
 from .repository import TransactionRepository
-from .scoring import compound_multiplier, score_cap
+from .scoring import breakdown_figures
 from .rules import MAX_SCORE, UNCORROBORATED_MAX_SCORE
 from .untrusted_text import clean
 
@@ -176,10 +176,10 @@ def _flagged(score: float, threshold: float) -> bool:
 def _breakdown(assessment: RiskAssessment, repo: ReadOnlyView) -> dict[str, Any]:
     """How the points became the score: the same functions as the API's
     ``ScoreBreakdown``, with the cap on uncorroborated scores."""
-    points = sum(f.points for f in assessment.flags)
-    multiplier = compound_multiplier(len(assessment.flags))
-    uncapped = points * multiplier
-    cap = score_cap(assessment.flags, repo.rules)
+    figures = breakdown_figures(assessment, repo.rules)
+    points, multiplier, uncapped, cap = (
+        figures.indicator_points, figures.compound_multiplier, figures.uncapped_score, figures.cap
+    )
     return {
         "indicators": [
             {"indicator": indicator_label(f.rule, repo.rules), "points": f.points, "reason": clean(f.detail)}

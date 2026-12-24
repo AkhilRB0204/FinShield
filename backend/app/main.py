@@ -35,7 +35,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 from . import agent, cases, confirmations
 from .ask import AskUnavailable
 from .ask import answer as answer_question
-from .detection import assess, category_label, compound_multiplier, transaction_subject
+from .detection import assess, category_label, transaction_subject
 from . import auth, limits, llm
 from .explainer import Explanation, explain, indicator_label
 from .generator import CITIES, haversine_miles
@@ -69,7 +69,7 @@ from .repository import InMemoryRepository, TransactionRepository
 from .reviews import review_stats
 from .sql_repository import SqliteRepository
 from .rules import MAX_SCORE, UNCORROBORATED_MAX_SCORE, RuleConfig
-from .scoring import score_cap
+from .scoring import breakdown_figures
 from .shadow import DEFAULT_EXAMPLES, MAX_EXAMPLES, SHADOW_ENV, ShadowSetting, ShadowSummary, shadow_from_env
 
 load_dotenv()
@@ -466,21 +466,18 @@ class ScoreBreakdown(BaseModel):
     def of(
         cls, assessment: RiskAssessment, review_threshold: float, rules: Optional[Mapping[str, RuleConfig]] = None
     ) -> "ScoreBreakdown":
-        points = sum(f.points for f in assessment.flags)
-        multiplier = compound_multiplier(len(assessment.flags))
-        uncapped = points * multiplier
-        cap = score_cap(assessment.flags, rules)
+        figures = breakdown_figures(assessment, rules)
         return cls(
-            indicator_points=points,
-            compound_multiplier=multiplier,
-            compound_bonus=uncapped - points,
-            uncapped_score=uncapped,
-            cap=cap,
-            capped=uncapped > cap,
+            indicator_points=figures.indicator_points,
+            compound_multiplier=figures.compound_multiplier,
+            compound_bonus=figures.compound_bonus,
+            uncapped_score=figures.uncapped_score,
+            cap=figures.cap,
+            capped=figures.capped,
             cap_reason=(
                 f"Held at {UNCORROBORATED_MAX_SCORE:g} because only the purchase itself stands out: "
                 "a higher score needs another signal, such as an unusual place, hour or pace."
-                if cap < MAX_SCORE and uncapped > cap
+                if figures.cap < MAX_SCORE and figures.capped
                 else None
             ),
             max_score=MAX_SCORE,
