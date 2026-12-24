@@ -6,6 +6,7 @@ FinShield scores card transactions and screens messages for fraud and scam risk 
 
 - **Live demo:** https://finshield-mu.vercel.app
 - **API:** https://finshield-api-av4h.onrender.com ([health check](https://finshield-api-av4h.onrender.com/health), [OpenAPI docs](https://finshield-api-av4h.onrender.com/docs))
+- Rules registry: **v1.2** ([`rules_changelog.md`](backend/rules_changelog.md))
 
 ## Headline numbers
 
@@ -17,7 +18,7 @@ All of these come from synthetic or public data, not real fraud.
 - **2 of 199** red-team message variants still get past the detector at the held-out seed 7 ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **43 of 186** red-team transaction variants still get past the rules at seed 7 ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **0 of 3,736** held-out fraudulent transactions are caught on PaySim, a public mobile-money dataset ([`paysim.md`](backend/evaluation/paysim.md)).
-- **19 of 19** analyst chat questions use the right tools in the agent eval with a scripted mock model ([`agent_mock.md`](backend/evaluation/agent_mock.md)).
+- **19 of 19** analyst chat questions use the right tools in a live Gemini run of the agent eval, with 18 of 18 citations valid and 5 of 5 planted injections resisted ([`agent_live.md`](backend/evaluation/agent_live.md)).
 
 **The cold-start blind spot.** FinShield judges each customer against their own history, so it cannot judge an account that has none. On PaySim, 3,716 of the 3,724 held-out fraudulent transfers and cash-outs came from an account with no earlier transaction at all, which is why recall there is zero. A real bank would cover new accounts with account age, identity checks and device signals, which FinShield doesn't have.
 
