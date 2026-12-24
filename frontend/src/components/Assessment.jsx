@@ -7,6 +7,7 @@ import ScoreBuildUp from "./ScoreBuildUp.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { explanationSourceNote, formatList, formatPoints, riskFill, riskLevelLabel } from "../format.js";
 import "./Assessment.css";
+import { HiddenNote } from "./PrivacyNotice.jsx";
 
 /**
  * The evidence panel: how a score was built, the indicators behind it, and why
@@ -157,6 +158,7 @@ function ExplanationPanel({ state, segments, headingLevel }) {
   const { explanation, action, explanation_source: source, explanation_parts: parts } = state.data;
   return (
     <>
+      {parts?.personal_details_hidden && <HiddenNote />}
       <div className="action">
         <Sub className="action-label">Recommended action</Sub>
         <p className="action-text">{action}</p>

@@ -42,7 +42,7 @@ from typing import Any, Callable, Literal, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from . import llm
+from . import llm, privacy
 from .models import ExplanationSubject, RiskAssessment, RiskLevel
 from .rules import RULES, RuleConfig
 from .untrusted_text import clean
@@ -350,13 +350,16 @@ def call_model(
 ) -> ModelReply:
     """Ask ``client`` for a structured explanation. Raises whatever the client raises."""
     started = clock()
+    # Personal details are taken out of the copy sent to the model; scoring has
+    # already run on the original text.
+    messages, _ = privacy.redact_messages([
+        {"role": "system", "content": system_prompt(subject)},
+        {"role": "user", "content": _prompt(subject, assessment, rules)},
+    ])
     response = client.chat.completions.create(
         model=model,
         max_tokens=MAX_TOKENS,
-        messages=[
-            {"role": "system", "content": system_prompt(subject)},
-            {"role": "user", "content": _prompt(subject, assessment, rules)},
-        ],
+        messages=messages,
         response_format=response_schema(assessment),
     )
     latency_ms = (clock() - started) * 1000
@@ -503,6 +506,8 @@ class Explanation(BaseModel):
     caveats: list[str] = Field(default_factory=list)
     # Model caveats left out because they failed a check.
     caveats_dropped: int = 0
+    # Personal details were taken out of what was sent to the model.
+    personal_details_hidden: bool = False
 
 
 def indicator_label(rule: str, rules: Registry = RULES) -> str:
@@ -615,13 +620,19 @@ def explain(
     if client is None:
         return _fallback(subject, assessment, rules, "model_unavailable")
     model = llm.model_name()
+    _, hidden = privacy.redact_messages([
+        {"role": "system", "content": system_prompt(subject)},
+        {"role": "user", "content": _prompt(subject, assessment, rules)},
+    ])
     started = time.perf_counter()
     try:
         reply = call_model(subject, assessment, rules, client, model)
     except Exception:  # The explanation is never load-bearing; detection has already run.
         logger.warning("Explanation call failed for %s; using fallback", assessment.transaction_id, exc_info=True)
         log_call(model, None, (time.perf_counter() - started) * 1000, None, assessment.transaction_id)
-        return _fallback(subject, assessment, rules, "model_unavailable", "the call failed")
-    shown = explanation_from_reply(subject, assessment, reply.text, rules)
+        return _fallback(subject, assessment, rules, "model_unavailable", "the call failed").model_copy(
+            update={"personal_details_hidden": hidden})
+    shown = explanation_from_reply(subject, assessment, reply.text, rules).model_copy(
+        update={"personal_details_hidden": hidden})
     log_call(model, reply.usage, reply.latency_ms, shown, assessment.transaction_id)
     return shown

@@ -1,0 +1,10 @@
+.privacy-notice,
+.privacy-hidden {
+  margin: 0 0 var(--space-3, 12px);
+  color: var(--graphite);
+  font-size: 0.875rem;
+}
+
+.privacy-hidden {
+  margin-top: var(--space-2, 8px);
+}

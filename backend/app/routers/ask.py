@@ -200,6 +200,7 @@ def _answer_events(reply: "agent.Reply", cached: bool = False):
         "cached": cached,
         # The model the provider reports for this answer; None for fixed and rules-engine replies.
         "model": reply.model,
+        "personal_details_hidden": reply.personal_details_hidden,
     })
 
 

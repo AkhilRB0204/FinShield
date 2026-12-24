@@ -163,6 +163,15 @@ The same author wrote the rules and the labelled and held-out sets, so even the 
 - **Frontend env vars:** `VITE_API_URL`, `VITE_API_KEY` (a demo key, since it ends up in the page), `VITE_SENTRY_DSN`.
 - **`STORAGE=memory` on Render.** It is set in the Render dashboard, which overrides the `sqlite` value in `render.yaml`, because Render's free instance ran out of memory at startup with the SQLite store. The demo regenerates its data on every start, so the in-memory store loses nothing.
 
+## Privacy
+
+The hosted demo is for synthetic data only. Don't enter real financial or personal information.
+
+- **What is sent to Google Gemini.** For an explanation: the computed score, the indicators that fired with their short quotes, and the transaction's merchant, amount and place, or a message's sender and subject line (never its body). For the analyst: your question, earlier turns in the conversation and the results of its lookups.
+- **What is redacted first.** Before any of that reaches the model, card numbers (13 to 19 digits that pass the Luhn check), bank account and routing numbers, SSNs, email addresses, phone numbers and street addresses are replaced with placeholders such as "(card number removed)". Scoring runs on the original text, so scores never change. When anything was removed, the page says "Personal details were hidden from the AI". Redaction is pattern-based, so it can miss details written in unusual forms.
+- **What is never stored or logged.** `POST /analyze`, `POST /analyze-message` and `POST /ask/chat` don't store request bodies or write them, or any model prompt, to the logs; logs hold request ids, timings and status. A test fails if a body or prompt appears in the logs. Two exceptions: analyst answers are kept in memory so an identical question can be answered again without a model call, and with shadow mode on (`SHADOW_REGISTRY`, off by default) checks sent to `/analyze` are scored and kept in the shadow store.
+- **Human review.** The demo uses Gemini's free tier, whose terms allow Google to use prompts and replies to improve its products, including review by people. That is why the demo is for synthetic data only.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

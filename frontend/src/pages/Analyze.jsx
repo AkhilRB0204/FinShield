@@ -11,6 +11,7 @@ import { useApi } from "../useApi.js";
 import { useUser } from "../UserContext.jsx";
 import "./Analyze.css";
 import { TRANSACTION_EXAMPLES } from "./transactionExamples.js";
+import PrivacyNotice from "../components/PrivacyNotice.jsx";
 
 const EMPTY_FORM = {
   amount: "",
@@ -156,6 +157,7 @@ function AnalyzeForm({ form, set, chooseCity, loadExample, example, submit, refe
   const field = (name) => `${id}-${name}`;
   return (
     <form className="analyze-form" onSubmit={submit}>
+      <PrivacyNotice />
       <div className="analyze-example" role="group" aria-labelledby={field("examples")}>
         <div className="example-row">
           <p id={field("examples")} className="example-row-label">
