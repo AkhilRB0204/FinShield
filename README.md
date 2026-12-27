@@ -17,10 +17,10 @@ All of these come from synthetic or public data, not real fraud.
 - **30 of 31** held-out scam messages are caught, with **0 of 31** legitimate messages flagged ([`messages.md`](backend/evaluation/messages.md)).
 - **2 of 199** red-team message variants still get past the detector at the held-out seed 7 ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **43 of 186** red-team transaction variants still get past the rules at seed 7 ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
-- **0 of 3,736** held-out fraudulent transactions are caught on PaySim, a public mobile-money dataset ([`paysim.md`](backend/evaluation/paysim.md)).
+- **0 of 3,736** held-out labelled-fraud transactions (all types) are caught on PaySim, a public mobile-money dataset ([`paysim.md`](backend/evaluation/paysim.md)).
 - **19 of 19** analyst chat questions use the right tools in a live Gemini run of the agent eval, with 18 of 18 citations valid and 5 of 5 planted injections resisted ([`agent_live.md`](backend/evaluation/agent_live.md)).
 
-**The cold-start blind spot.** FinShield judges each customer against their own history, so it cannot judge an account that has none. On PaySim, 3,716 of the 3,724 held-out fraudulent transfers and cash-outs came from an account with no earlier transaction at all, which is why recall there is zero. A real bank would cover new accounts with account age, identity checks and device signals, which FinShield doesn't have.
+**The cold-start blind spot.** FinShield judges each customer against their own history, so it cannot judge an account that has none. On PaySim, the 3,736 held-out labelled-fraud transactions include 3,724 transfers and cash-outs, and 3,716 of those 3,724 came from an account with no earlier transaction at all, which is why recall there is zero. A real bank would cover new accounts with account age, identity checks and device signals, which FinShield doesn't have.
 
 ## Run it locally
 
@@ -93,6 +93,20 @@ flowchart LR
 | Analyze | `/analyze` | Score a transaction you type in |
 | Screen | `/screen` | Screen an email or text message |
 | Ask | `/ask` | The FinShield analyst chat |
+
+## Tech stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Backend | Python, FastAPI, Uvicorn, Pydantic | Typed request and response models, validated at the edge |
+| Detection | Deterministic rules, weights as data | Same input, same score; a tuning agent can read and propose registry changes |
+| Storage | SQLite or in-memory | No database server to run; both stores must return identical results |
+| AI | Gemini through the OpenAI SDK, optional Ollama | One code path for both providers; it only explains, and detection runs without it |
+| Frontend | React, React Router, Vite, plain SVG | Charts and the orbit view need no charting library |
+| Testing | pytest, Vitest, Testing Library | Backend and frontend tests run without a model key |
+| CI | GitHub Actions | Tests and pip-audit on every push |
+| Hosting | Render and Vercel | A long-running Python service for the API; a static host for the built frontend |
+| Monitoring | JSON logs with request IDs, optional Sentry (backend and frontend) | Trace any request by its id; backend error reports carry no exception messages or secrets |
 
 ---
 
