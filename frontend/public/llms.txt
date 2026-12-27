@@ -1,0 +1,30 @@
+# FinShield
+
+> Fraud and scam detection you can check. FinShield scores card transactions and screens emails and text messages for fraud and scam risk with deterministic rules: the same input always gets the same score, and every point traces to a named rule. A language model explains results and investigates through read-only tools, but it never sets a score, adds or removes an indicator, or decides an outcome.
+
+FinShield assesses risk; it does not deliver verdicts. All figures below come from synthetic or public data, not real fraud.
+
+## Headline numbers
+
+- 40 of 40 planted theft episodes caught across five seeded datasets at the review threshold of 30.
+- 1 of 28,067 ordinary transactions in those datasets flagged by mistake.
+- 30 of 31 held-out scam messages caught, with 0 of 31 legitimate messages flagged.
+- 2 of 199 red-team message variants and 43 of 186 red-team transaction variants still get past the detector at the held-out seed.
+- 0 of 3,736 held-out labelled-fraud transactions caught on PaySim, a public mobile-money dataset. FinShield judges each customer against their own history, and almost all of those accounts have none (the cold-start blind spot).
+- 19 of 19 analyst chat questions use the right tools in a live run of the agent evaluation, with 5 of 5 planted injections resisted.
+
+## Pages
+
+- [Home](https://finshield-mu.vercel.app/): what FinShield is, with a live example and the evaluation summary
+- [Dashboard](https://finshield-mu.vercel.app/dashboard): risk distribution, indicators triggered and spend by category
+- [Transactions](https://finshield-mu.vercel.app/transactions): the transaction table, cases and customer confirmations
+- [Analyze](https://finshield-mu.vercel.app/analyze): score a transaction you type in
+- [Screen](https://finshield-mu.vercel.app/screen): screen an email or text message
+- [Ask](https://finshield-mu.vercel.app/ask): the FinShield analyst chat
+
+## Links
+
+- [Source code](https://github.com/AkhilRB0204/FinShield)
+- [README](https://github.com/AkhilRB0204/FinShield#readme)
+- [API health check](https://finshield-api-av4h.onrender.com/health)
+- [OpenAPI docs](https://finshield-api-av4h.onrender.com/docs)
