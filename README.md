@@ -150,6 +150,15 @@ The same author wrote the rules and the labelled and held-out sets, so even the 
 
 ---
 
+## FinShield vs. asking a chatbot
+
+Would pasting a message into a chatbot and asking "is this a scam?" do as well? [`chatbot_comparison.md`](backend/evaluation/chatbot_comparison.md) sends the held-out messages (`heldout_v2` and `heldout_v3`) and the agent eval's 5 planted injections to the same Gemini model, with one fixed prompt, 3 times each.
+
+- **Coverage so far: 3 of 65 messages and 2 of 5 injections** (17 of 210 calls). The free tier's daily limit stops each run; `python -m app.chatbot_baseline` resumes from the cache.
+- On the covered messages both sides are correct on all 3, with no false positives. Across all 65, FinShield's accuracy is 59 of 65 (90.8%), with 0 of 22 legitimate messages flagged.
+- The chatbot gave the same answer all 3 runs on 1 of the 2 covered injections. FinShield gives the same score every time and needs no model call to screen a message, against 3 here for the chatbot.
+- Limits: small sets, one prompt, one model.
+
 ## Cases, confirmations, evaluation summary and the orbit view
 
 - **Case investigation.** A customer's flagged transactions within 48 hours of each other form a case, opened from the Transactions page. A case shows a timeline, the accounts around it (who else paid the same payee in the 7 days before), and a summary the model drafts only if every sentence carries a citation; otherwise a template is used. Closing a case writes review labels. Nothing here changes a score.
