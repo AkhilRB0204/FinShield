@@ -122,9 +122,9 @@ Run these from `backend/` with the virtual environment active.
 python -m app.evaluate                           # threshold sweep over five seeded synthetic datasets
 python -m app.evaluate --check-baseline          # the CI gate: exits 1 if recall drops or false positives rise
 python -m app.redteam                            # red team, offline: mutates scam messages to find evasions (--target transactions for transactions)
-python -m app.redteam --llm                      # the same, with up to 3 rewrites from the configured model
+python -m app.redteam --llm                      # the same, with rewrites from the configured model (at most 3 model calls)
 python -m app.tuning_agent                       # proposes rule-weight changes from a deterministic search; never applies them
-python -m app.tuning_agent --llm                 # the same, with up to 3 proposals from the configured model
+python -m app.tuning_agent --llm                 # the same, with proposals from the configured model (at most 3 model calls)
 ```
 
 The red team writes reports under `backend/evaluation/` (`redteam_<target>_<mode>.md`), and the tuning agent writes `backend/evaluation/tuning_proposal.md`.
@@ -140,16 +140,24 @@ LOADTEST_API_KEY=local-load-test-key locust -f loadtest/locustfile.py --host htt
 
 ### 6. Tests
 
+Backend, from `backend/` with the virtual environment active:
+
 ```bash
-cd backend && pip install -r requirements-dev.txt && python -m pytest tests   # add -n auto to run in parallel
-cd frontend && npm test
+pip install -r requirements-dev.txt
+python -m pytest tests            # add -n auto to run in parallel
+```
+
+Frontend, from `frontend/`:
+
+```bash
+npm test
 ```
 
 ### 7. Troubleshooting
 
 - **Port 8000 or 5173 already in use.** Start the API on another port (`uvicorn app.main:app --reload --port 8001`) and set `FINSHIELD_API_URL=http://localhost:8001` in `frontend/.env.local`. If 5173 is taken, Vite moves to the next free port and prints it.
-- **"Couldn't reach the FinShield service."** The API isn't running, or `FINSHIELD_API_URL` points somewhere else. Start the API (step 2) and check the address.
-- **Actions refused while browsing works.** "The service has no access keys set up" means `backend/.env` has no `PROXY_API_KEYS`. "Did not accept this site's access key" means the two files don't match. Fix the files, then restart both servers.
+- **"Couldn't reach the FinShield service."** The API isn't running, or `FINSHIELD_API_URL` points somewhere else. Start the API (step 2) and check the address; pages retry for up to 90 seconds before showing this. The "connection to the FinShield service is not set up" message doesn't appear locally, because the dev server falls back to `http://localhost:8000`; it appears only on a hosted copy that is missing `FINSHIELD_API_URL` or `FINSHIELD_API_KEY`.
+- **Actions refused while browsing works.** "The service has no access keys set up" means `backend/.env` has no `PROXY_API_KEYS`. "Did not accept this site's access key" means the two files don't match, or `frontend/.env.local` has no `FINSHIELD_API_KEY`. Fix the files, then restart both servers.
 - **A model call fails.** Either no model is configured, or a daily limit has been reached (Gemini's free tier, or FinShield's own budgets such as `EXPLAIN_PER_DAY`). The app falls back to the deterministic template, and scores never change.
 
 ### 8. Local vs. live
