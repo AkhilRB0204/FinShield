@@ -24,15 +24,137 @@ All of these come from synthetic or public data, not real fraud.
 
 ## Run it locally
 
+Everything below runs on your own computer, with no hosting account needed.
+
+### 1. Prerequisites
+
+- **Python 3.13** (CI tests on 3.13, and the deploy check uses 3.12.7). Check with `python3 --version`.
+- **Node 22** (the version CI uses). Check with `node --version`.
+- **Git.** Check with `git --version`.
+
+On Windows, use `python` (or `py`) wherever these steps say `python3`.
+
+### 2. Quick start: detection only, no keys
+
+1. Clone the repo.
+
+   ```bash
+   git clone https://github.com/AkhilRB0204/FinShield.git
+   cd FinShield
+   ```
+
+2. Start the API on port 8000, in its own virtual environment.
+
+   ```bash
+   cd backend
+   python3 -m venv .venv
+   source .venv/bin/activate        # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload    # http://localhost:8000
+   ```
+
+3. In a second terminal, start the site, then open http://localhost:5173.
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+**What works now:** the Home page, the Dashboard, the transaction table and each transaction's score, indicators and explanation, and the cases list. All of these read the stored, already-scored transactions.
+
+**What needs a key (step 3):** anything that scores something new, writes or reaches a model. That covers Analyze, Screen, the Ask analyst, analyst reviews, case summaries and closing, and customer confirmations. With no key set up, the API refuses these and the page says the service has no access keys set up.
+
+### 3. Turn on everything with a local key
+
+1. Make a key. It's any random string of 16 or more characters that you create yourself.
+
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+2. Put the same value in both files, then restart the API and the dev server, because each reads its file only at startup.
+
+   ```bash
+   # backend/.env
+   PROXY_API_KEYS=<your key>
+
+   # frontend/.env.local
+   FINSHIELD_API_KEY=<your key>
+   ```
+
+The dev server runs the same proxy as the live site (`frontend/api/proxy.js`). The page calls `/api` on its own origin, and the proxy adds the key on the server, so the key never reaches the browser. `FINSHIELD_API_URL` in `frontend/.env.local` changes where the proxy sends requests; it defaults to `http://localhost:8000`.
+
+### 4. AI features (optional)
+
+Without a model, detection is unchanged. Explanations and case summaries use the deterministic template, and the analyst answers its starter questions and simple lookups from the rules engine.
+
+With a model, you also get AI-written explanations, drafted case summaries and the analyst's free-form answers.
+
+**Recommended: Gemini.** Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey) and add it to `backend/.env`.
+
 ```bash
-cd backend && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && uvicorn app.main:app --reload   # API on http://localhost:8000
-cd ../frontend && npm install && npm run dev                          # in a second terminal: http://localhost:5173
+# backend/.env
+GEMINI_API_KEY=<your Gemini key>
+# Optional: the default model is in backend/config/models.json (gemini-3.5-flash-lite)
+LLM_MODEL=<another Gemini model>
 ```
 
-Detection works without any keys. To use the endpoints that write or call a model, put the same key in `backend/.env` (`PROXY_API_KEYS=local-dev-key-0123456789`) and `frontend/.env.local` (`FINSHIELD_API_KEY=local-dev-key-0123456789`). The dev server's copy of the site's proxy adds it to requests; the page never sees it. A `GEMINI_API_KEY` is optional; without one, explanations use the deterministic template.
+**Fully offline: Ollama.** Install [Ollama](https://ollama.com), pull the default model and point FinShield at it.
 
-Tests: `cd backend && pip install -r requirements-dev.txt && python -m pytest tests`, and `cd frontend && npm test`.
+```bash
+ollama pull llama3.1
+```
+
+```bash
+# backend/.env
+LLM_PROVIDER=ollama
+# Optional: OLLAMA_BASE_URL defaults to http://localhost:11434/v1, and LLM_MODEL overrides llama3.1
+```
+
+Small local models are weaker at tool calling, so expect fewer analyst answers. The citation check still holds back any answer that cites something the lookups didn't return.
+
+### 5. Command-line tools
+
+Run these from `backend/` with the virtual environment active.
+
+```bash
+python -m app.evaluate                           # threshold sweep over five seeded synthetic datasets
+python -m app.evaluate --check-baseline          # the CI gate: exits 1 if recall drops or false positives rise
+python -m app.redteam                            # red team, offline: mutates scam messages to find evasions (--target transactions for transactions)
+python -m app.redteam --llm                      # the same, with up to 3 rewrites from the configured model
+python -m app.tuning_agent                       # proposes rule-weight changes from a deterministic search; never applies them
+python -m app.tuning_agent --llm                 # the same, with up to 3 proposals from the configured model
+```
+
+The red team writes reports under `backend/evaluation/` (`redteam_<target>_<mode>.md`), and the tuning agent writes `backend/evaluation/tuning_proposal.md`.
+
+The load test drives `POST /analyze` with Locust against a local API on port 8001.
+
+```bash
+pip install -r loadtest/requirements.txt
+API_KEYS=local-load-test-key LLM_PROVIDER=none uvicorn app.main:app --port 8001 &
+LOADTEST_API_KEY=local-load-test-key locust -f loadtest/locustfile.py --host http://127.0.0.1:8001 \
+    --headless --tags scoring -u 50 -r 50 -t 30s
+```
+
+### 6. Tests
+
+```bash
+cd backend && pip install -r requirements-dev.txt && python -m pytest tests   # add -n auto to run in parallel
+cd frontend && npm test
+```
+
+### 7. Troubleshooting
+
+- **Port 8000 or 5173 already in use.** Start the API on another port (`uvicorn app.main:app --reload --port 8001`) and set `FINSHIELD_API_URL=http://localhost:8001` in `frontend/.env.local`. If 5173 is taken, Vite moves to the next free port and prints it.
+- **"Couldn't reach the FinShield service."** The API isn't running, or `FINSHIELD_API_URL` points somewhere else. Start the API (step 2) and check the address.
+- **Actions refused while browsing works.** "The service has no access keys set up" means `backend/.env` has no `PROXY_API_KEYS`. "Did not accept this site's access key" means the two files don't match. Fix the files, then restart both servers.
+- **A model call fails.** Either no model is configured, or a daily limit has been reached (Gemini's free tier, or FinShield's own budgets such as `EXPLAIN_PER_DAY`). The app falls back to the deterministic template, and scores never change.
+
+### 8. Local vs. live
+
+The live site runs the API on Render and the site on Vercel, with the proxy as a Vercel function that holds the key. Locally, both run on your machine, the Vite dev server plays the proxy's part, and no hosting account is needed.
 
 ---
 
