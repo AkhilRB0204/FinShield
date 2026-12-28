@@ -130,7 +130,7 @@ describe("explanation", () => {
   });
 
   it("still offers the detector text when the written explanation fails", () => {
-    renderPanel({ status: "error", error: { kind: "network", baseUrl: "x" }, retry: () => {} });
+    renderPanel({ status: "error", error: { kind: "network" }, retry: () => {} });
     fireEvent.click(screen.getByRole("button", { name: "Show details" }));
     expect(screen.getByText(INDICATORS[4].detail)).toBeTruthy();
   });

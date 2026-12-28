@@ -13,6 +13,7 @@ and a future Postgres store can swap it.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import platform
@@ -250,7 +251,14 @@ class _Security:
         presented = headers.get(auth.HEADER.lower().encode())
         ring = auth.keyring()
         tier = ring.tier(presented.decode("latin-1")) if presented else None
-        scope.setdefault("state", {})["api_key_tier"] = tier
+        state = scope.setdefault("state", {})
+        state["api_key_tier"] = tier
+        # The visitor's address is believed only from the site's proxy (see limits.visitor).
+        state.pop("visitor", None)
+        if tier is not None and ring.is_proxy(presented.decode("latin-1")):
+            vouched = _valid_ip(headers.get(auth.VISITOR_HEADER.lower().encode()))
+            if vouched:
+                state["visitor"] = vouched
 
         if scope["method"] != "OPTIONS" and auth.is_protected(scope["method"], path):
             denial = None
@@ -274,6 +282,16 @@ class _Security:
                 await denial(scope, receive, send_with_headers)
                 return
         await self.app(scope, receive, send_with_headers)
+
+
+def _valid_ip(raw: Optional[bytes]) -> Optional[str]:
+    """The header's value as a normalised IP address, or ``None`` when it is not one."""
+    if not raw or len(raw) > 45:
+        return None
+    try:
+        return str(ipaddress.ip_address(raw.decode("ascii").strip()))
+    except (UnicodeDecodeError, ValueError):
+        return None
 
 
 app = FastAPI(

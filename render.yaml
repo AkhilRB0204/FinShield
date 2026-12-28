@@ -23,9 +23,14 @@ services:
       # characters each. With neither set, those endpoints refuse every request.
       - key: API_KEYS
         sync: false
-      # The key the frontend ships (its VITE_API_KEY). Public by nature, so it
-      # gets its own lower limit below.
+      # Demo-tier keys for other public clients, with the lower limit below.
       - key: DEMO_API_KEYS
+        sync: false
+      # The site's server-side proxy key (Vercel's FINSHIELD_API_KEY). A demo-tier
+      # key that may also pass on each visitor's address in X-FinShield-Visitor-IP,
+      # so the per-visitor limits below see visitors, not the proxy. No other key
+      # can set that header.
+      - key: PROXY_API_KEYS
         sync: false
       # Requests a demo key may make to protected endpoints: per visitor per
       # minute, and in total per UTC day. 0 disables a limit.

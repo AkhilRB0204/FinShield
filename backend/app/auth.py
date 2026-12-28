@@ -8,6 +8,13 @@ Keys come from the environment, never from code or files:
   page. What it buys is a separate, lower rate limit (``DEMO_PER_MINUTE``,
   ``DEMO_PER_DAY``) and the ability to rotate it without touching full keys.
 
+- ``PROXY_API_KEYS``: comma-separated keys for the site's server-side proxy
+  (``frontend/api/proxy.js``). Each is a demo key that may also vouch for
+  the visitor's address in ``X-FinShield-Visitor-IP`` (``VISITOR_HEADER``),
+  so per-visitor limits see the visitor, not the proxy's address. The
+  header is believed only on a request carrying one of these keys, and only
+  when it holds a valid IP address; on any other request it is ignored.
+
 A client sends its key in the ``X-API-Key`` header. The server keeps only
 SHA-256 digests of the configured keys, and checks a presented key against
 every one of them with ``hmac.compare_digest``. Hashing first makes every
@@ -34,6 +41,7 @@ from . import limits
 logger = logging.getLogger("uvicorn.error")
 
 HEADER = "X-API-Key"
+VISITOR_HEADER = "X-FinShield-Visitor-IP"
 # Longer than any key FinShield issues; a longer header is refused unread.
 MAX_KEY_LENGTH = 256
 # Configured keys shorter than this are refused at startup: too easy to guess.
@@ -79,12 +87,18 @@ class Keyring:
     """Digests of the configured keys, each with its tier."""
 
     entries: tuple[tuple[bytes, Tier], ...]
+    # Digests of the proxy's keys: demo keys that may vouch for a visitor's address.
+    proxies: tuple[bytes, ...] = ()
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] = os.environ) -> "Keyring":
         full = _parse(environ.get("API_KEYS"), "API_KEYS")
         demo = _parse(environ.get("DEMO_API_KEYS"), "DEMO_API_KEYS")
-        return cls(tuple((_digest(k), "full") for k in full) + tuple((_digest(k), "demo") for k in demo))
+        proxy = _parse(environ.get("PROXY_API_KEYS"), "PROXY_API_KEYS")
+        return cls(
+            tuple((_digest(k), "full") for k in full) + tuple((_digest(k), "demo") for k in demo + proxy),
+            tuple(_digest(k) for k in proxy),
+        )
 
     @property
     def configured(self) -> bool:
@@ -92,6 +106,16 @@ class Keyring:
 
     def counts(self) -> dict[Tier, int]:
         return {"full": sum(t == "full" for _, t in self.entries), "demo": sum(t == "demo" for _, t in self.entries)}
+
+    def is_proxy(self, presented: Optional[str]) -> bool:
+        """Whether ``presented`` is one of the proxy's keys, compared like ``tier``."""
+        if not presented or len(presented) > MAX_KEY_LENGTH:
+            return False
+        candidate = _digest(presented)
+        found = False
+        for digest in self.proxies:
+            found = hmac.compare_digest(candidate, digest) or found
+        return found
 
     def tier(self, presented: Optional[str]) -> Optional[Tier]:
         """The tier of ``presented``, or ``None`` when it matches no key.
