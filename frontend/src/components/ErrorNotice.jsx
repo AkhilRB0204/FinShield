@@ -13,9 +13,9 @@ import "./ErrorNotice.css";
  * 220px rail.
  */
 export default function ErrorNotice({ error, subject, verb = "loaded", onRetry, compact = false }) {
-  const unconfigured = error?.kind === "network" && !error.baseUrl;
-  // Trying again cannot fix a key the service refuses or a service with no keys.
-  const retry = onRetry && !unconfigured && !accessProblem(error) && (
+  // Trying again cannot fix a key the service refuses, a service with no keys, or
+  // a site whose proxy is not set up.
+  const retry = onRetry && !accessProblem(error) && (
     <button type="button" className="button-secondary" onClick={onRetry}>
       Try again
     </button>
@@ -52,16 +52,14 @@ function fullMessage(error) {
         "and can take up to a minute to wake. Try again shortly."
       );
     case "network":
-      return error.baseUrl
-        ? `Couldn't reach the API at ${error.baseUrl}. Check that VITE_API_URL is set and the backend is running.`
-        : "Couldn't reach the API: no API address is configured. Check that VITE_API_URL is set and the backend is running.";
+      return "Couldn't reach the FinShield service. Check your connection and try again.";
     case "http":
       switch (accessProblem(error)) {
         case "missing":
           return (
-            "This site was built without an access key, so actions that score, explain or answer are " +
-            "switched off for now. Browsing transactions still works. If you run this site, set its demo " +
-            "key (VITE_API_KEY) where the site is hosted, then redeploy the site."
+            "This site's connection to the FinShield service is not set up, so nothing can be loaded or " +
+            "scored for now. If you run this site, set the service's address and access key in the site's " +
+            "server-side settings where it is hosted, then redeploy the site."
           );
         case "rejected":
           return (
@@ -93,11 +91,11 @@ function shortMessage(error) {
     case "timeout":
       return "The API did not respond in time.";
     case "network":
-      return error.baseUrl ? "Couldn't reach the API." : "No API address is configured.";
+      return "Couldn't reach the service.";
     case "http":
       switch (accessProblem(error)) {
         case "missing":
-          return "This site was built without an access key.";
+          return "This site's connection to the service is not set up.";
         case "rejected":
           return "The service did not accept this site's access key.";
         case "unconfigured":
@@ -111,17 +109,18 @@ function shortMessage(error) {
 }
 
 /**
- * "missing" when a 401 came back for a request that carried no key, because the
- * site was built without one; "rejected" when the service refused the site's key
- * (any other 401), "unconfigured"
- * when it has no keys at all, otherwise null. The 503 case is recognised only by
- * the server's code: other 503s mean something else and may pass on their own.
+ * "missing" when the site's proxy has no API address or key set up (a 503 with
+ * its code); "rejected" when the service refused the proxy's key (any 401);
+ * "unconfigured" when the service has no keys at all; otherwise null. The 503
+ * cases are recognised only by their code: other 503s mean something else and
+ * may pass on their own.
  */
 function accessProblem(error) {
   if (error?.kind !== "http") return null;
   if (error.status === 401 || error.code === "api_key_rejected") {
-    return error.keySent === false ? "missing" : "rejected";
+    return "rejected";
   }
+  if (error.status === 503 && error.code === "proxy_unconfigured") return "missing";
   if (error.status === 503 && error.code === "api_keys_unconfigured") return "unconfigured";
   return null;
 }

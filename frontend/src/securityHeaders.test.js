@@ -22,11 +22,13 @@ describe("the site's security headers", () => {
     expect(csp["base-uri"]).toEqual(["'none'"]);
   });
 
-  it("lets the page talk to the FinShield API and, at most, one exact error-reporting host", () => {
+  it("lets the page talk only to its own origin and, at most, one exact error-reporting host", () => {
+    // The API is reached through the site's own proxy (/api), so no API host is listed.
     // Error tracking (src/monitoring.js) needs the Sentry ingest host from the project's DSN,
     // named exactly: never a wildcard.
-    const [self, api, ...rest] = csp["connect-src"];
-    expect([self, api]).toEqual(["'self'", "https://finshield-api-av4h.onrender.com"]);
+    const [self, ...rest] = csp["connect-src"];
+    expect(self).toBe("'self'");
+    expect(rest.join(" ")).not.toContain("onrender.com");
     expect(rest.length).toBeLessThanOrEqual(1);
     for (const host of rest) expect(host).toMatch(/^https:\/\/o\d+\.ingest\.(?:[a-z]{2}\.)?sentry\.io$/);
     for (const source of Object.values(csp).flat()) expect(source).not.toContain("*");
@@ -39,9 +41,10 @@ describe("the site's security headers", () => {
     expect(headers["Strict-Transport-Security"]).toMatch(/^max-age=\d{8,}/);
   });
 
-  it("allows the API address the production build is configured with", () => {
-    const env = readFileSync(new URL("../.env.production", import.meta.url), "utf8");
-    const url = env.match(/^VITE_API_URL=(.+)$/m)[1].trim();
-    expect(csp["connect-src"]).toContain(new URL(url).origin);
+  it("sends /api to the proxy function and every other path to the app", () => {
+    const [api, app] = config.rewrites;
+    expect(api).toEqual({ source: "/api/:path*", destination: "/api/proxy?__path=:path*" });
+    expect(new RegExp(`^${app.source}$`).test("/api/health")).toBe(false);
+    expect(new RegExp(`^${app.source}$`).test("/transactions")).toBe(true);
   });
 });

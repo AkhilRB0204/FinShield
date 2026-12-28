@@ -30,7 +30,7 @@ pip install -r requirements.txt && uvicorn app.main:app --reload   # API on http
 cd ../frontend && npm install && npm run dev                          # in a second terminal: http://localhost:5173
 ```
 
-Detection works without any keys. To use the endpoints that write or call a model, put the same key in `backend/.env` (`DEMO_API_KEYS=local-dev-key-0123456789`) and `frontend/.env.local` (`VITE_API_KEY=local-dev-key-0123456789`). A `GEMINI_API_KEY` is optional; without one, explanations use the deterministic template.
+Detection works without any keys. To use the endpoints that write or call a model, put the same key in `backend/.env` (`PROXY_API_KEYS=local-dev-key-0123456789`) and `frontend/.env.local` (`FINSHIELD_API_KEY=local-dev-key-0123456789`). The dev server's copy of the site's proxy adds it to requests; the page never sees it. A `GEMINI_API_KEY` is optional; without one, explanations use the deterministic template.
 
 Tests: `cd backend && pip install -r requirements-dev.txt && python -m pytest tests`, and `cd frontend && npm test`.
 
@@ -173,8 +173,17 @@ The same author wrote the rules and the labelled and held-out sets, so even the 
 - **Bounded caches.** The explanation cache holds at most 10,000 entries and its per-key locks at most 1,024.
 - **Memory guard.** A CI job starts the API exactly as Render does and fails if peak memory passes 300 MB (Render's free limit is 512 MB), on the default image and on SQLite 3.34.1 and 3.40.1.
 - **Hosting.** The API runs on Render's free plan ([`render.yaml`](render.yaml)) and the site on Vercel ([`frontend/vercel.json`](frontend/vercel.json)).
-- **Backend env vars:** `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `API_KEYS`, `DEMO_API_KEYS`, `DEMO_PER_MINUTE`, `DEMO_PER_DAY`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `STORAGE`, `SQLITE_PATH`, `ASK_PER_MINUTE`, `ASK_PER_DAY`, `ASK_CHAT_PER_MINUTE`, `ASK_CHAT_ANSWERS_PER_DAY`, `ASK_CHAT_MODEL_CALLS_PER_DAY`, `EXPLAIN_PER_MINUTE`, `EXPLAIN_PER_DAY`, `CONFIRMATION_SECRET`, `SHADOW_REGISTRY`, `SENTRY_DSN`, `LOG_FORMAT`.
-- **Frontend env vars:** `VITE_API_URL`, `VITE_API_KEY` (a demo key, since it ends up in the page), `VITE_SENTRY_DSN`.
+- **Backend env vars (Render):** `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `API_KEYS`, `DEMO_API_KEYS`, `PROXY_API_KEYS`, `DEMO_PER_MINUTE`, `DEMO_PER_DAY`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `STORAGE`, `SQLITE_PATH`, `ASK_PER_MINUTE`, `ASK_PER_DAY`, `ASK_CHAT_PER_MINUTE`, `ASK_CHAT_ANSWERS_PER_DAY`, `ASK_CHAT_MODEL_CALLS_PER_DAY`, `EXPLAIN_PER_MINUTE`, `EXPLAIN_PER_DAY`, `CONFIRMATION_SECRET`, `SHADOW_REGISTRY`, `SENTRY_DSN`, `LOG_FORMAT`.
+- **Site env vars (Vercel):** `FINSHIELD_API_URL` and `FINSHIELD_API_KEY`, read only by the proxy function on the server, and `VITE_SENTRY_DSN`, the one build-time value in the page.
+
+### The API proxy: no key reaches the browser
+
+The browser never talks to the API directly. It calls `/api/...` on the site's own origin, and a Vercel function ([`frontend/api/proxy.js`](frontend/api/proxy.js)) forwards the request to the API on Render, adding the API key on the way.
+
+- **Where the key lives.** On Vercel it is `FINSHIELD_API_KEY`, a server-side variable with no `VITE_` prefix, so Vite never builds it into the page. On Render it is listed in `PROXY_API_KEYS`. CI builds the site with marker values and fails if a marker, the retired build-time key variable or an `X-API-Key` header shows up in the built files or source maps.
+- **Only the site's own endpoints.** The proxy forwards the GET and POST paths the frontend calls and answers 404 to anything else, such as `/docs` or `/audit`. It passes the API's status codes and JSON bodies back unchanged, and passes the analyst chat's event stream through as it arrives.
+- **Per-visitor limits still work.** The proxy sends the visitor's address, as Vercel's edge recorded it, in `X-FinShield-Visitor-IP`. The API believes that header only on a request whose key is in `PROXY_API_KEYS`, and only if it holds a valid IP address ([`limits.visitor`](backend/app/limits.py), checked in the key middleware in [`main.py`](backend/app/main.py)). A browser can't set it: the proxy replaces whatever the browser sent, and a request with any other key, or none, is limited by its own connection address as before.
+- **CORS is unchanged.** The API still allows the Vercel origin, but the site no longer needs it, since the browser only calls its own origin.
 - **`STORAGE=memory` on Render.** It is set in the Render dashboard, which overrides the `sqlite` value in `render.yaml`, because Render's free instance ran out of memory at startup with the SQLite store. The demo regenerates its data on every start, so the in-memory store loses nothing.
 
 ## Privacy

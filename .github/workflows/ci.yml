@@ -162,6 +162,19 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: No API key in the page
+        # Builds again with marker values in the proxy's server-side settings (and in the
+        # retired VITE_API_KEY), source maps on, and fails if any marker, the old
+        # variable's name or an API key header reaches the built files.
+        env:
+          FINSHIELD_API_KEY: ci-marker-proxy-key-5d21
+          FINSHIELD_API_URL: https://ci-marker-api.example.test
+          VITE_API_KEY: ci-marker-vite-key-9b07
+        run: |
+          npx vite build --sourcemap --outDir "$RUNNER_TEMP/dist-check" --emptyOutDir
+          if grep -rlE 'ci-marker-|VITE_API_KEY|X-API-Key' "$RUNNER_TEMP/dist-check"; then
+            echo "An API key, its variable or its header is in the built page." && exit 1
+          fi
       - name: Test
         run: npm test
 

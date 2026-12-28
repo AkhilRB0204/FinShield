@@ -117,9 +117,15 @@ ASK_CHAT_MODEL_CALLS = Budget(
 
 
 def visitor(request: Request) -> str:
-    """The client address. Behind Render's proxy the real address is the last
-    ``X-Forwarded-For`` entry, the one the proxy itself appended; earlier entries
-    are whatever the client sent and are not trusted."""
+    """The client address. A request from the site's own proxy carries the
+    visitor's address, which the key middleware in ``main.py`` has already
+    checked (a key in ``PROXY_API_KEYS`` and a valid IP address) and stored on
+    the request; nothing else can set it. Otherwise, behind Render's proxy the
+    real address is the last ``X-Forwarded-For`` entry, the one the proxy itself
+    appended; earlier entries are whatever the client sent and are not trusted."""
+    vouched = request.scope.get("state", {}).get("visitor")
+    if vouched:
+        return vouched
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
         last = forwarded.split(",")[-1].strip()

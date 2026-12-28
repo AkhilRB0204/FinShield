@@ -51,21 +51,26 @@ describe("ErrorNotice for access problems", () => {
   });
 });
 
-describe("ErrorNotice when the site has no key", () => {
-  it("says the site was built without a key, not that the service refused it", () => {
-    const error = new ApiError("http", "401: needs a key", {
-      status: 401, detail: "needs a key", code: "api_key_rejected", keySent: false,
+describe("ErrorNotice when the site's proxy is not set up", () => {
+  it("says the site's connection is not set up, not that the service refused it", () => {
+    const error = new ApiError("http", "503: not set up", {
+      status: 503, detail: "not set up", code: "proxy_unconfigured",
     });
     const text = show(error);
-    expect(text).toContain("built without an access key");
-    expect(text).toContain("VITE_API_KEY");
-    expect(text).not.toContain("did not accept");
+    expect(text).toContain("connection to the FinShield service is not set up");
+    expect(text).not.toMatch(/did not accept|VITE_|FINSHIELD_|_/);
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("keeps the refused-key message when a key was sent", () => {
-    const error = new ApiError("http", "401: x", { status: 401, detail: "x", code: "api_key_rejected", keySent: true });
+  it("keeps the refused-key message for a 401", () => {
+    const error = new ApiError("http", "401: x", { status: 401, detail: "x", code: "api_key_rejected" });
     expect(show(error)).toContain("did not accept this site's access key");
+  });
+
+  it("names no build setting when the service cannot be reached", () => {
+    const text = show(new ApiError("network", "Could not reach the API."));
+    expect(text).toContain("Couldn't reach the FinShield service");
+    expect(text).not.toMatch(/VITE_|_URL/);
   });
 });
 

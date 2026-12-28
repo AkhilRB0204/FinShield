@@ -84,7 +84,7 @@ The backend modules are all in `backend/app/`:
 | `message_rules.py`, `message_detection.py`    | The message registry and the rules that read it                                 |
 | `explainer.py`                                | The explanation layer. Each engine describes its own subject, so the explainer never needs to know which engine produced the flags |
 | `llm.py`                                      | Which language model writes explanations and answers (Gemini, or Ollama for local development) |
-| `auth.py`                                     | API keys (`API_KEYS`, `DEMO_API_KEYS`) for the routes that write or reach a model, compared in constant time; every route that is not a GET must be listed there |
+| `auth.py`                                     | API keys (`API_KEYS`, `DEMO_API_KEYS`, and `PROXY_API_KEYS` for the site's proxy, the only key that may vouch for a visitor's address) for the routes that write or reach a model, compared in constant time; every route that is not a GET must be listed there |
 | `limits.py`                                   | Per-visitor and daily budgets for model calls. Scoring never spends one          |
 | `ask.py`                                      | The query interface's tools and tool-use loop                                   |
 | `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`). Its 90 days end yesterday; the same seed gives the same scores on any day, only the dates move |
@@ -137,5 +137,7 @@ npm install
 npm run dev
 ```
 
-The frontend reads the API address from `VITE_API_URL` and uses `http://localhost:8000` by
-default during development.
+The frontend calls the API through `/api` on its own origin: a Vercel function
+(`frontend/api/proxy.js`) forwards the paths the frontend uses and adds the key from the
+server-side `FINSHIELD_API_KEY`, so no key is ever in the page. Locally the dev server runs the
+same handler against `FINSHIELD_API_URL`, which defaults to `http://localhost:8000`.

@@ -16,26 +16,14 @@
 
 import { noteRequestId } from "./monitoring.js";
 
-const DEV_FALLBACK_URL = "http://localhost:8000";
+// Every request goes to the site's own origin under /api. The server-side proxy
+// there (api/proxy.js) forwards it to the FinShield API and adds the API key, so
+// no key and no API address is ever part of the page.
+export const API_URL = "/api";
 
-function resolveBaseUrl() {
-  const configured = import.meta.env.VITE_API_URL;
-  if (configured) return configured.replace(/\/+$/, "");
-  // A production build never guesses a host: requests fail with a "network"
-  // error instead, so the shell still renders and shows the problem.
-  return import.meta.env.DEV ? DEV_FALLBACK_URL : null;
+function apiUrl(path) {
+  return new URL(API_URL + path, globalThis.location?.origin ?? "http://localhost");
 }
-
-export const API_URL = resolveBaseUrl();
-
-// The demo's API key, set at build time. It is in the page, so it is not a
-// secret: it gives this site its own, lower rate limit on the API, and can be
-// rotated on its own. Sent only on requests that need it (`auth: true`), so
-// plain reads stay simple requests with no CORS preflight.
-const API_KEY = import.meta.env.VITE_API_KEY || null;
-
-// Once, on load: the first thing to check when requests fail is where they went.
-console.info(`[FinShield] API base URL: ${API_URL ?? "not configured (VITE_API_URL is unset)"}`);
 
 export class ApiError extends Error {
   /**
@@ -43,11 +31,7 @@ export class ApiError extends Error {
    * `code` is the server's machine-readable reason when it sends one (such as
    * "api_key_rejected"); it is for branching on, never for display.
    */
-  constructor(
-    kind,
-    message,
-    { status = null, detail = null, code = null, timeoutSeconds = null, keySent = null, cause } = {},
-  ) {
+  constructor(kind, message, { status = null, detail = null, code = null, timeoutSeconds = null, cause } = {}) {
     super(message, { cause });
     this.name = "ApiError";
     this.kind = kind;
@@ -56,11 +40,7 @@ export class ApiError extends Error {
     this.code = code;
     // For "timeout": how long the request waited.
     this.timeoutSeconds = timeoutSeconds;
-    // For "http": whether the request carried this site's key. A 401 without
-    // one means the site was built with no key (VITE_API_KEY unset), not that
-    // the service refused it. `null` when not known.
-    this.keySent = keySent;
-    // The address the request went to, or null when none is configured.
+    // Where the request went: always the site's own proxy.
     this.baseUrl = API_URL;
   }
 }
@@ -127,7 +107,7 @@ function pause(ms, signal) {
 }
 
 async function sendWithWakeRetry(path, options) {
-  const retries = (options.method ?? "GET") === "GET" && API_URL;
+  const retries = (options.method ?? "GET") === "GET";
   const started = Date.now();
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -168,9 +148,8 @@ function eitherSignal(a, b) {
   return controller.signal;
 }
 
-async function send(path, { method = "GET", query, body, signal, auth = false, timeoutMs = TIMEOUT_MS } = {}) {
-  if (!API_URL) throw new ApiError("network", "No API address is configured: VITE_API_URL is unset.");
-  const url = new URL(API_URL + path);
+async function send(path, { method = "GET", query, body, signal, timeoutMs = TIMEOUT_MS } = {}) {
+  const url = apiUrl(path);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
@@ -181,7 +160,7 @@ async function send(path, { method = "GET", query, body, signal, auth = false, t
   const timeout = AbortSignal.timeout(timeoutMs);
   const combined = signal ? eitherSignal(signal, timeout) : timeout;
   try {
-    return await exchange(url, method, body, combined, auth);
+    return await exchange(url, method, body, combined);
   } catch (err) {
     if (timeout.aborted && !signal?.aborted) {
       const timeoutSeconds = timeoutMs / 1000;
@@ -194,20 +173,17 @@ async function send(path, { method = "GET", query, body, signal, auth = false, t
   }
 }
 
-function requestHeaders(body, auth) {
-  const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (auth && API_KEY) headers["X-API-Key"] = API_KEY;
-  return Object.keys(headers).length ? headers : undefined;
+function requestHeaders(body) {
+  return body === undefined ? undefined : { "Content-Type": "application/json" };
 }
 
-async function exchange(url, method, body, signal, auth) {
+async function exchange(url, method, body, signal) {
   let response;
   try {
     response = await fetch(url, {
       method,
       signal,
-      headers: requestHeaders(body, auth),
+      headers: requestHeaders(body),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
@@ -229,8 +205,7 @@ async function exchange(url, method, body, signal, auth) {
   if (!response.ok) {
     const detail = detailToString(payload?.detail, `Request failed with status ${response.status}.`);
     const code = typeof payload?.code === "string" ? payload.code : null;
-    const keySent = Boolean(auth && API_KEY);
-    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail, code, keySent });
+    throw new ApiError("http", `${response.status}: ${detail}`, { status: response.status, detail, code });
   }
   if (unreadable) {
     const detail = "The response was not valid JSON.";
@@ -247,7 +222,7 @@ export function getHealth({ signal } = {}) {
 
 /** Score a transaction. `explanation: false` skips the plain-English explanation. */
 export function analyzeTransaction(transaction, { explanation = true, signal } = {}) {
-  return request("/analyze", { method: "POST", body: transaction, query: { explanation }, signal, auth: true });
+  return request("/analyze", { method: "POST", body: transaction, query: { explanation }, signal });
 }
 
 /**
@@ -255,7 +230,7 @@ export function analyzeTransaction(transaction, { explanation = true, signal } =
  * as `analyzeTransaction`. `explanation: false` skips the explanation.
  */
 export function analyzeMessage(text, { explanation = true, signal } = {}) {
-  return request("/analyze-message", { method: "POST", body: { text }, query: { explanation }, signal, auth: true });
+  return request("/analyze-message", { method: "POST", body: { text }, query: { explanation }, signal });
 }
 
 /** Category and city choices for the analyze form. */
@@ -284,7 +259,6 @@ export function getTransaction(transactionId, { explanation = true, signal } = {
   return request(`/transactions/${encodeURIComponent(transactionId)}`, {
     query: { explanation },
     signal,
-    auth: explanation,
   });
 }
 
@@ -301,7 +275,6 @@ export function reviewTransaction(transactionId, { decision, note = "" }, { sign
     method: "POST",
     body: { decision, note },
     signal,
-    auth: true,
   });
 }
 
@@ -323,8 +296,7 @@ const ASK_TIMEOUT_MS = 150_000;
  * `body` is `{ question, history, context?, starter? }`.
  */
 export async function streamChat(body, { signal, onEvent }) {
-  if (!API_URL) throw new ApiError("network", "No API address is configured: VITE_API_URL is unset.");
-  const url = new URL(API_URL + "/ask/chat");
+  const url = apiUrl("/ask/chat");
   const timeout = AbortSignal.timeout(ASK_TIMEOUT_MS);
   const combined = signal ? eitherSignal(signal, timeout) : timeout;
   let response;
@@ -332,7 +304,7 @@ export async function streamChat(body, { signal, onEvent }) {
     response = await fetch(url, {
       method: "POST",
       signal: combined,
-      headers: { ...requestHeaders(body, true), Accept: "text/event-stream" },
+      headers: { ...requestHeaders(body), Accept: "text/event-stream" },
       body: JSON.stringify(body),
     });
   } catch (err) {
@@ -362,7 +334,6 @@ export async function streamChat(body, { signal, onEvent }) {
       status: response.status,
       detail,
       code,
-      keySent: Boolean(API_KEY),
     });
   }
 
@@ -412,7 +383,7 @@ export function getCase(caseId, { signal } = {}) {
  */
 export function saveCaseSummary(caseId, { text, approve = false } = {}, { signal } = {}) {
   const body = text === undefined ? { approve } : { text, approve };
-  return request(`/cases/${encodeURIComponent(caseId)}/summary`, { method: "POST", body, signal, auth: true });
+  return request(`/cases/${encodeURIComponent(caseId)}/summary`, { method: "POST", body, signal });
 }
 
 /** Close a case. `decision` is "closed_fraud" or "closed_legitimate". */
@@ -421,7 +392,6 @@ export function closeCase(caseId, { decision, note = "" }, { signal } = {}) {
     method: "POST",
     body: { decision, note },
     signal,
-    auth: true,
   });
 }
 
@@ -432,7 +402,7 @@ export function closeCase(caseId, { decision, note = "" }, { signal } = {}) {
  * and past ones. Needs the site's key, because it hands out tokens.
  */
 export function getInbox(userId, { signal } = {}) {
-  return request(`/customers/${encodeURIComponent(userId)}/inbox`, { signal, auth: true });
+  return request(`/customers/${encodeURIComponent(userId)}/inbox`, { signal });
 }
 
 /** Confirmations for analysts, newest first. `followUp: true` keeps those needing one. */
@@ -446,6 +416,5 @@ export function answerConfirmation(confirmationId, { userId, token, answer }, { 
     method: "POST",
     body: { user_id: userId, token, answer },
     signal,
-    auth: true,
   });
 }
