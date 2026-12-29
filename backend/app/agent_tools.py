@@ -27,7 +27,7 @@ from typing import Any, Callable, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import ask, cases
+from . import ask, baseline, cases
 from .detection import assess, category_label
 from .explainer import indicator_label
 from .generator import CITIES
@@ -250,6 +250,16 @@ def _case_view(case: cases.Case) -> dict[str, Any]:
 # --- Tools ------------------------------------------------------------------------
 
 
+def _baseline(txn: Transaction, repo: ReadOnlyView) -> dict[str, Any]:
+    """How much history stands behind the score, in words (see ``baseline.py``)."""
+    prior = baseline.prior_count(txn, repo.get_user_transactions(txn.user_id))
+    return {
+        "baseline_strength": baseline.LABELS[baseline.strength(prior)],
+        "prior_transactions": prior,
+        "baseline_note": baseline.describe(prior),
+    }
+
+
 def get_transaction(repo: ReadOnlyView, args: _TransactionInput) -> dict[str, Any]:
     txn, assessment = _load(repo, args.transaction_id)
     audit = repo.list_audit(txn.transaction_id)
@@ -258,6 +268,7 @@ def get_transaction(repo: ReadOnlyView, args: _TransactionInput) -> dict[str, An
         **_summary(txn, assessment, repo),
         "indicators": _breakdown(assessment, repo)["indicators"],
         "rules_version": label_for(version) if version else None,
+        **_baseline(txn, repo),
     }
 
 
@@ -307,6 +318,7 @@ def explain_score(repo: ReadOnlyView, args: _TransactionInput) -> dict[str, Any]
         "indicators_not_triggered": [
             indicator_label(rule, repo.rules) for rule in repo.rules if rule not in {f.rule for f in assessment.flags}
         ],
+        **_baseline(txn, repo),
     }
 
 

@@ -25,6 +25,19 @@ export function riskLevelLabel(level) {
   return RISK_LEVEL_LABELS[level] ?? "Unknown";
 }
 
+/**
+ * One sentence on how much history stands behind a score (the API's
+ * `baseline_strength` and `prior_transactions`), or null when not known.
+ * A low score with a weak baseline means "not enough evidence", not "low risk".
+ */
+export function baselineNote(strength, prior, level) {
+  if (strength == null || prior == null) return null;
+  const count = `${prior} prior transaction${prior === 1 ? "" : "s"}`;
+  if (strength === "strong") return `Strong baseline: ${count} to compare against.`;
+  const weak = strength === "insufficient" ? "the baseline is weak" : "the baseline is limited";
+  return level === "low" ? `Low score, but only ${count}, so ${weak}.` : `Only ${count}, so ${weak}.`;
+}
+
 /** Scores and points: one decimal place, never rounded further. */
 export function formatPoints(points) {
   return points.toFixed(1);

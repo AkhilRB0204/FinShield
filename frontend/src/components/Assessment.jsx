@@ -5,7 +5,7 @@ import ErrorNotice from "./ErrorNotice.jsx";
 import RankedList from "./RankedList.jsx";
 import ScoreBuildUp from "./ScoreBuildUp.jsx";
 import Skeleton from "./Skeleton.jsx";
-import { explanationSourceNote, formatList, formatPoints, riskFill, riskLevelLabel } from "../format.js";
+import { baselineNote, explanationSourceNote, formatList, formatPoints, riskFill, riskLevelLabel } from "../format.js";
 import "./Assessment.css";
 import { HiddenNote } from "./PrivacyNotice.jsx";
 
@@ -18,7 +18,8 @@ import { HiddenNote } from "./PrivacyNotice.jsx";
  * ranked indicators fill the left column and the explanation the right; on
  * narrow screens they stack as score, explanation, indicators.
  *
- * `assessment` is `{ score, level, flagged, breakdown, notTriggered }` and
+ * `assessment` is `{ score, level, flagged, breakdown, notTriggered }`, plus
+ * `baseline: { strength, prior }` for a transaction (absent for a message), and
  * `segments` comes from `scoreSegments` (largest first). `explanation` is
  * `{ status, data, error, retry }`.
  */
@@ -26,7 +27,8 @@ export function EvidencePanel({ assessment, segments, explanation, headingLevel 
   const [highlighted, setHighlighted] = useState(null);
   const id = useId();
   const H = `h${headingLevel}`;
-  const { score, level, flagged, breakdown, notTriggered } = assessment;
+  const { score, level, flagged, breakdown, notTriggered, baseline } = assessment;
+  const baselineText = baselineNote(baseline?.strength, baseline?.prior, level);
 
   return (
     <div className="evidence">
@@ -35,6 +37,9 @@ export function EvidencePanel({ assessment, segments, explanation, headingLevel 
           Risk score
         </H>
         <ScoreHeadline score={score} level={level} flagged={flagged} />
+        {baselineText && (
+          <p className={`score-baseline${baseline.strength === "strong" ? "" : " is-weak"}`}>{baselineText}</p>
+        )}
         <ScoreBuildUp
           segments={segments}
           breakdown={breakdown}

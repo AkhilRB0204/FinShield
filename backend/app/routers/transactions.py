@@ -9,7 +9,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .. import confirmations
+from .. import baseline, confirmations
 from ..audit import record_explanation
 from ..deps import (
     _explain,
@@ -315,14 +315,18 @@ def analyze(
     assessment = assess(txn, profile, history)
     view = AssessmentView.of(assessment, repo.review_threshold, repo.rules)
     _shadow_check(shadow, repo, txn, profile, history, assessment)
+    # Display only, counted after scoring from the same history (see baseline.py).
+    prior = baseline.prior_count(txn, history)
+    context = {"prior_transactions": prior, "baseline_strength": baseline.strength(prior)}
     if not explanation:
-        return AnalyzeResponse(assessment=view)
+        return AnalyzeResponse(assessment=view, **context)
 
     written = _explain(http_request, transaction_subject(txn, repo.review_threshold), assessment, repo.rules)
     return AnalyzeResponse(
         assessment=view,
+        **context,
         explanation=written.explanation,
-        action=written.action,
+        action=baseline.recommended_action(written.action, assessment.risk_level, view.flagged_for_review, prior),
         explanation_source=explanation_source(written),
         explanation_parts=ExplanationParts.of(written),
     )
@@ -346,11 +350,12 @@ def list_transactions(
     # Ordering by risk needs every match before the limit applies.
     fetch_limit = None if order == "risk" else limit
     views = []
+    priors = baseline.PriorCounter(repo.get_user_transactions)
     for txn in repo.list_transactions(user_id=user_id, flagged_only=flagged_only, limit=fetch_limit):
         assessment = repo.get_assessment(txn.transaction_id)
         if assessment is None:
             continue
-        views.append(TransactionView.of(txn, assessment, repo.review_threshold))
+        views.append(TransactionView.of(txn, assessment, repo.review_threshold, priors(txn)))
     if order == "risk":
         # Ties break on id so the order is the same on every request.
         views.sort(key=lambda v: (-v.risk_score, v.transaction_id))
@@ -389,7 +394,8 @@ def get_transaction(
     if txn is None or assessment is None:
         raise HTTPException(status_code=404, detail=f"No transaction '{transaction_id}'")
 
-    base = TransactionView.of(txn, assessment, repo.review_threshold)
+    prior = baseline.prior_count(txn, repo.get_user_transactions(txn.user_id))
+    base = TransactionView.of(txn, assessment, repo.review_threshold, prior)
     detail = TransactionDetail(
         **base.model_dump(),
         indicators=[IndicatorView.of(f, repo.rules) for f in assessment.flags],
@@ -405,7 +411,9 @@ def get_transaction(
             cache_id=transaction_id,
         )
         detail.explanation = written.explanation
-        detail.action = written.action
+        detail.action = baseline.recommended_action(
+            written.action, assessment.risk_level, detail.flagged_for_review, detail.prior_transactions
+        )
         detail.explanation_source = explanation_source(written)
         detail.explanation_parts = ExplanationParts.of(written)
         record_explanation(repo, assessment, "model" if written.source == "model" else "template")

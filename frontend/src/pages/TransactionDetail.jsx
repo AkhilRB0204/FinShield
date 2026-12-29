@@ -86,6 +86,7 @@ function Detail({ txn, explained, headingLevel, caption, reviewable }) {
             flagged: txn.flagged_for_review,
             breakdown: txn.breakdown,
             notTriggered: txn.indicators_not_triggered,
+            baseline: { strength: txn.baseline_strength, prior: txn.prior_transactions },
           }}
           segments={segments}
           explanation={explained}

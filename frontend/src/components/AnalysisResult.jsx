@@ -57,6 +57,7 @@ export default function AnalysisResult({ analyze, input }) {
         flagged: assessment.flagged_for_review,
         breakdown: assessment.breakdown,
         notTriggered: assessment.indicators_not_triggered,
+        baseline: { strength: response.baseline_strength, prior: response.prior_transactions },
       }}
       segments={segments}
       explanation={{ ...explained, retry }}
