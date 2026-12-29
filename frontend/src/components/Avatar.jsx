@@ -6,8 +6,8 @@ import "./Avatar.css";
 /**
  * The FinShield analyst's helmet, inlined so CSS can reach it. The SVG is a
  * committed asset (`public/avatar.svg`), parsed once and imported as a node:
- * no `innerHTML`. Its own `<style>` is dropped because the site's CSP allows no
- * inline styles; the same rules live in `Avatar.css`.
+ * no `innerHTML`. It has no `<style>`: the site's CSP allows no inline styles,
+ * and even parsing one logs a violation, so its rules live in `Avatar.css`.
  *
  * `state` is idle, thinking, answering or unavailable. The visor animation is
  * the SVG's own, and it stops under reduced motion.

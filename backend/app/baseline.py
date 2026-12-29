@@ -69,20 +69,18 @@ class PriorCounter:
 
 
 def describe(prior_transactions: int) -> str:
-    """One plain sentence on what the baseline means for reading the score."""
+    """One plain sentence on what the baseline means for reading the score.
+
+    The analyst's tools return it as ``baseline_note`` and the analyst is told to
+    use this wording, so it must not echo the analyst's prompt.
+    """
     level = strength(prior_transactions)
     count = f"{prior_transactions} prior transaction{'' if prior_transactions == 1 else 's'}"
     if level == "strong":
-        return f"Strong baseline: {count}, enough for every history-based indicator to judge this customer."
+        return f"{count[0].upper()}{count[1:]}, enough for every history-based indicator to judge this customer."
     if level == "limited":
-        return (
-            f"Limited baseline: only {count}, so some history-based indicators cannot judge this customer yet; "
-            "a low score is weaker evidence than usual."
-        )
-    return (
-        f"Insufficient baseline: only {count}, so several history-based indicators cannot judge this customer "
-        "yet; a low score here means not enough evidence, not low risk."
-    )
+        return f"Only {count}, so the baseline is limited: a low score is weaker evidence than usual."
+    return f"Only {count}, so the baseline is weak: a low score here means not enough evidence, not low risk."
 
 
 def recommended_action(action: str, level: RiskLevel, flagged: bool, prior_transactions: int) -> str:

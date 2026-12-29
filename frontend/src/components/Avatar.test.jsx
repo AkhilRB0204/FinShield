@@ -1,6 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import svgSource from "../../public/avatar.svg?raw";
 import Avatar from "./Avatar.jsx";
 
 afterEach(cleanup);
@@ -8,6 +9,10 @@ afterEach(cleanup);
 const svgOf = (container) => container.querySelector("svg");
 
 describe("Avatar", () => {
+  it("ships no inline style, which the CSP reports even when DOMParser only parses it", () => {
+    expect(svgSource).not.toMatch(/<style|style=/i);
+  });
+
   it("inlines the helmet so CSS can reach it, without its inline style", () => {
     const { container } = render(<Avatar />);
     const svg = svgOf(container);
