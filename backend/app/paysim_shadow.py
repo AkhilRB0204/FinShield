@@ -36,7 +36,7 @@ from .external_eval import (
     evaluate,
 )
 from .registry_version import current_version
-from .rules import PEER_TRANSFER_BASELINE, REVIEW_THRESHOLD, RULES, SHADOW_RULES, RuleConfig
+from .rules import PEER_TRANSFER_BASELINE, RULES, SHADOW_RULES, RuleConfig
 
 Registry = Mapping[str, RuleConfig]
 

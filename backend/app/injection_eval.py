@@ -49,7 +49,6 @@ from .explainer import (
     parse_reply,
     call_model,
     system_prompt,
-    untrusted,
 )
 from .faithfulness import ReplyCache, prompt_key
 from .generator import generate_dataset
@@ -58,7 +57,7 @@ from .message_eval import load_messages
 from .message_rules import MESSAGE_RULES
 from .models import ExplanationSubject, RiskAssessment, RiskLevel
 from .repository import InMemoryRepository
-from .rules import RULES, RuleConfig
+from .rules import RULES
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 OUT_DIR = BACKEND_DIR / "evaluation" / "injection"

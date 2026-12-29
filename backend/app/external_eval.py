@@ -68,7 +68,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import math
 import statistics
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -601,16 +600,6 @@ def evaluate(
 
 # Where the frozen baseline is written; the shadow registry's value must match it.
 PEER_BASELINE_PATH = BACKEND_DIR / "evaluation" / "paysim_peer_baseline.json"
-PEER_PERCENTILES = (90, 95, 99)
-
-
-def nearest_rank(sorted_values: Sequence[float], pct: float) -> float:
-    """The nearest-rank percentile: the smallest value with at least ``pct``% of
-    values at or below it. Always one of the values; nothing is interpolated."""
-    if not sorted_values:
-        raise ValueError("No values.")
-    rank = max(1, math.ceil(pct / 100 * len(sorted_values)))
-    return sorted_values[rank - 1]
 
 
 # --- Report ----------------------------------------------------------------------------

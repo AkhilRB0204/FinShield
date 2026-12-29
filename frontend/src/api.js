@@ -1,12 +1,11 @@
 /**
- * FinShield API client. Every endpoint the backend exposes, and nothing else.
+ * FinShield API client. Every endpoint the frontend uses, and nothing else.
  *
  * Every failure throws an `ApiError` whose `kind` says what is known about it,
  * and nothing more:
  * - "timeout": no answer within the request's timeout. Why is not known.
  * - "network": no answer at all: the request never reached a server that
- *   replied (offline, DNS, CORS, the API not running), or no API address is
- *   configured.
+ *   replied (offline, DNS, the site's own server unreachable).
  * - "http": the API answered with an error status, or with a body that is not
  *   JSON. Carries `status` and the server's `detail` string.
  *

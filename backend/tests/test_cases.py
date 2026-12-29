@@ -27,7 +27,7 @@ from app.cases import (
     window_from_env,
 )
 from app.generator import generate_dataset
-from app.models import Case, CaseStatus, CaseSummary, Category, ReviewDecision, Transaction
+from app.models import CaseStatus, CaseSummary, Category, ReviewDecision, Transaction
 from app.repository import InMemoryRepository
 from app.reviews import review_stats
 from app.sql_repository import SqliteRepository

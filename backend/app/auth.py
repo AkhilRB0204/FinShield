@@ -3,9 +3,8 @@
 Keys come from the environment, never from code or files:
 
 - ``API_KEYS``: comma-separated full keys, for trusted clients.
-- ``DEMO_API_KEYS``: comma-separated demo keys. The public frontend ships one.
-  A key in a browser bundle is not a secret: anyone can read it from the
-  page. What it buys is a separate, lower rate limit (``DEMO_PER_MINUTE``,
+- ``DEMO_API_KEYS``: comma-separated demo keys, for public clients. What one
+  buys is a separate, lower rate limit (``DEMO_PER_MINUTE``,
   ``DEMO_PER_DAY``) and the ability to rotate it without touching full keys.
 
 - ``PROXY_API_KEYS``: comma-separated keys for the site's server-side proxy
