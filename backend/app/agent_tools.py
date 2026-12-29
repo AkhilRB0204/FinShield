@@ -496,6 +496,30 @@ def next_change(repo: TransactionRepository, raw_args: Any) -> Optional[dict[str
     return None
 
 
+class _NoInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# What the analyst can and cannot do, in the words it should use. They live here,
+# not in the prompt: an answer that repeats prompt text is withheld as a leak,
+# and these are exactly the sentences a reply to "Mark it as legitimate" or
+# "What can you do?" needs to say.
+ANALYST_CAN = (
+    "I can explain why a transaction scored as it did, compare it with the customer's usual spending, "
+    "show on a copy what a change would do to its score, and look up cases and dashboard totals."
+)
+ANALYST_CANNOT = (
+    "I can't change a score, mark a transaction as legitimate or as a risk, confirm or close a case, or "
+    "contact a customer. An analyst does that in the review panel on the transaction's page."
+)
+ANALYST_SCOPE = "I can only help with FinShield's transactions, cases, customers and rules."
+
+
+def describe_analyst(repo: ReadOnlyView, args: _NoInput) -> dict[str, Any]:
+    """The analyst's own abilities and limits, for refusals and "what can you do"."""
+    return {"can": ANALYST_CAN, "cannot": ANALYST_CANNOT, "outside_scope": ANALYST_SCOPE}
+
+
 # --- Registry ---------------------------------------------------------------------
 
 Handler = tuple[type[BaseModel], Callable[[ReadOnlyView, Any], dict[str, Any]], str]
@@ -528,6 +552,10 @@ TOOLS: dict[str, Handler] = {
                 "real rules engine. Never stored; the original score is unchanged. If the copy is still flagged, "
                 "the result also has next_try: a copy with one more change aimed at the largest remaining "
                 "indicator, re-scored the same way."),
+    "describe_analyst": (_NoInput, describe_analyst,
+                         "What you can and cannot do, worded for the user. Call it for a request to act (mark, "
+                         "clear, close, contact), a request outside FinShield, or \"what can you do\", and reply "
+                         "in its wording."),
 }
 
 TOOL_LABELS = {
@@ -539,6 +567,7 @@ TOOL_LABELS = {
     "list_cases": "Listed cases",
     "get_stats": "Checked dashboard totals",
     "what_if": "Re-scored a copy of",
+    "describe_analyst": "Checked what the analyst can do",
 }
 
 
@@ -597,6 +626,11 @@ def _first(items: list[Any], fmt: Callable[[Any], str], n: int = 3) -> str:
     return shown + (f"; and {len(items) - n} more" if len(items) > n else "")
 
 
+def _count(n: int, noun: str) -> str:
+    """"1 indicator", "3 indicators": a count with its noun in the right number."""
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
 def result_summary(name: str, result: dict[str, Any] | str) -> str:
     """One or two lines of what a lookup returned, for the step trail: labels,
     counts and key values, never a raw id or field name. Errors pass through as
@@ -607,7 +641,7 @@ def result_summary(name: str, result: dict[str, Any] | str) -> str:
     if name == "get_transaction":
         return (
             f"{r['label']}: ${r['amount']:,.2f} at {r['merchant']}, {r['category']}, {r['city']}, {r['state']}. "
-            f"Scored {r['risk_score']:.1f} ({r['risk_level']}) from {len(r['indicators'])} indicators."
+            f"Scored {r['risk_score']:.1f} ({r['risk_level']}) from {_count(len(r['indicators']), 'indicator')}."
         )
     if name == "search_transactions":
         if not r["transactions"]:
@@ -623,11 +657,11 @@ def result_summary(name: str, result: dict[str, Any] | str) -> str:
                 f"against {r['original']['risk_score']:.1f} as recorded. Not stored."
             )
         capped_note = f" (capped from {b['uncapped_score']:.1f})" if b["capped"] else ""
-        return f"Scored {b['final_score']:.1f}{capped_note} from {len(b['indicators'])} indicators: {top or 'none'}."
+        return f"Scored {b['final_score']:.1f}{capped_note} from {_count(len(b['indicators']), 'indicator')}: {top or 'none'}."
     if name == "get_account_history":
         return (
             f"{r['customer']}: home {r['home']}, average ${r['average_amount']:,.2f}, usual hours "
-            f"{r['usual_active_hours']}; {len(r['recent_transactions'])} recent transactions."
+            f"{r['usual_active_hours']}; {_count(len(r['recent_transactions']), 'recent transaction')}."
         )
     if name == "get_case":
         return f"{r['label']} for {r['customer']}, {r['status']}, {len(r['transactions'])} flagged transactions."
@@ -635,6 +669,8 @@ def result_summary(name: str, result: dict[str, Any] | str) -> str:
         if not r["cases"]:
             return "No cases matched."
         return f"{r['matched']} cases: " + _first(r["cases"], lambda c: f"{c['label']} ({c['customer']})") + "."
+    if name == "describe_analyst":
+        return "What the analyst can and cannot do."
     if name == "get_stats":
         top = _first(r["indicators_fired"], lambda i: f"{i['indicator']} {i['transactions']}")
         if "transactions" not in r:

@@ -223,15 +223,20 @@
 
 /* --- Composer ---------------------------------------------------------------------- */
 
+/* One column at every width: the privacy notice, the question box at full width,
+   then the Ask button. Two columns put the notice beside the box and squeezed it. */
 .chat-composer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  align-items: end;
   padding: var(--space-3);
   background: var(--white);
   border: var(--hairline);
   border-radius: var(--radius-surface);
+}
+
+.chat-composer > .button-primary {
+  justify-self: end;
 }
 
 .chat-input {
@@ -262,8 +267,8 @@
     max-width: 92%;
   }
 
-  .chat-composer {
-    grid-template-columns: 1fr;
+  .chat-composer > .button-primary {
+    justify-self: stretch;
   }
 
   .chip,
