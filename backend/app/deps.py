@@ -9,9 +9,10 @@ from functools import lru_cache
 from typing import Annotated, Any, Literal, Mapping, Optional
 
 from fastapi import Request
-from pydantic import AfterValidator, BaseModel
+from pydantic import AfterValidator, BaseModel, Field
 
-from . import confirmations, limits, llm
+from . import baseline, confirmations, limits, llm
+from .baseline import BaselineStrength
 from .detection import category_label
 from .explainer import Explanation, indicator_label
 from .lru import LockTable, LRUCache
@@ -183,10 +184,19 @@ class TransactionView(BaseModel):
     indicator_count: int
     # Label of the indicator that contributed the most points; None when none fired.
     top_indicator: Optional[str] = None
+    # How much history stands behind the score (see ``baseline.py``): the customer's
+    # transactions before this one, and "strong", "limited" or "insufficient".
+    # Display only; no score depends on it. None where a view does not compute it.
+    prior_transactions: Optional[int] = Field(None, description="The customer's transactions before this one, the history its score was judged against. Display only: no score depends on it.")
+    baseline_strength: Optional[BaselineStrength] = Field(None, description="How much history stands behind the score: \"strong\" (10 or more prior transactions), \"limited\" (5 to 9) or \"insufficient\" (0 to 4), from the live rules' own history requirements. A low score on an insufficient baseline means not enough evidence, not low risk. Display only.")
 
     @classmethod
     def of(
-        cls, txn: Transaction, assessment: RiskAssessment, review_threshold: float
+        cls,
+        txn: Transaction,
+        assessment: RiskAssessment,
+        review_threshold: float,
+        prior_transactions: Optional[int] = None,
     ) -> "TransactionView":
         return cls(
             transaction_id=txn.transaction_id,
@@ -203,6 +213,8 @@ class TransactionView(BaseModel):
             indicator_count=len(assessment.flags),
             # Flags arrive most points first (see ``detection.assess``).
             top_indicator=indicator_label(assessment.flags[0].rule) if assessment.flags else None,
+            prior_transactions=prior_transactions,
+            baseline_strength=None if prior_transactions is None else baseline.strength(prior_transactions),
         )
 
 
@@ -384,6 +396,10 @@ MAX_REVIEW_NOTE = 1000
 
 class AnalyzeResponse(BaseModel):
     assessment: AssessmentView
+    # For a transaction: the customer's earlier transactions and the baseline strength
+    # they give (see ``baseline.py``). Display only; None for a message.
+    prior_transactions: Optional[int] = Field(None, description="For a transaction: the customer's transactions before it. None for a message. Display only.")
+    baseline_strength: Optional[BaselineStrength] = Field(None, description="For a transaction: \"strong\", \"limited\" or \"insufficient\" (see the transaction views). None for a message. Display only.")
     explanation: Optional[str] = None
     action: Optional[str] = None
     explanation_source: Optional[ExplanationSource] = None

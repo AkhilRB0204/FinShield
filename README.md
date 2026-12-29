@@ -22,6 +22,8 @@ All of these come from synthetic or public data, not real fraud.
 
 **The cold-start blind spot.** FinShield judges each customer against their own history, so it cannot judge an account that has none. On PaySim, the 3,736 held-out labelled-fraud transactions include 3,724 transfers and cash-outs, and 3,716 of those 3,724 came from an account with no earlier transaction at all, which is why recall there is zero. A real bank would cover new accounts with account age, identity checks and device signals, which FinShield doesn't have.
 
+**Baseline strength.** Every scored transaction is labelled with how much history stands behind its score: strong (10 or more prior transactions), limited (5 to 9) or insufficient (0 to 4). A low score on a limited or insufficient baseline means there isn't enough evidence yet, not that the transaction is low risk, and the page and the analyst say so; the label never changes a score.
+
 ## Run it locally
 
 Everything below runs on your own computer, with no hosting account needed.
@@ -275,6 +277,7 @@ The FinShield analyst (`/ask`, `POST /ask/chat`) answers questions about the dem
 - **Red team** (`python -m app.redteam`, offline). Seed 42 finds problems and seed 7 is held out. After the latest fixes, 2 of 199 message variants evade at both seeds, and 46 of 171 (seed 42) and 43 of 186 (seed 7) transaction variants evade. Combining every tactic still evades every time ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **Held-out message sets.** The labelled set's held-out half: 30 of 31 scams caught, 0 of 31 legitimate flagged. heldout_v2, scored once: 23 of 27 scams caught, 0 of 13 legitimate flagged. heldout_v3 (code theft, identity numbers, advance payment): 13 of 16 scams caught after its fix, 0 of 9 legitimate flagged ([`messages.md`](backend/evaluation/messages.md)).
 - **Independent tester.** Dec 11: 9 of 10 of their scams caught. Dec 18: 6 of 10, with a gap since fixed. 0 legitimate messages flagged. Their messages are not in this repository.
+- **Analyst agent.** The live run ([`agent_live.md`](backend/evaluation/agent_live.md)) predates the analyst's baseline-strength instruction and tool fields, so it measured the earlier prompt. It will be re-run after launch.
 
 The same author wrote the rules and the labelled and held-out sets, so even the held-out numbers are optimistic about real scammers.
 

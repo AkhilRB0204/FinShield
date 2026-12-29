@@ -107,6 +107,20 @@
   font-size: var(--text-small);
 }
 
+/* How much history stands behind the score. Ink, not a risk color: it is about the
+   evidence, not the risk. A weak baseline gets the heavier weight so it is not missed. */
+.score-baseline {
+  max-width: var(--measure);
+  margin-block: var(--space-2) var(--space-3);
+  font-size: var(--text-small);
+  color: var(--graphite);
+}
+
+.score-baseline.is-weak {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
 /* --- Explanation -------------------------------------------------------------- */
 
 .explanation-prose {
