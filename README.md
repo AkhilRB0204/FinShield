@@ -306,7 +306,7 @@ The same author wrote the rules and the labelled and held-out sets, so even the 
 - **Bounded caches.** The explanation cache holds at most 10,000 entries and its per-key locks at most 1,024.
 - **Memory guard.** A CI job starts the API exactly as Render does and fails if peak memory passes 300 MB (Render's free limit is 512 MB), on the default image and on SQLite 3.34.1 and 3.40.1.
 - **Hosting.** The API runs on Render's free plan ([`render.yaml`](render.yaml)) and the site on Vercel ([`frontend/vercel.json`](frontend/vercel.json)).
-- **Backend env vars (Render):** `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `API_KEYS`, `DEMO_API_KEYS`, `PROXY_API_KEYS`, `DEMO_PER_MINUTE`, `DEMO_PER_DAY`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `STORAGE`, `SQLITE_PATH`, `ASK_PER_MINUTE`, `ASK_PER_DAY`, `ASK_CHAT_PER_MINUTE`, `ASK_CHAT_ANSWERS_PER_DAY`, `ASK_CHAT_MODEL_CALLS_PER_DAY`, `EXPLAIN_PER_MINUTE`, `EXPLAIN_PER_DAY`, `CONFIRMATION_SECRET`, `SHADOW_REGISTRY`, `SENTRY_DSN`, `LOG_FORMAT`.
+- **Backend env vars (Render):** `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `API_KEYS`, `DEMO_API_KEYS`, `PROXY_API_KEYS`, `DEMO_PER_MINUTE`, `DEMO_PER_DAY`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `STORAGE`, `SQLITE_PATH`, `ASK_PER_MINUTE`, `ASK_PER_DAY`, `ASK_CHAT_PER_MINUTE`, `ASK_CHAT_ANSWERS_PER_DAY`, `ASK_CHAT_MODEL_CALLS_PER_DAY`, `EXPLAIN_PER_MINUTE`, `EXPLAIN_PER_DAY`, `CONFIRMATION_SECRET`, `SHADOW_REGISTRY`, `SENTRY_DSN`, `LOG_FORMAT`, `MEM_DEBUG`.
 - **Site env vars (Vercel):** `FINSHIELD_API_URL` and `FINSHIELD_API_KEY`, read only by the proxy function on the server, and `VITE_SENTRY_DSN`, the one build-time value in the page.
 
 ### The API proxy: no key reaches the browser

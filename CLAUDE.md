@@ -46,14 +46,18 @@ returns metrics. The tuning agent will rely on it to check its own proposals.
 
 ## Routes
 
-The application has exactly three routes, and new features belong inside one of them rather
+The application has exactly seven routes, and new features belong inside one of them rather
 than on a page of their own. Please do not add routes.
 
-| Route           | Purpose                                                       |
-| --------------- | ------------------------------------------------------------- |
-| `/`             | An overview of FinShield and a live demonstration             |
-| `/transactions` | The transaction table and the query interface                 |
-| `/check`        | Analyze a transaction, screen a message, or upload a CSV file |
+| Route           | Purpose                                                                  |
+| --------------- | ------------------------------------------------------------------------ |
+| `/`             | An overview of FinShield, the orbit view and the evaluation summary      |
+| `/dashboard`    | Risk distribution, indicators triggered and spend by category            |
+| `/transactions` | The transaction table, cases and customer confirmations needing follow-up |
+| `/txn/:id`      | One transaction: score panel, explanation, orbit, audit and review       |
+| `/analyze`      | Score a transaction you type in                                          |
+| `/screen`       | Screen an email or text message                                          |
+| `/ask`          | The analyst chat                                                         |
 
 ## Writing for the people who use it
 
@@ -81,13 +85,19 @@ The backend modules are all in `backend/app/`:
 | `models.py`                                   | Domain models: `Transaction`, `UserProfile`, `FraudFlag`, `RiskAssessment`, `ExplanationSubject` |
 | `scoring.py`                                  | Turns flags into a score for both engines: summed points, compound multiplier, cap |
 | `rules.py`, `detection.py`                    | The transaction registry and the rules that read it                             |
+| `baseline.py`                                 | Baseline strength: how many prior transactions stand behind a score (strong, limited, insufficient). Display only; no score depends on it |
 | `message_rules.py`, `message_detection.py`    | The message registry and the rules that read it                                 |
 | `explainer.py`                                | The explanation layer. Each engine describes its own subject, so the explainer never needs to know which engine produced the flags |
+| `privacy.py`                                  | Takes personal details out of text before it reaches a language model |
+| `untrusted_text.py`                           | Makes text copied from what was assessed safe to show or to quote |
 | `llm.py`                                      | Which language model writes explanations and answers (Gemini, or Ollama for local development) |
 | `auth.py`                                     | API keys (`API_KEYS`, `DEMO_API_KEYS`, and `PROXY_API_KEYS` for the site's proxy, the only key that may vouch for a visitor's address) for the routes that write or reach a model, compared in constant time; every route that is not a GET must be listed there |
 | `limits.py`                                   | Per-visitor and daily budgets for model calls. Scoring never spends one          |
 | `ask.py`                                      | The query interface's tools and tool-use loop                                   |
+| `agent.py`                                    | The analyst chat (`POST /ask/chat`): a multi-turn assistant that investigates with read-only tools and cites what they return |
+| `agent_tools.py`                              | The analyst's read-only tools |
 | `generator.py`                                | The deterministic synthetic dataset (`generate_dataset`). Its 90 days end yesterday; the same seed gives the same scores on any day, only the dates move |
+| `pipeline.py`                                 | The scoring pipeline both stores run when they are built from a dataset |
 | `repository.py`                               | The `TransactionRepository` protocol the API depends on, and the in-memory store |
 | `registry_version.py`                         | The transaction registry's version id (a hash of everything that can change a decision) and its label from `backend/rules_changelog.md` |
 | `audit.py`, `replay.py`                       | The append-only audit trail of decisions, and replaying one against the current rules (`python -m app.replay --transaction <id>`) |
@@ -100,10 +110,22 @@ The backend modules are all in `backend/app/`:
 | `paysim_shadow.py`                            | PaySim shadow evaluation of the bank-wide new-payee signal (`SHADOW_RULES` in `rules.py`, never live): tuning runs, the shadow design freeze, one held-out run and its acceptance criteria |
 | `graph.py`                                    | The accounts around a transaction (`GET /transactions/{id}/neighborhood`): who else paid the same payee and who else the customer paid in the 7 days before, from earlier transactions only. Context for the case page; no rule reads it |
 | `monitoring.py`                               | Request ids (`X-Request-ID` on every response and log line), JSON logs that never include an exception's message or a configured secret, and Sentry error reports (`SENTRY_DSN`) rebuilt to hold only the error type, frames, route template and request id |
+| `memdebug.py`                                 | Logs memory before and after each startup step when `MEM_DEBUG=1`; off by default |
+| `lru.py`                                      | Bounded, thread-safe containers for in-process caches |
 | `drift.py`                                    | Drift report (`python -m app.drift`): the last 7 days' risk scores (population stability index) and indicator firing rates against a baseline week; settings in `DRIFT_SETTINGS` |
 | `evaluate.py`                                 | The evaluation harness (`evaluate`, `sweep`): episode recall and false positives on seeded synthetic data |
 | `message_eval.py`                             | The message detector's harness (`evaluate_messages`): recall, precision and false positives per type on the labelled synthetic set in `backend/evaluation/messages/` (design half and held-out half) |
-| `main.py`                                     | The API routes                                                                  |
+| `external_eval.py`                            | Evaluates the transaction rules on PaySim, an external synthetic mobile-money dataset |
+| `agent_eval.py`                               | Evaluation of the analyst chat: tool use, citations and injection resistance |
+| `injection_eval.py`                           | Prompt-injection evaluation for the explainer and the query interface |
+| `faithfulness.py`                             | Explanation faithfulness: how often an explanation says something the scoring didn't |
+| `model_comparison.py`                         | Explanation options compared on quality, speed and cost |
+| `gemini_fetch.py`                             | Fetches live Gemini replies for the evaluations a day at a time, within the free tier's daily limit |
+| `redteam.py`                                  | Red-team agent: tries to slip synthetic attacks past the detectors and reports what got through |
+| `tuning_agent.py`                             | Tuning agent: proposes transaction rule-weight changes and verifies them; never applies them |
+| `main.py`                                     | The app, its middleware (keys, headers, body limits) and the ordered `ROUTES` list that registers every route |
+| `deps.py`                                     | Shared by the routers: the store and shadow dependencies, shared response models and the explanation cache |
+| `routers/`                                    | The API routes, one router per area: transactions, messages, reviews, cases, customers, ask, health |
 
 Tests live in `backend/tests/`: `test_sql_repository.py` checks that the two stores agree, and
 `stress/` covers extreme input, model misbehaviour, budgets and load without a model key.

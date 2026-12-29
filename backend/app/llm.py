@@ -97,13 +97,6 @@ def check_served(rows: Any, requested: str, where: str) -> None:
             "remove those rows from the cache or measure the model that served them."
         )
 
-DISPLAY_NAMES: dict[str, str] = {
-    "gemini": "Gemini",
-    "ollama": "the local model",
-    "none": "a language model",
-}
-
-
 def provider() -> Provider:
     """The configured provider, resolved from the environment on every call."""
     chosen = os.environ.get("LLM_PROVIDER", "").strip().lower()
