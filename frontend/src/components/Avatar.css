@@ -1,6 +1,7 @@
 /*
- * The analyst avatar. The rules below are copied verbatim from the <style> in
- * public/avatar.svg, which the CSP (style-src 'self') would block inline. The
+ * The analyst avatar. The SVG's state rules live here, not in a <style> in
+ * public/avatar.svg: the CSP (style-src 'self') blocks inline styles, even when
+ * DOMParser only parses them. The
  * SVG reads --fs-ink, --fs-ledger and --fs-graphite; they map to the design
  * tokens here. The visor is the only motion, and it stops under reduced motion.
  */

@@ -201,5 +201,5 @@ def test_definitions_cover_every_tool():
     names = {d["function"]["name"] for d in T.definitions()}
     assert names == set(T.TOOLS) == {
         "get_transaction", "search_transactions", "explain_score", "get_account_history",
-        "get_case", "list_cases", "get_stats", "what_if",
+        "get_case", "list_cases", "get_stats", "what_if", "describe_analyst",
     }

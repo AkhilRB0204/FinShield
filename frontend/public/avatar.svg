@@ -3,18 +3,8 @@
   <!-- States (set data-state on the root): idle, thinking, answering, unavailable.
        Visor segments .seg-1..4: thinking fills them left to right in ledger blue,
        answering = all blue, unavailable = all grey, idle = first segment blue. -->
-  <style>
-    .seg { fill: var(--fs-ink, #14212B); transition: fill 160ms ease; }
-    [data-state="idle"] .seg-1 { fill: var(--fs-ledger, #2B4C7E); }
-    [data-state="answering"] .seg { fill: var(--fs-ledger, #2B4C7E); }
-    [data-state="unavailable"] .seg { fill: var(--fs-graphite, #5A6872); }
-    [data-state="thinking"] .seg { animation: fill-in 1.2s infinite; }
-    [data-state="thinking"] .seg-2 { animation-delay: .15s; }
-    [data-state="thinking"] .seg-3 { animation-delay: .3s; }
-    [data-state="thinking"] .seg-4 { animation-delay: .45s; }
-    @keyframes fill-in { 0%,15% { fill: var(--fs-ink, #14212B); } 35%,80% { fill: var(--fs-ledger, #2B4C7E); } 100% { fill: var(--fs-ink, #14212B); } }
-    @media (prefers-reduced-motion: reduce) { [data-state="thinking"] .seg { animation: none; fill: var(--fs-ledger, #2B4C7E); } }
-  </style>
+  <!-- Styles live in src/components/Avatar.css: the CSP (style-src 'self') blocks an inline
+       style element, even in a document DOMParser builds. -->
   <g transform="translate(80,6)">
     <!-- shell -->
     <path d="M-72,70 C-72,25 -40,0 0,0 C40,0 72,25 72,70 L72,140 L52,172 L-52,172 L-72,140 Z" fill="#2B3A47" stroke="#14212B" stroke-width="1.5"/>

@@ -588,8 +588,9 @@ The FinShield analyst explains and investigates; it never decides. The page
   a node, never `innerHTML`). Its colors map to tokens through `--fs-ink`, `--fs-ledger` and
   `--fs-graphite`. `data-state` on the svg root: `idle`, `thinking` (tools running),
   `answering` (text arriving) and `unavailable` (no key, budget spent, or an error). The visor
-  animation belongs to the SVG and stops under reduced motion. Its `<style>` rules live in
-  `Avatar.css`, because the CSP allows no inline styles. Sizes: 48px in the header (named, with
+  animation belongs to the SVG and stops under reduced motion. Its state rules live in
+  `Avatar.css`, not in a `<style>` in the SVG: the CSP allows no inline styles, and even parsing
+  one with `DOMParser` logs a violation. Sizes: 48px in the header (named, with
   its title), 32px beside each answer (decorative, `aria-hidden`).
 - **Voices.** Questions sit right-aligned on `--ledger-tint`. Answers sit on white surfaces with
   the avatar beside them. Both are capped at `--measure`.
