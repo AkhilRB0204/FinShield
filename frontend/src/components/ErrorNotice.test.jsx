@@ -87,3 +87,16 @@ describe("the API client", () => {
     }
   });
 });
+
+describe("ErrorNotice for the per-visitor daily cap", () => {
+  const message = "Daily demo limit reached for your connection. Try again tomorrow.";
+
+  it("shows the server's sentence exactly, with no retry", () => {
+    expect(show(http(429, message, "visitor_daily_limit"))).toBe(message);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("shows it exactly in the compact form too", () => {
+    expect(show(http(429, message, "visitor_daily_limit"), { compact: true })).toBe(message);
+  });
+});

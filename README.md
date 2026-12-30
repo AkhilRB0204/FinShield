@@ -12,13 +12,13 @@ FinShield scores card transactions and screens messages for fraud and scam risk 
 
 All of these come from synthetic or public data, not real fraud.
 
-- **40 of 40** planted theft episodes are caught across five seeded datasets at the review threshold of 30 ([`baseline.json`](backend/evaluation/baseline.json)).
+- **30 of 31** held-out scam messages, which the rules never saw while they were written, are caught, with **0 of 31** legitimate messages flagged ([`messages.md`](backend/evaluation/messages.md)).
+- **40 of 40** planted theft episodes are caught across five seeded datasets at the review threshold of 30, but those datasets were used while writing the rules, so this is not a held-out result ([`baseline.json`](backend/evaluation/baseline.json)).
 - **1 of 28,067** ordinary transactions in those datasets is flagged by mistake ([`baseline.json`](backend/evaluation/baseline.json)).
-- **30 of 31** held-out scam messages are caught, with **0 of 31** legitimate messages flagged ([`messages.md`](backend/evaluation/messages.md)).
 - **2 of 199** red-team message variants still get past the detector at the held-out seed 7 ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **43 of 186** red-team transaction variants still get past the rules at seed 7 ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **0 of 3,736** held-out labelled-fraud transactions (all types) are caught on PaySim, a public mobile-money dataset ([`paysim.md`](backend/evaluation/paysim.md)).
-- **19 of 19** analyst chat questions use the right tools in a live Gemini run of the agent eval, with 18 of 18 citations valid and 5 of 5 planted injections resisted ([`agent_live.md`](backend/evaluation/agent_live.md)).
+- **18 of 19** analyst chat questions use the right tools in a live Gemini run of the agent eval on the current prompt, with 17 of 17 citations valid and 5 of 5 planted injections resisted. The miss (q07) was a citation-formatting error that the answer check withheld rather than showed ([`agent_live.md`](backend/evaluation/agent_live.md)).
 
 **The cold-start blind spot.** FinShield judges each customer against their own history, so it cannot judge an account that has none. On PaySim, the 3,736 held-out labelled-fraud transactions include 3,724 transfers and cash-outs, and 3,716 of those 3,724 came from an account with no earlier transaction at all, which is why recall there is zero. A real bank would cover new accounts with account age, identity checks and device signals, which FinShield doesn't have.
 
@@ -277,7 +277,7 @@ The FinShield analyst (`/ask`, `POST /ask/chat`) answers questions about the dem
 - **Red team** (`python -m app.redteam`, offline). Seed 42 finds problems and seed 7 is held out. After the latest fixes, 2 of 199 message variants evade at both seeds, and 46 of 171 (seed 42) and 43 of 186 (seed 7) transaction variants evade. Combining every tactic still evades every time ([`redteam_before_after.md`](backend/evaluation/redteam_before_after.md)).
 - **Held-out message sets.** The labelled set's held-out half: 30 of 31 scams caught, 0 of 31 legitimate flagged. heldout_v2, scored once: 23 of 27 scams caught, 0 of 13 legitimate flagged. heldout_v3 (code theft, identity numbers, advance payment): 13 of 16 scams caught after its fix, 0 of 9 legitimate flagged ([`messages.md`](backend/evaluation/messages.md)).
 - **Independent tester.** Dec 11: 9 of 10 of their scams caught. Dec 18: 6 of 10, with a gap since fixed. 0 legitimate messages flagged. Their messages are not in this repository.
-- **Analyst agent.** The live run ([`agent_live.md`](backend/evaluation/agent_live.md)) predates the analyst's baseline-strength instruction and tool fields, so it measured the earlier prompt. It will be re-run after launch.
+- **Analyst agent.** The live run ([`agent_live.md`](backend/evaluation/agent_live.md)) was re-run on the current prompt: 18 of 19 questions used the right tools. The miss (q07) was a citation-formatting error that the answer check withheld rather than showed.
 
 The same author wrote the rules and the labelled and held-out sets, so even the held-out numbers are optimistic about real scammers.
 

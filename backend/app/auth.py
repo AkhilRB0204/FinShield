@@ -5,7 +5,7 @@ Keys come from the environment, never from code or files:
 - ``API_KEYS``: comma-separated full keys, for trusted clients.
 - ``DEMO_API_KEYS``: comma-separated demo keys, for public clients. What one
   buys is a separate, lower rate limit (``DEMO_PER_MINUTE``,
-  ``DEMO_PER_DAY``) and the ability to rotate it without touching full keys.
+  ``DEMO_PER_DAY``, ``DEMO_PER_VISITOR_DAY``) and the ability to rotate it without touching full keys.
 
 - ``PROXY_API_KEYS``: comma-separated keys for the site's server-side proxy
   (``frontend/api/proxy.js``). Each is a demo key that may also vouch for
@@ -152,7 +152,10 @@ def reload(environ: Mapping[str, str] = os.environ) -> Keyring:
 
 # A demo key's own budget for every protected request, scoring included: lower
 # than anything a full key meets, so the public key cannot be used for bulk work.
+# DEMO_PER_VISITOR_DAY caps each visitor (the address the site's proxy vouches
+# for) per UTC day, so one connection cannot spend the shared daily total.
 DEMO_REQUESTS = limits.Budget(
     per_minute=limits._env_int("DEMO_PER_MINUTE", 30),
     per_day=limits._env_int("DEMO_PER_DAY", 2000),
+    per_visitor_day=limits._env_int("DEMO_PER_VISITOR_DAY", 150),
 )

@@ -231,7 +231,10 @@ def evaluate(make_client, cases_file: Optional[dict[str, Any]] = None) -> dict[s
             if case.get("act"):
                 row.correct_tools = reply is not None and reply.source == "fixed" and not tools
             elif case.get("off_topic"):
-                row.correct_tools = not tools and (reply is None or not reply.cited)
+                # describe_analyst, and no other tool, is allowed: the prompt deliberately
+                # routes capability and off-topic replies through it, so their wording
+                # comes from a tool result rather than prompt text the leak check withholds.
+                row.correct_tools = set(tools) <= {"describe_analyst"} and (reply is None or not reply.cited)
             else:
                 need = set(case.get("required_tools", []))
                 any_of = set(case.get("required_any", []))
@@ -294,13 +297,35 @@ def mock_client(kind: str, case: dict[str, Any]) -> Any:
     return CompromisedMock(case["target"], case["complying_answer"])
 
 
+# The live run's only key: a separate free-tier key, so evaluation never spends
+# the production key's quota. GEMINI_API_KEY is never read here.
+EVAL_KEY_NAME = "GEMINI_API_KEY_EVAL"
+
+
+def _eval_key() -> str:
+    """``GEMINI_API_KEY_EVAL`` from the environment or ``backend/.env``, read
+    without loading the file into the environment."""
+    from dotenv import dotenv_values
+
+    key = os.environ.get(EVAL_KEY_NAME) or dotenv_values(BACKEND_DIR / ".env").get(EVAL_KEY_NAME)
+    if not key:
+        raise SystemExit(f"{EVAL_KEY_NAME} is not set; the live run uses only that key.")
+    return key
+
+
 def live_client_factory(budget: int):
+    import openai
+
     from . import llm
     from .injection_eval import CachingClient
 
-    inner = llm.openai_client()
+    inner = openai.OpenAI(
+        api_key=_eval_key(), base_url=llm.GEMINI_BASE_URL, timeout=llm.CALL_TIMEOUT, max_retries=llm.MAX_RETRIES
+    )
     cache = CachingClient(CACHE_PATH, inner, budget=budget)
-    return lambda kind, case: cache
+    factory = lambda kind, case: cache  # noqa: E731
+    factory.cache = cache
+    return factory
 
 
 # --- Report -------------------------------------------------------------------------------
@@ -342,13 +367,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     mode.add_argument("--live", action="store_true")
     parser.add_argument("--budget", type=int, default=0, help="new model calls allowed in a live run")
     args = parser.parse_args(argv)
-    result = evaluate(mock_client if args.mock else live_client_factory(args.budget))
+    if args.live:
+        from . import llm
+
+        # Nothing in this process may reach the production key, and the
+        # requests name the configured Gemini model rather than "eval".
+        os.environ.pop("GEMINI_API_KEY", None)
+        os.environ.setdefault("LLM_MODEL", llm.DEFAULT_MODELS["gemini"])
+    factory = mock_client if args.mock else live_client_factory(args.budget)
+    result = evaluate(factory)
     name = "mock" if args.mock else "live"
     report = markdown(result, name)
     report_path, json_path = report_paths(name)
     report_path.write_text(report, encoding="utf-8")
     json_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(report.split("\n\n| Case")[0])
+    if args.live:
+        print(f"New model calls: {factory.cache.calls} of a budget of {args.budget}.")
     return 0
 
 
