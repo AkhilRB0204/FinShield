@@ -281,6 +281,8 @@ The FinShield analyst (`/ask`, `POST /ask/chat`) answers questions about the dem
 
 The same author wrote the rules and the labelled and held-out sets, so even the held-out numbers are optimistic about real scammers.
 
+Synthetic customers' profiles (average amount and spread, usual hours, categories, home city) are set by the generator, not learned from transaction history, so six rules (amount anomaly, micro amount, unusual hour, category mismatch, geographic anomaly, new category burst) compare against a perfect baseline from a customer's first transaction. This makes the synthetic results optimistic, especially for thin-history customers. The PaySim evaluation builds profiles from earlier transactions only, which is closer to real deployment. Learning profiles from history is planned for 2.0.
+
 ---
 
 ## Cases, confirmations, evaluation summary and the orbit view
