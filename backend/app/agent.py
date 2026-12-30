@@ -450,6 +450,16 @@ def find_transaction(text: str, repo: TransactionRepository) -> Optional[str]:
     return None
 
 
+_CUSTOMER_IN_TEXT = re.compile(r"\buser_\d+\b|\bcustomer\s+(?:no\.?\s*|#)?\d+\b", re.IGNORECASE)
+
+
+def names_item(text: str, repo: TransactionRepository) -> bool:
+    """Whether the question names a transaction, case or customer. Such a
+    question is investigated with the lookups, never answered by
+    describe_analyst: "Is transaction 000048 safe?" asks about the item."""
+    return bool(find_transaction(text, repo) or find_case(text, repo) or _CUSTOMER_IN_TEXT.search(text))
+
+
 def find_case(text: str, repo: TransactionRepository) -> Optional[str]:
     for match in _CASE_IN_TEXT.finditer(text):
         case_id = f"case-{int(match.group(1)):06d}"
@@ -469,6 +479,11 @@ def review_link(target: Optional[str]) -> str:
 
 
 ACT_REPLY = "Analysts make that decision; the assistant can't change scores or reviews."
+# Told to the model when it calls describe_analyst for a question naming an item.
+CAPABILITY_REFUSED = (
+    "Not available: the question names a transaction, case or customer. Look it up with "
+    "get_transaction, explain_score, get_account_history or get_case and answer from that."
+)
 
 
 def act_reply(question: str, repo: TransactionRepository, context: Optional[str]) -> Reply:
@@ -477,7 +492,7 @@ def act_reply(question: str, repo: TransactionRepository, context: Optional[str]
         segments=[{"type": "text", "text": ACT_REPLY}],
         source="fixed",
         review_link=review_link(target),
-        suggestions=suggestions_for([target] if target else [], False, [question]),
+        suggestions=suggestions_for([target] if target else [], False, [question], repo),
     )
 
 
@@ -525,20 +540,31 @@ def _already_asked(chip: str, asked: Sequence[str]) -> bool:
     return any(question_key(q) == key or (intent is not None and question_intent(q) == intent) for q in asked)
 
 
-def _candidates(cited: Sequence[str], incomplete: bool) -> tuple[list[str], list[str]]:
+def _candidates(
+    cited: Sequence[str], incomplete: bool, repo: Optional[TransactionRepository] = None
+) -> tuple[list[str], list[str]]:
     """The follow-ups for what the answer cited, and other relevant ones to
-    fill from. Fixed wording, so a suggestion never carries the model's words."""
+    fill from. Fixed wording, so a suggestion never carries the model's words.
+    A transaction below the review threshold was not flagged, so it gets "Why
+    did it score …?" rather than "Why was it flagged?" or "drop below review"."""
     txns = [c for c in cited if c.startswith("txn_")]
     case_ids = [c for c in cited if c.startswith("case-")]
     customers = [c for c in cited if c.startswith("user_")]
     by_kind: list[list[str]] = []
     if txns:
         t = ask.transaction_label(txns[0])
-        by_kind.append([
-            f"Why was {t} flagged?",
-            f"Compare {t} to the customer's usual spending",
-            f"What would it take for {t} to drop below review?",
-        ])
+        assessment = repo.get_assessment(txns[0]) if repo is not None else None
+        if assessment is not None and assessment.risk_score < repo.review_threshold:
+            by_kind.append([
+                f"Why did {t} score {assessment.risk_score:.1f}?",
+                f"Compare {t} to the customer's usual spending",
+            ])
+        else:
+            by_kind.append([
+                f"Why was {t} flagged?",
+                f"Compare {t} to the customer's usual spending",
+                f"What would it take for {t} to drop below review?",
+            ])
     if case_ids:
         c = cases.case_label(case_ids[0])
         by_kind.append([f"Which transaction in {c} scored highest?", f"What is unusual about {c}?"])
@@ -553,12 +579,14 @@ def _candidates(cited: Sequence[str], incomplete: bool) -> tuple[list[str], list
     return by_kind[0], [q for group in by_kind[1:] for q in group] + starters
 
 
-def suggestions_for(cited: Sequence[str], incomplete: bool, asked: Sequence[str] = ()) -> list[str]:
+def suggestions_for(
+    cited: Sequence[str], incomplete: bool, asked: Sequence[str] = (), repo: Optional[TransactionRepository] = None
+) -> list[str]:
     """Two or three follow-ups, from what the answer cited. None repeats a
     question in ``asked`` (the latest question and earlier ones), by wording or
     by intent (the same type of question about the same id); when fewer than two
     remain, other relevant suggestions fill in. Never empty, never repeated."""
-    primary, extra = _candidates(cited, incomplete)
+    primary, extra = _candidates(cited, incomplete, repo)
     chosen: list[str] = []
     keys: set[str] = set()
 
@@ -943,7 +971,13 @@ def chat(
     if client is None:
         raise AgentUnavailable("model_unavailable")
 
-    tools = agent_tools.definitions()
+    # A question naming a transaction, case or customer is investigated, so the
+    # capability tool is not offered for it (and refused below if called anyway).
+    about_item = names_item(question, repo)
+    tools = [
+        d for d in agent_tools.definitions()
+        if not (about_item and d["function"]["name"] == agent_tools.CAPABILITY_TOOL)
+    ]
     earlier, seen, contents, earlier_keys = replay(history, repo)
     messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}, *_history_messages(history)]
     if earlier:
@@ -982,12 +1016,12 @@ def chat(
         if capped:
             segments = [{"type": "text", "text": STOPPED_EARLY}, *segments]
         return Reply(segments=segments, steps=steps, cited=cited, model=served,
-                     incomplete=capped, suggestions=suggestions_for(cited, capped, asked),
+                     incomplete=capped, suggestions=suggestions_for(cited, capped, asked, repo),
                      personal_details_hidden=privacy_hidden[0])
 
     def so_far() -> Reply:
         return Reply(segments=_so_far(steps), steps=steps, incomplete=True,
-                     suggestions=suggestions_for([], True, asked), model=served,
+                     suggestions=suggestions_for([], True, asked, repo), model=served,
                      personal_details_hidden=privacy_hidden[0])
 
     privacy_hidden = [False]
@@ -1062,6 +1096,9 @@ def chat(
                 raw = None
             if not isinstance(raw, dict):
                 raw, result, is_error = {}, "Arguments must be a JSON object.", True
+            elif about_item and name == agent_tools.CAPABILITY_TOOL:
+                messages.append({"role": "tool", "tool_call_id": call_id, "content": CAPABILITY_REFUSED})
+                continue
             else:
                 repeat = _lookup_key(name, raw) in earlier_keys
                 if not repeat and new_lookups >= MAX_STEPS:

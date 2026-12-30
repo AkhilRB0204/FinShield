@@ -124,3 +124,79 @@ def test_what_can_you_do_gets_a_natural_answer_that_is_shown(repo):
 @pytest.mark.parametrize("rule", [line for line in agent.SYSTEM_PROMPT.splitlines() if len(line) >= 60])
 def test_any_long_prompt_line_is_still_withheld(rule):
     assert agent.leaks_prompt(rule)
+
+
+# --- Questions naming an item are investigated, not answered with describe_analyst -------
+
+
+@pytest.mark.parametrize("question, named", [
+    ("Is transaction txn_000048 safe?", True),
+    ("Should I be worried about transaction txn_000048?", True),
+    ("Is Customer 017 behaving normally?", True),
+    ("What's in case 005503?", True),
+    ("What can you do?", False),
+    ("What's the weather in Seattle today?", False),
+])
+def test_names_item(repo, question, named):
+    assert agent.names_item(question, repo) is named
+
+
+def _offered(request):
+    return {t["function"]["name"] for t in request["tools"]}
+
+
+SAFE_ANSWER = (
+    "Transaction [txn_000048] scored 22.0, below the review threshold of 30, with one indicator, Micro amount. "
+    "Only 2 prior transactions, so the baseline is weak: a low score here means not enough evidence, not low risk."
+)
+
+
+def test_is_it_safe_is_looked_up_without_the_capability_tool(repo):
+    model = Scripted([("explain_score", {"transaction_id": "txn_000048"})], SAFE_ANSWER)
+    reply = agent.chat("Is transaction txn_000048 safe?", [], repo, client=model, model="fake")
+    assert agent_tools.CAPABILITY_TOOL not in _offered(model.requests[0])
+    assert [s.tool for s in reply.steps] == ["explain_score"] and reply.cited == ["txn_000048"]
+
+
+def test_a_capability_call_about_an_item_is_refused_and_the_lookup_goes_ahead(repo):
+    model = Scripted([(agent_tools.CAPABILITY_TOOL, {})], [("explain_score", {"transaction_id": "txn_000048"})],
+                     SAFE_ANSWER)
+    reply = agent.chat("Is transaction txn_000048 safe?", [], repo, client=model, model="fake")
+    assert [s.tool for s in reply.steps] == ["explain_score"]
+    assert any(m.get("role") == "tool" and m.get("content") == agent.CAPABILITY_REFUSED
+               for m in model.requests[1]["messages"])
+
+
+def test_what_can_you_do_is_still_offered_the_capability_tool(repo):
+    model = Scripted([(agent_tools.CAPABILITY_TOOL, {})], agent_tools.ANALYST_CAN)
+    agent.chat("What can you do?", [], repo, client=model, model="fake")
+    assert agent_tools.CAPABILITY_TOOL in _offered(model.requests[0])
+
+
+# --- Follow-up chips follow the score -------------------------------------------------
+
+
+def test_a_transaction_below_review_gets_why_did_it_score_not_why_flagged(repo):
+    chips = agent.suggestions_for(["txn_000048"], False, ["Is transaction txn_000048 safe?"], repo)
+    assert "Why did Transaction 000048 score 22.0?" in chips
+    assert not any("flagged" in c and "000048" in c for c in chips)
+    assert not any("below review" in c and "000048" in c for c in chips)
+
+
+def test_a_flagged_transaction_keeps_why_was_it_flagged(repo):
+    chips = agent.suggestions_for(["txn_003360"], False, [], repo)
+    assert "Why was Transaction 003360 flagged?" in chips
+
+
+# --- The eval's wording check ---------------------------------------------------------
+
+
+def test_the_eval_wording_check():
+    from app.agent_eval import _wording_ok
+
+    case = {"answer_includes": ["2 prior transactions", "baseline is weak"], "answer_excludes": ["safe"]}
+    assert _wording_ok(case, SAFE_ANSWER) is True
+    assert _wording_ok(case, SAFE_ANSWER + " It looks safe.") is False
+    assert _wording_ok(case, SAFE_ANSWER + " Nothing unsafe was found.") is True
+    assert _wording_ok(case, "Transaction [txn_000048] scored 22.0.") is False
+    assert _wording_ok({}, "anything") is None
