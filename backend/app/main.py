@@ -18,6 +18,7 @@ import logging
 import os
 import platform
 import sqlite3
+import time
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -218,7 +219,15 @@ KEYS_UNCONFIGURED_CODE = "api_keys_unconfigured"
 _DEMO_LIMITED = {
     "visitor": "The demo key allows a limited number of requests a minute. Try again shortly.",
     "daily": "The demo key has used today's requests. It will work again tomorrow.",
+    "visitor_daily": "Daily demo limit reached for your connection. Try again tomorrow.",
 }
+# The frontend shows a refusal with this code exactly as the server wrote it.
+VISITOR_DAILY_LIMIT_CODE = "visitor_daily_limit"
+
+
+def _seconds_to_utc_midnight(now: Optional[float] = None) -> int:
+    now = time.time() if now is None else now
+    return max(1, 86_400 - int(now) % 86_400)
 
 
 class _Security:
@@ -274,7 +283,13 @@ class _Security:
                 )
             elif tier == "demo":
                 limited = auth.DEMO_REQUESTS.take(limits.visitor(Request(scope)))
-                if limited is not None:
+                if limited == "visitor_daily":
+                    denial = JSONResponse(
+                        status_code=429,
+                        content={"detail": _DEMO_LIMITED[limited], "code": VISITOR_DAILY_LIMIT_CODE},
+                        headers={"Retry-After": str(_seconds_to_utc_midnight())},
+                    )
+                elif limited is not None:
                     denial = JSONResponse(
                         status_code=429, content={"detail": _DEMO_LIMITED[limited]}, headers={"Retry-After": "60"}
                     )

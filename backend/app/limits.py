@@ -27,7 +27,7 @@ from typing import Literal, Optional
 
 from fastapi import Request
 
-Denial = Literal["visitor", "daily"]
+Denial = Literal["visitor", "daily", "visitor_daily"]
 
 
 def _env_int(name: str, default: int) -> int:
@@ -39,14 +39,19 @@ def _env_int(name: str, default: int) -> int:
 
 @dataclass
 class Budget:
-    """At most ``per_minute`` calls per visitor in any 60 seconds, and at most
-    ``per_day`` calls in total per UTC day. Zero disables that limit."""
+    """At most ``per_minute`` calls per visitor in any 60 seconds, at most
+    ``per_day`` calls in total per UTC day, and at most ``per_visitor_day``
+    calls per visitor per UTC day. Zero disables that limit."""
 
     per_minute: int
     per_day: int
+    per_visitor_day: int = 0
     _recent: dict[str, deque] = field(default_factory=lambda: defaultdict(deque))
     _day: str = ""
     _day_count: int = 0
+    # Today's calls per visitor; cleared when the UTC day changes, so it holds
+    # at most one day's visitors.
+    _visitor_day: dict[str, int] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def take(self, visitor: str, now: Optional[float] = None) -> Optional[Denial]:
@@ -57,8 +62,11 @@ class Budget:
         with self._lock:
             if today != self._day:
                 self._day, self._day_count = today, 0
+                self._visitor_day.clear()
             if self.per_day and self._day_count >= self.per_day:
                 return "daily"
+            if self.per_visitor_day and self._visitor_day.get(visitor, 0) >= self.per_visitor_day:
+                return "visitor_daily"
             recent = self._recent[visitor]
             while recent and now - recent[0] >= 60:
                 recent.popleft()
@@ -66,6 +74,8 @@ class Budget:
                 return "visitor"
             recent.append(now)
             self._day_count += 1
+            if self.per_visitor_day:
+                self._visitor_day[visitor] = self._visitor_day.get(visitor, 0) + 1
             # Forget visitors with no recent calls so the map stays small.
             if len(self._recent) > 10_000:
                 for key in [k for k, q in self._recent.items() if not q or now - q[-1] >= 60]:
@@ -75,6 +85,7 @@ class Budget:
     def reset(self) -> None:
         with self._lock:
             self._recent.clear()
+            self._visitor_day.clear()
             self._day, self._day_count = "", 0
 
 

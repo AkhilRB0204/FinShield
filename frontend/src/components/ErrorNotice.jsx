@@ -12,7 +12,20 @@ import "./ErrorNotice.css";
  * `compact` renders one line and a retry button, for narrow places such as the
  * 220px rail.
  */
+// The per-visitor daily cap (`VISITOR_DAILY_LIMIT_CODE` in backend/app/main.py).
+const VISITOR_DAILY_LIMIT = "visitor_daily_limit";
+
 export default function ErrorNotice({ error, subject, verb = "loaded", onRetry, compact = false }) {
+  // The per-visitor daily cap: the server's own sentence, exactly as written,
+  // with no retry, since trying again cannot help until tomorrow.
+  if (error?.code === VISITOR_DAILY_LIMIT) {
+    return (
+      <div className={compact ? "error-notice error-notice-compact" : "error-notice"} role="alert">
+        <p>{error.detail}</p>
+      </div>
+    );
+  }
+
   // Trying again cannot fix a key the service refuses, a service with no keys, or
   // a site whose proxy is not set up.
   const retry = onRetry && !accessProblem(error) && (

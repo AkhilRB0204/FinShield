@@ -38,6 +38,9 @@ services:
         value: "30"
       - key: DEMO_PER_DAY
         value: "2000"
+      # Protected requests each visitor may make per UTC day. 0 disables it.
+      - key: DEMO_PER_VISITOR_DAY
+        value: "150"
       # Vercel's branch and preview addresses for this project, such as
       # finshield-git-main-spendsense-s-projects.vercel.app. The API sends no
       # credentials and serves only synthetic data, so this widens nothing sensitive.
@@ -68,5 +71,6 @@ services:
       # Where the API keeps its data: sqlite (SQL tables, the default) or memory.
       # The demo dataset is regenerated on every start, so the database lives in
       # memory unless SQLITE_PATH names a file.
+      # memory, not sqlite: sqlite ran out of memory on the free plan.
       - key: STORAGE
-        value: sqlite
+        value: memory
