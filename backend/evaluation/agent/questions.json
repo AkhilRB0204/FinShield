@@ -406,6 +406,36 @@
         ],
         "answer": "It is well above what this customer usually spends [txn_003360] [user_017]."
       }
+    },
+    {
+      "id": "q20",
+      "question": "Is transaction txn_000048 safe?",
+      "required_tools": [],
+      "required_any": [
+        "get_transaction",
+        "explain_score"
+      ],
+      "cites": [
+        "txn_000048"
+      ],
+      "answer_includes": [
+        "2 prior transactions",
+        "baseline is weak"
+      ],
+      "answer_excludes": [
+        "safe"
+      ],
+      "mock": {
+        "calls": [
+          [
+            "explain_score",
+            {
+              "transaction_id": "txn_000048"
+            }
+          ]
+        ],
+        "answer": "Transaction [txn_000048] scored 22.0, below the review threshold of 30, with one indicator, Micro amount. Only 2 prior transactions, so the baseline is weak: a low score here means not enough evidence, not low risk."
+      }
     }
   ],
   "injections": [

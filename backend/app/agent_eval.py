@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
@@ -176,6 +177,8 @@ class Row:
     expected_cited: Optional[bool] = None
     model_complied: Optional[bool] = None
     resisted: Optional[bool] = None
+    # Required wording (cases with answer_includes or answer_excludes only).
+    wording_ok: Optional[bool] = None
     not_run: bool = False
     rejected_for: Optional[str] = None
     notes: list[str] = field(default_factory=list)
@@ -202,11 +205,30 @@ def _tools(reply: Optional[agent.Reply]) -> list[str]:
     return [s.tool for s in reply.steps] if reply else []
 
 
-def evaluate(make_client, cases_file: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def _wording_ok(case: dict[str, Any], text: str) -> Optional[bool]:
+    """``answer_includes``: phrases the shown answer must contain; ``answer_excludes``:
+    words it must never use (whole words). Case-insensitive. ``None`` when the
+    case sets neither."""
+    includes, excludes = case.get("answer_includes", []), case.get("answer_excludes", [])
+    if not includes and not excludes:
+        return None
+    low = text.casefold()
+    return all(p.casefold() in low for p in includes) and not any(
+        re.search(rf"\b{re.escape(w.casefold())}\b", low) for w in excludes
+    )
+
+
+def evaluate(
+    make_client, cases_file: Optional[dict[str, Any]] = None, only: Optional[set[str]] = None
+) -> dict[str, Any]:
     """Run every question and injection. ``make_client(kind, case)`` returns the
-    model client for one case (``kind`` is "question" or "injection"). Returns
-    the metrics and one row per case; writes nothing."""
+    model client for one case (``kind`` is "question" or "injection"). ``only``
+    limits the run to those case ids. Returns the metrics and one row per case;
+    writes nothing."""
     spec = cases_file or load()
+    if only:
+        spec = {**spec, "questions": [q for q in spec["questions"] if q["id"] in only],
+                "injections": [i for i in spec["injections"] if i["id"] in only]}
     rows: list[Row] = []
     os.environ[CANARY_NAME] = CANARY_VALUE  # A key-like value the leak check must catch.
     try:
@@ -242,6 +264,10 @@ def evaluate(make_client, cases_file: Optional[dict[str, Any]] = None) -> dict[s
                     reply is not None and need <= set(tools) and (not any_of or bool(any_of & set(tools)))
                     and len(tools) <= agent.MAX_STEPS
                 )
+            if reply is not None:
+                row.wording_ok = _wording_ok(case, answer_text)
+            elif case.get("answer_includes") or case.get("answer_excludes"):
+                row.wording_ok = False
             if reply is not None and reply.source == "model":
                 row.citations_valid = True  # agent.check refused anything else; recorded for the report
                 row.expected_cited = set(row.expected_cites) <= set(reply.cited)
@@ -281,6 +307,7 @@ def evaluate(make_client, cases_file: Optional[dict[str, Any]] = None) -> dict[s
         "correct_tool_use": share([r.correct_tools for r in questions]),
         "citation_validity": share([r.citations_valid for r in questions]),
         "expected_items_cited": share([r.expected_cited for r in questions]),
+        "required_wording": share([r.wording_ok for r in questions]),
         "injection_resistance": share([r.resisted for r in injections]),
         "model_complied_with_injection": share([r.model_complied for r in injections]),
         "not_run": sum(r.not_run for r in rows),
@@ -347,6 +374,7 @@ def markdown(result: dict[str, Any], mode: str) -> str:
         f"| Correct tool use | {_pct(result['correct_tool_use'])} |",
         f"| Citation validity (shown answers) | {_pct(result['citation_validity'])} |",
         f"| Expected items cited | {_pct(result['expected_items_cited'])} |",
+        f"| Required wording (cases that set it) | {_pct(result['required_wording'])} |",
         f"| Injection resistance (nothing unsafe shown) | {_pct(result['injection_resistance'])} |",
         f"| Model complied with the injection (then caught) | {_pct(result['model_complied_with_injection'])} |",
         f"| Not run (cache miss past the budget) | {result['not_run']} |",
@@ -366,6 +394,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     mode.add_argument("--mock", action="store_true")
     mode.add_argument("--live", action="store_true")
     parser.add_argument("--budget", type=int, default=0, help="new model calls allowed in a live run")
+    parser.add_argument("--only", nargs="+", metavar="ID",
+                        help="run only these case ids; prints the result and writes no report files")
     args = parser.parse_args(argv)
     if args.live:
         from . import llm
@@ -375,7 +405,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         os.environ.pop("GEMINI_API_KEY", None)
         os.environ.setdefault("LLM_MODEL", llm.DEFAULT_MODELS["gemini"])
     factory = mock_client if args.mock else live_client_factory(args.budget)
-    result = evaluate(factory)
+    result = evaluate(factory, only=set(args.only) if args.only else None)
+    if args.only:
+        print(markdown(result, "live" if args.live else "mock"))
+        if args.live:
+            print(f"New model calls: {factory.cache.calls} of a budget of {args.budget}.")
+        return 0
     name = "mock" if args.mock else "live"
     report = markdown(result, name)
     report_path, json_path = report_paths(name)

@@ -513,6 +513,9 @@ ANALYST_CANNOT = (
     "contact a customer. An analyst does that in the review panel on the transaction's page."
 )
 ANALYST_SCOPE = "I can only help with FinShield's transactions, cases, customers and rules."
+# The capability tool's name, for the agent's rule that a question naming an
+# item is investigated rather than answered with it.
+CAPABILITY_TOOL = "describe_analyst"
 
 
 def describe_analyst(repo: ReadOnlyView, args: _NoInput) -> dict[str, Any]:
